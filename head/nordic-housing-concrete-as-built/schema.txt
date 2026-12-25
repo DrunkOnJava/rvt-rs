@@ -1,0 +1,19 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: IfcBeam=22, IfcColumn=7, IfcCovering=88, IfcDoor=74, IfcMember=356, IfcSlab=45, IfcWall=369, IfcWindow=64
+  placement composition: 1268 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 8
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106474=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#35429),#106473) 2. #106696=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#35429),#106695
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482) 2. #106698=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#35438),
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482) 2. #106700=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#35447),
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106492=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#35456),#106491) 2. #106702=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#35456),#106701
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+rules:
+findings 0
+property sets:
+sets 3654 on 1675 objects and types
+findings 0

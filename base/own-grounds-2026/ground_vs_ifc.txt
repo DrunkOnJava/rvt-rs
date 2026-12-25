@@ -1,0 +1,6 @@
+ground: surfaces that are elements: Revit 3, rvt-rs 0, both 0
+  the site: 1 of 3 facts equal (Name 'Default Site', Revit's 'Surface:2797'; LongName 'Default Site', Revit's None); only Revit's has a body
+  2823: not in rvt-rs's export
+  2849: not in rvt-rs's export
+  2856: not in rvt-rs's export
+exit 0

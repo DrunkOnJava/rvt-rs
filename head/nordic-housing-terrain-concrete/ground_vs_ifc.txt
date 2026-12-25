@@ -1,0 +1,31 @@
+ground: surfaces that are elements: Revit 28, rvt-rs 28, both 28
+  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Default'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Project Information'); no body in either
+  1405348: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 603.036 ft2, Revit's 603.036
+  1408083: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.217 ft2, Revit's 1739.217
+  1410715: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1412422: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
+  1413802: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
+  1413856: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 308.844 ft2, Revit's 308.844
+  1435178: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1437191: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1439124: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 197.893 ft2, Revit's 197.893
+  1440218: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 17.350 ft2, Revit's 17.350
+  1440387: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 130.686 ft2, Revit's 130.686
+  1440938: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
+  1442734: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1444164: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
+  1444345: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
+  1445971: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.000 mm of Revit's; area 63.956 ft2, Revit's 63.956
+  1446047: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 37.704 ft2, Revit's 37.704
+  1446315: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1446890: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1447153: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1448246: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.838 ft2, Revit's 788.838
+  1448464: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
+  1448495: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
+  1448772: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450018: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
+  1450372: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450675: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450911: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.190 ft2, Revit's 378.190
+exit 0

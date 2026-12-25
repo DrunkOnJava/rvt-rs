@@ -1,0 +1,20 @@
+Revit's export: 0 ports, 0 port-to-port connections, 0 involving a duct or pipe
+rvt-rs: 0 ports, 0 port-to-port connections, 0 involving a duct or pipe
+0 of Revit's 0 connections involving a duct or pipe are written (0.0%), 0 are not
+0 of all 0 of Revit's connections are written (0.0%), 0 are not
+0 connections written are not in Revit's export
+0 of rvt-rs's 0 ports are not tied to the element their name gives
+schema validation of rvt-rs's file: 8 findings, 0 about the port entities
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134074=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qSD',#5,'PP-1:PP-1.6:1850618',$,$,(),$,'1850618',$,.NO
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134072=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qTh',#5,'PP-1:PP-1.5:1850524',$,$,(),$,'1850524',$,.NO
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134070=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q1B',#5,'PP-1:PP-1.5:1850300',$,$,(),$,'1850300',$,.NO
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134068=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q5T',#5,'PP-1:PP-1.4:1850026',$,$,(),$,'1850026',$,.NO
+  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133820=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#53520),#133819)\n      2. #134069=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#53520),#134
+  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828)\n      2. #134071=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#5352
+  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828)\n      2. #134073=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#5353
+  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133838=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#53547),#133837)\n      2. #134075=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#53547),#134
+ports in both exports: 0
+  FlowDirection: 0 equal of 0
+  PredefinedType: 0 equal of 0
+  SystemType: 0 equal of 0
+exit 0

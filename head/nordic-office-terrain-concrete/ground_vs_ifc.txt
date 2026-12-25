@@ -1,0 +1,6 @@
+ground: surfaces that are elements: Revit 3, rvt-rs 3, both 3
+  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Default'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Project Information'); no body in either
+  1362686: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1366580: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1368860: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+exit 0

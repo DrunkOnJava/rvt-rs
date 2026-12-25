@@ -1,0 +1,6 @@
+IfcGeographicElementType PredefinedType: rvt-rs {}, Revit {'NOTDEFINED': 3}
+IfcSlabType PredefinedType: rvt-rs {'FLOOR': 1}, Revit {'FLOOR': 1}
+IfcSlab: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 1}
+other classes (every IfcElement class with a PredefinedType not read above):
+  not paired by Tag: in Revit's only {'IfcGeographicElement': 3}, in rvt-rs's only {}
+exit 0

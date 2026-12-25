@@ -1,0 +1,12 @@
+Revit types 1 elements; 1 of them are in ours
+typed in ours: 1 of 1
+  entity agrees: 1 of 1
+  name agrees: 0 of 1
+  tag agrees: 1 of 1
+  global_id agrees: 1 of 1
+typed in ours but not in Revit's export: 0
+untyped in ours, by class: {}
+disagreements: {('name', 'IfcSlab'): 1}
+TypeName carried: 1 of 1; equal to Revit's type: 1
+type objects in ours: 1
+exit 0

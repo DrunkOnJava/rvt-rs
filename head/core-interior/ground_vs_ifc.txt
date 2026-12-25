@@ -1,0 +1,3 @@
+ground: surfaces that are elements: Revit 0, rvt-rs 0, both 0
+  the site: 3 of 3 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 43048.911 ft2, Revit's 43048.911
+exit 0

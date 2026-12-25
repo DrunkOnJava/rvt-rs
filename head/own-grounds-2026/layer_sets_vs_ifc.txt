@@ -1,0 +1,9 @@
+      1  layer names: Revit's, in Revit's order
+      1  layer sets written
+      1  positions not comparable
+      1  set name = Revit's Family:Type
+  whole layer sets within 0.001 ft of Revit's: 1 of 1
+  whole layer sets within 0.01 ft of Revit's: 1 of 1
+  whole layer sets within 0.1 ft of Revit's: 1 of 1
+  worst [(0.0, '2863', 'IfcSlab')]
+exit 0

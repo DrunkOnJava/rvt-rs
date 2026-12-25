@@ -1,0 +1,3 @@
+ground: surfaces that are elements: Revit 0, rvt-rs 0, both 0
+  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Surface:2746'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Surface'); only Revit's has a body
+exit 0

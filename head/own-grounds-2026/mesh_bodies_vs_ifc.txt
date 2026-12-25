@@ -1,0 +1,7 @@
+saved_graphics_mesh bodies scored: 3; in Revit's export 3
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcGeographicElement              3       3        3        3        3           3  1.0000
+  2856 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0 ft, rvt-rs's to Revit's 1.598e-06 ft
+  2849 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 9.499e-08 ft, rvt-rs's to Revit's 9.499e-08 ft
+  2823 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 9.499e-08 ft, rvt-rs's to Revit's 9.499e-08 ft
+exit 0

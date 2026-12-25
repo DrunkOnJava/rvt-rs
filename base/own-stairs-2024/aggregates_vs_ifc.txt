@@ -1,0 +1,4 @@
+     20  IfcMember: same whole
+     20  IfcRailing: same whole
+     10  IfcStairFlight: same whole
+exit 0

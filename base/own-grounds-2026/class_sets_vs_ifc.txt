@@ -1,0 +1,12 @@
+Revit's export: 4 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+rvt-rs's export: 1 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+class                             revit   same  other absent  other classes
+IfcGeographicElement                  3      0      0      3  
+IfcSlab                               1      1      0      0  
+written as another class, by Revit's category and export value, and rvt-rs's:
+extra in rvt-rs's export, by class:
+missing IfcGeographicElement (3):
+  2823  'Surface:2823'  '-'  storey 'Level 1'  category '-'  export as '-'
+  2849  'Subregion:2849'  '-'  storey 'Level 1'  category '-'  export as '-'
+  2856  'Surface:2856'  '-'  storey 'Level 1'  category '-'  export as '-'
+exit 0

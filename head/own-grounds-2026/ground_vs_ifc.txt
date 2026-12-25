@@ -1,0 +1,6 @@
+ground: surfaces that are elements: Revit 3, rvt-rs 3, both 3
+  the site: 3 of 3 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 8400.000 ft2, Revit's 8400.000
+  2823: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 8447.803 ft2, Revit's 8447.803
+  2849: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 1609.820 ft2, Revit's 1609.820
+  2856: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 2237.564 ft2, Revit's 2237.564
+exit 0

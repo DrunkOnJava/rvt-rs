@@ -1,0 +1,31 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: IfcWall=2
+  placement composition: 8 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 207
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6816=IfcRelDefinesByType('1Kp7veJ$6Da9jcGiCEKZB5',#5,$,$,(#1454),#6815) 2. #6885=IfcRelDefinesByType('13V2N2lXE4buxp505eNFvn',#5,$,$,(#1454),#6884) ] Not va
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+rules:
+findings 0
+property sets:
+sets 189 on 154 objects and types
+findings 0

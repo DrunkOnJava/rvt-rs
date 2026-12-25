@@ -1,0 +1,14 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: IfcSlab=1
+  placement composition: 1 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 3
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+rules:
+findings 0
+property sets:
+sets 9 on 7 objects and types
+findings 0

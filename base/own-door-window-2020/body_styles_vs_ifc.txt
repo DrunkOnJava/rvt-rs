@@ -1,0 +1,9 @@
+view of Revit's export: CoordinationView_V2.0, QuantityTakeOffAddOnView
+surface styles in both files, by name: 1
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcDoor                          2       0       0       0       0       0       0       0
+IfcWindow                        2       0       0       0       0       0       0       0
+IfcWall                          1       0       1       1       1       1       0       0
+total                            5       0       1       1       1       1       0       0
+exit 0

@@ -1,0 +1,6 @@
+ground: surfaces that are elements: Revit 3, rvt-rs 3, both 3
+  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Default'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Project Information'); no body in either
+  1362686: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1362686', '1362686', '3AUAeYaBL97QlqYqTZm3fV')); only Revit's has a body
+  1366580: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1366580', '1366580', '3AUAeYaBL97QlqYqTZm2gL')); only Revit's has a body
+  1368860: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1368860', '1368860', '29BA30HDr2MP903EzYqNzO')); only Revit's has a body
+exit 0

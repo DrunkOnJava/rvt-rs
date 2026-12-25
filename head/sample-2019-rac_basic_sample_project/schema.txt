@@ -1,0 +1,17 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=34, IfcWall=47, IfcWindow=17
+  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 6
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30910=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8167),
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30912=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8174),
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30914=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8705),
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+rules:
+findings 0
+property sets:
+sets 1021 on 490 objects and types
+findings 0

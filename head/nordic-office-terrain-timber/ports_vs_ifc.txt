@@ -1,0 +1,22 @@
+Revit's export: 0 ports, 0 port-to-port connections, 0 involving a duct or pipe
+rvt-rs: 0 ports, 0 port-to-port connections, 0 involving a duct or pipe
+0 of Revit's 0 connections involving a duct or pipe are written (0.0%), 0 are not
+0 of all 0 of Revit's connections are written (0.0%), 0 are not
+0 connections written are not in Revit's export
+0 of rvt-rs's 0 ports are not tied to the element their name gives
+schema validation of rvt-rs's file: 207 findings, 0 about the port entities
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7092=IfcGeographicElementType('29BA30HDr2MP903EzYqNzO',#5,'Sub-Division:1368860',$,$,(),$,'1368860',$,.TER
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7090=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm2gL',#5,'Sub-Division:1366580',$,$,(),$,'1366580',$,.TER
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7088=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm3fV',#5,'Sub-Division:1362686',$,$,(),$,'1362686',$,.TER
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7086=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynuT',#5,'Toposolid:Toposolid 1:1353512',$,$,(),$,'135351
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7084=IfcGeographicElementType('1NNi7IObb2JAxBWF06yny8',#5,'Toposolid:Toposolid 1:1353277',$,$,(),$,'135327
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7082=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynoo',#5,'Toposolid:Toposolid 1:1353095',$,$,(),$,'135309
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7080=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFS',#5,'Park Bench:KAL-1:1385399',$,$,(),$,'1385399','P
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7078=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFT',#5,'Park Bench:KAL-1:1385398',$,$,(),$,'1385398','P
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7076=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCN',#5,'U2BicyclePost:KAL-2:1385340',$,$,(),$,'1385340'
+  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7074=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCG',#5,'U2BicyclePost:KAL-2:1385339',$,$,(),$,'1385339'
+ports in both exports: 0
+  FlowDirection: 0 equal of 0
+  PredefinedType: 0 equal of 0
+  SystemType: 0 equal of 0
+exit 0

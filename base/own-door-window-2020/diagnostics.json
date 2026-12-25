@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "mode": "default",
+  "input": {
+    "revit_version": 2020,
+    "build": "20190327_2315(x64)",
+    "original_path": "re612-cleanroom-door-window.rvt",
+    "project_name": "re612-cleanroom-door-window",
+    "stream_count": 12,
+    "has_basic_file_info": true,
+    "has_part_atom": false,
+    "has_formats_latest": true,
+    "has_global_latest": true,
+    "release_support": {
+      "status": "experimental",
+      "capability": "element-records-revit-2019-2022"
+    }
+  },
+  "decoded": {
+    "production_walker_elements": 58,
+    "diagnostic_proxy_candidates": 0,
+    "arcwall_records": 0,
+    "class_counts": {},
+    "production_class_counts": {
+      "Door": 2,
+      "Material": 53,
+      "Wall": 1,
+      "Window": 2
+    },
+    "parameter_value_count": 22,
+    "mean_element_confidence": 0.89137954,
+    "elements_below_min_confidence": 0,
+    "min_element_confidence": 0.55,
+    "recovered_unit_identifiers": [],
+    "unknown_unit_identifiers": [],
+    "wall_curve_lengths_feet": {
+      "2472": 16.0
+    },
+    "walls_type_confirmed": [
+      2472
+    ],
+    "element_record_stages": {
+      "layout_release": 2020,
+      "total": {
+        "markers": 95,
+        "declared_id": 15,
+        "frame_outside_stream": 0,
+        "category_out_of_range": 80,
+        "box_not_valid": 0,
+        "no_declared_id": 0,
+        "records": 15,
+        "id_from_enclosing_record": 0,
+        "not_placed_instances": 8,
+        "placed_instances": 7,
+        "without_volume": 2,
+        "with_volume": 5,
+        "superseded": 0,
+        "nested_components": 0,
+        "selected": 5,
+        "in_non_primary_design_option": 0,
+        "not_in_export_phase": 0,
+        "nested_in_door_or_window": 0,
+        "category_not_exported": 0,
+        "empty_curtain_panel": 0,
+        "handed_to_export": 5,
+        "stream_not_read": 0
+      },
+      "streams": {
+        "Partitions/0": {
+          "markers": 95,
+          "declared_id": 15,
+          "frame_outside_stream": 0,
+          "category_out_of_range": 80,
+          "box_not_valid": 0,
+          "no_declared_id": 0,
+          "records": 15,
+          "id_from_enclosing_record": 0,
+          "not_placed_instances": 8,
+          "placed_instances": 7,
+          "without_volume": 2,
+          "with_volume": 5,
+          "superseded": 0,
+          "nested_components": 0,
+          "selected": 5,
+          "in_non_primary_design_option": 0,
+          "not_in_export_phase": 0,
+          "nested_in_door_or_window": 0,
+          "category_not_exported": 0,
+          "empty_curtain_panel": 0,
+          "handed_to_export": 5,
+          "stream_not_read": 0
+        }
+      },
+      "written_to_model": 5,
+      "id_already_held": 0,
+      "below_min_confidence": 0
+    }
+  },
+  "exported": {
+    "total_entities": 38,
+    "building_elements": 5,
+    "building_elements_with_geometry": 5,
+    "building_elements_carried_by_parts": 0,
+    "by_ifc_type": {
+      "IFCDOOR": 2,
+      "IFCWALL": 1,
+      "IFCWINDOW": 2
+    },
+    "classification_count": 0,
+    "unit_assignment_count": 0,
+    "material_count": 53,
+    "storey_count": 1,
+    "storey_names": [
+      "标高 1"
+    ],
+    "storey_elevations_feet": [
+      0.0
+    ],
+    "storey_bound_elements": 5,
+    "material_names_sample": [
+      "默认",
+      "默认墙",
+      "默认屋顶",
+      "玻璃",
+      "拆除阶段",
+      "现有阶段",
+      "临时阶段",
+      "土层",
+      "默认光源",
+      "分析楼层表面",
+      "分析楼板表面",
+      "分析墙表面"
+    ],
+    "layered_element_count": 1,
+    "body_sources": {
+      "partition_element_record_join_trimmed": 1,
+      "saved_graphics_mesh": 4
+    },
+    "bounding_box_bodies": 0,
+    "bounding_box_spaces": 0,
+    "area_body_refusals": {},
+    "slab_shape_refusals": {},
+    "saved_mesh_refusals": {},
+    "wall_base_refusals": {},
+    "wall_end_refusals": {},
+    "wall_end_sources": {},
+    "wall_top_stubs_cut": {},
+    "wall_profile_top_sources": {},
+    "wall_profile_cuts": {},
+    "wall_base_sources": {},
+    "wall_ends_order_dependent": 0,
+    "wall_profile_sources": {},
+    "wall_profile_refusals": {},
+    "resolved_outline_spaces": 0,
+    "edge_outline_spaces": 0,
+    "approximate_outline_spaces": 0,
+    "space_kinds": {},
+    "spaces_without_kind": 0,
+    "wall_cut_openings_left_out": {},
+    "wall_end_reads_unmarked": {},
+    "wall_profile_height_checks": {},
+    "port_joins_left_out": {},
+    "body_pieces_folded": {}
+  },
+  "skipped": [
+    {
+      "reason": "element_record_frame_stopped",
+      "count": 82,
+      "classes": {
+        "category_out_of_range": 80,
+        "without_volume": 2
+      },
+      "sample_names": []
+    }
+  ],
+  "unsupported_features": [
+    "project_units_from_revit_bytes",
+    "floor_plan_loop_slab_export",
+    "schema_field_wall_instances",
+    "partial_revit_element_parameters"
+  ],
+  "warnings": [
+    "Revit 2020: elements come from their records with their ElementId, category and bounding box, doors and windows with their host wall, rooms with their outline, and, where its Levels are read, each element on the storey of the Level its record names; family instances, walls, floors and roofs carry their family and type names, and family instances their type's materials. Layers become material layer sets where their materials are named, a layer that takes its category's material taking the object styles' one, and a straight wall is drawn along its location line, joined by its join lists where those are read and cut as the shape saved for it is. The export phase and design options are applied for 2020: elements that do not exist in the last phase or are in a non-primary design option are left out. A wall's joined-wall lists, end steps, profile openings and `Length`, parameters and \"Export to IFC As\" overrides are not read for 2020, and components nested in doors and windows are left out.",
+    "Revit 2020 is read experimentally (element-records-revit-2019-2022 in docs/support-matrix.json): too few files of this release are measured against Revit's own export to rely on its elements, which may be missing, extra or of another class.",
+    "No Revit display units were recovered; the IFC declares the SI units its values are written in.",
+    "1 building storey name(s) came from partition Level records; all 5 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
+  ],
+  "confidence": {
+    "level": "geometry",
+    "score": 0.9,
+    "has_project_metadata": true,
+    "has_typed_elements": true,
+    "has_geometry": true,
+    "has_diagnostic_proxies": false,
+    "warning_count": 4,
+    "unexported_element_records": 0
+  },
+  "source_coverage": {
+    "status": "measured",
+    "notes": "Measured from export diagnostics counts only (production walker, exported building elements, ElementIds declared by Global/ElemTable). Not a converter-grade completeness claim.",
+    "decoded_element_fraction": 0.024597116,
+    "exported_element_fraction": 0.0862069,
+    "geometry_element_fraction": 1.0
+  },
+  "formats_latest_integrity": {
+    "stream": "Formats/Latest",
+    "stored_bytes": 158389,
+    "inflated_bytes": 438250,
+    "page_boundary_detected": true,
+    "checksum_tail_stripping": "enabled",
+    "integrity_status": "ok",
+    "schema_scan_truncated": false,
+    "schema_scanned_bytes": 438250
+  }
+}

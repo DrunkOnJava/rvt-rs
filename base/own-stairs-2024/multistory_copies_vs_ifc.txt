@@ -1,0 +1,8 @@
+multistory stairs: Revit writes 2 stairs more than once, rvt-rs 2 of them
+  IfcStair: entities in Revit 9, entities in rvt-rs 9, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 2, copy name equal 2, copy storey equal 2, GlobalIds equal 2, copy predefined type equal 2, copy has a type object like Revit's 2, copy whole equal 0
+  IfcStairFlight: entities in Revit 9, entities in rvt-rs 9, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 2, copy name equal 2, copy storey equal 2, GlobalIds equal 2, copy predefined type equal 2, copy has a type object like Revit's 2, copy whole equal 2, shift measured 2, shift within 1 mm 2
+  IfcMember: entities in Revit 18, entities in rvt-rs 18, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 4, copy name equal 4, copy storey equal 4, GlobalIds equal 4, copy predefined type equal 4, copy has a type object like Revit's 4, copy whole equal 4, shift measured 4, shift within 1 mm 4
+  IfcSlab: 
+  IfcRailing: entities in Revit 18, entities in rvt-rs 18, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 4, copy name equal 4, copy storey equal 4, GlobalIds equal 4, copy predefined type equal 4, copy has a type object like Revit's 4, copy whole equal 4, shift measured 4, shift within 1 mm 4
+entities Revit writes beyond rvt-rs's on these stairs: 0
+exit 0

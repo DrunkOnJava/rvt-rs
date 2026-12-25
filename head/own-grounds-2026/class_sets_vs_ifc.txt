@@ -1,0 +1,8 @@
+Revit's export: 4 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+rvt-rs's export: 4 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+class                             revit   same  other absent  other classes
+IfcGeographicElement                  3      3      0      0  
+IfcSlab                               1      1      0      0  
+written as another class, by Revit's category and export value, and rvt-rs's:
+extra in rvt-rs's export, by class:
+exit 0

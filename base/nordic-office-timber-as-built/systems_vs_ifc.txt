@@ -1,0 +1,5 @@
+systems: Revit 12, rvt-rs 12; same GlobalId 12
+systems the same by: name 12, ObjectType 12, class 12, PredefinedType 12, Reference 12, elements 12, ports 12
+system elements: Revit 12, only Revit's 0, only rvt-rs's 0
+system ports: Revit 24, only Revit's 0, only rvt-rs's 0
+exit 0

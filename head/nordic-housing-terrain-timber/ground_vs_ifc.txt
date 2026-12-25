@@ -1,0 +1,31 @@
+ground: surfaces that are elements: Revit 28, rvt-rs 28, both 28
+  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Default'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Project Information'); no body in either
+  1405348: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 603.035 ft2, Revit's 603.035
+  1408083: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.216 ft2, Revit's 1739.216
+  1410715: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1412422: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
+  1413802: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
+  1413856: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 323.062 ft2, Revit's 323.062
+  1435178: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1437191: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1439124: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1440218: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 22.646 ft2, Revit's 22.646
+  1440387: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 151.836 ft2, Revit's 151.836
+  1440938: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
+  1442734: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1444164: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
+  1444345: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
+  1445971: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.961 ft2, Revit's 63.961
+  1446047: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 57.785 ft2, Revit's 57.785
+  1446315: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1446890: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1447153: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1448246: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.943 ft2, Revit's 788.944
+  1448464: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
+  1448495: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
+  1448772: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450018: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
+  1450372: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450675: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+  1450911: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.126 ft2, Revit's 378.126
+exit 0

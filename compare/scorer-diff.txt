@@ -1,0 +1,1555 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/glb_see_through_vs_ifc.txt measure-head/core-interior/glb_see_through_vs_ifc.txt
+--- measure-base/core-interior/glb_see_through_vs_ifc.txt	2026-12-25 16:52:23.593469249 +0000
++++ measure-head/core-interior/glb_see_through_vs_ifc.txt	2026-12-25 16:52:21.264451960 +0000
+@@ -2,0 +3 @@
++glb see-through: other IFCGEOGRAPHICELEMENT: 2 nodes, 2 primitives; Category IFCGEOGRAPHICELEMENT 2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/ground_vs_ifc.txt measure-head/core-interior/ground_vs_ifc.txt
+--- measure-base/core-interior/ground_vs_ifc.txt	2026-12-25 16:52:23.593469249 +0000
++++ measure-head/core-interior/ground_vs_ifc.txt	2026-12-25 16:52:21.264451960 +0000
+@@ -2 +2 @@
+-  the site: 1 of 3 facts equal (Name 'Default Site', Revit's 'Surface:21971'; LongName 'Default Site', Revit's None); only Revit's has a body
++  the site: 3 of 3 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 43048.911 ft2, Revit's 43048.911
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/schema.txt measure-head/core-interior/schema.txt
+--- measure-base/core-interior/schema.txt	2026-12-25 16:52:23.671469827 +0000
++++ measure-head/core-interior/schema.txt	2026-12-25 16:52:21.344452554 +0000
+@@ -10 +10 @@
+-sets 2668 on 1055 objects and types
++sets 2669 on 1056 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-25 16:52:23.750470414 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-25 16:52:21.344452554 +0000
+@@ -19 +19 @@
+-      "IFCCARTESIANPOINTLIST3D": 367,
++      "IFCCARTESIANPOINTLIST3D": 369,
+@@ -51 +51 @@
+-      "IFCPRODUCTDEFINITIONSHAPE": 1174,
++      "IFCPRODUCTDEFINITIONSHAPE": 1175,
+@@ -53,2 +53,2 @@
+-      "IFCPROPERTYSET": 6598,
+-      "IFCPROPERTYSINGLEVALUE": 28741,
++      "IFCPROPERTYSET": 6599,
++      "IFCPROPERTYSINGLEVALUE": 28742,
+@@ -62 +62 @@
+-      "IFCRELDEFINESBYPROPERTIES": 7127,
++      "IFCRELDEFINESBYPROPERTIES": 7128,
+@@ -69 +69 @@
+-      "IFCSHAPEREPRESENTATION": 1540,
++      "IFCSHAPEREPRESENTATION": 1541,
+@@ -80 +80 @@
+-      "IFCTRIANGULATEDFACESET": 15,
++      "IFCTRIANGULATEDFACESET": 17,
+@@ -719 +719 @@
+-  "observation_hash_sha256": "d0597928f146ee565006bddae67c575186719a945747e9c14376f5409db3a317",
++  "observation_hash_sha256": "2b715bb0e054e6260f5c461f1b7da29e44a9f8411ce06d73f6b4380dfb1f2176",
+@@ -731 +731 @@
+-    "15 building storey name(s) came from partition Level records; all 970 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
++    "15 building storey name(s) came from partition Level records; all 972 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior.json measure-head/core-interior/witness-magnetar-2024-core-interior.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior.json	2026-12-25 16:52:23.750470414 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior.json	2026-12-25 16:52:21.344452554 +0000
+@@ -19 +19 @@
+-      "IFCCARTESIANPOINTLIST3D": 367,
++      "IFCCARTESIANPOINTLIST3D": 369,
+@@ -51 +51 @@
+-      "IFCPRODUCTDEFINITIONSHAPE": 1174,
++      "IFCPRODUCTDEFINITIONSHAPE": 1175,
+@@ -53,2 +53,2 @@
+-      "IFCPROPERTYSET": 6598,
+-      "IFCPROPERTYSINGLEVALUE": 28741,
++      "IFCPROPERTYSET": 6599,
++      "IFCPROPERTYSINGLEVALUE": 28742,
+@@ -62 +62 @@
+-      "IFCRELDEFINESBYPROPERTIES": 7127,
++      "IFCRELDEFINESBYPROPERTIES": 7128,
+@@ -69 +69 @@
+-      "IFCSHAPEREPRESENTATION": 1540,
++      "IFCSHAPEREPRESENTATION": 1541,
+@@ -80 +80 @@
+-      "IFCTRIANGULATEDFACESET": 15,
++      "IFCTRIANGULATEDFACESET": 17,
+@@ -719 +719 @@
+-  "observation_hash_sha256": "d0597928f146ee565006bddae67c575186719a945747e9c14376f5409db3a317",
++  "observation_hash_sha256": "2b715bb0e054e6260f5c461f1b7da29e44a9f8411ce06d73f6b4380dfb1f2176",
+@@ -731 +731 @@
+-    "15 building storey name(s) came from partition Level records; all 970 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
++    "15 building storey name(s) came from partition Level records; all 972 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/ports_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/ports_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/ports_vs_ifc.txt	2026-12-25 16:52:23.716470161 +0000
++++ measure-head/nordic-housing-concrete-as-built/ports_vs_ifc.txt	2026-12-25 16:52:21.445453304 +0000
+@@ -7 +7,9 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 8 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#106701=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qSD',#5,'PP-1:PP-1.6:1850618',$,$,(),$,'1850618',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#106699=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qTh',#5,'PP-1:PP-1.5:1850524',$,$,(),$,'1850524',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#106697=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q1B',#5,'PP-1:PP-1.5:1850300',$,$,(),$,'1850300',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#106695=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q5T',#5,'PP-1:PP-1.4:1850026',$,$,(),$,'1850026',$,.NO
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #106492=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#35456),#106491)\n      2. #106702=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#35456),#106
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482)\n      2. #106700=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#3544
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482)\n      2. #106698=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#3543
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #106474=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#35429),#106473)\n      2. #106696=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#35429),#106
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.716470161 +0000
++++ measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.445453304 +0000
+@@ -9 +9 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 7}, Revit {}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/schema.txt measure-head/nordic-housing-concrete-as-built/schema.txt
+--- measure-base/nordic-housing-concrete-as-built/schema.txt	2026-12-25 16:52:23.716470161 +0000
++++ measure-head/nordic-housing-concrete-as-built/schema.txt	2026-12-25 16:52:21.445453304 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106474=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#35429),#106473) 2. #106696=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#35429),#106695
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482) 2. #106698=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#35438),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106483=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#35438,#35447),#106482) 2. #106700=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#35447),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #106492=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#35456),#106491) 2. #106702=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#35456),#106701
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-25 16:52:23.716470161 +0000
++++ measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-25 16:52:21.445453304 +0000
+@@ -12 +12 @@
+-type objects in ours: 463
++type objects in ours: 467
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/ports_vs_ifc.txt measure-head/nordic-housing-concrete-permit/ports_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/ports_vs_ifc.txt	2026-12-25 16:52:23.746470384 +0000
++++ measure-head/nordic-housing-concrete-permit/ports_vs_ifc.txt	2026-12-25 16:52:21.440453267 +0000
+@@ -7 +7,9 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 8 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#102069=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qSD',#5,'PP-1:PP-1.6:1850618',$,$,(),$,'1850618',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#102067=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qTh',#5,'PP-1:PP-1.5:1850524',$,$,(),$,'1850524',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#102065=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q1B',#5,'PP-1:PP-1.5:1850300',$,$,(),$,'1850300',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#102063=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q5T',#5,'PP-1:PP-1.4:1850026',$,$,(),$,'1850026',$,.NO
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #101867=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#33102),#101866)\n      2. #102070=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#33102),#102
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #101858=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#33084,#33093),#101857)\n      2. #102068=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#3309
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #101858=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#33084,#33093),#101857)\n      2. #102066=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#3308
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #101849=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#33075),#101848)\n      2. #102064=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#33075),#102
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.746470384 +0000
++++ measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.440453267 +0000
+@@ -9 +9 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 7}, Revit {}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/schema.txt measure-head/nordic-housing-concrete-permit/schema.txt
+--- measure-base/nordic-housing-concrete-permit/schema.txt	2026-12-25 16:52:23.746470384 +0000
++++ measure-head/nordic-housing-concrete-permit/schema.txt	2026-12-25 16:52:21.440453267 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #101849=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#33075),#101848) 2. #102064=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#33075),#102063
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #101858=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#33084,#33093),#101857) 2. #102066=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#33084),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #101858=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#33084,#33093),#101857) 2. #102068=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#33093),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #101867=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#33102),#101866) 2. #102070=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#33102),#102069
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-25 16:52:23.746470384 +0000
++++ measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-25 16:52:21.441453274 +0000
+@@ -12 +12 @@
+-type objects in ours: 444
++type objects in ours: 448
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/ground_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/ground_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/ground_vs_ifc.txt	2026-12-25 16:52:23.753470436 +0000
++++ measure-head/nordic-housing-terrain-concrete/ground_vs_ifc.txt	2026-12-25 16:52:21.423453140 +0000
+@@ -3,28 +3,28 @@
+-  1405348: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1405348', '1405348', '0ft1V$XJz59xVeWVYrhSOk')); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 603.036 ft2, Revit's 603.036
+-  1408083: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1408083', '1408083', '2HcywgcXzFAP9OuKEvIaTC')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.217 ft2, Revit's 1739.217
+-  1410715: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1410715', '1410715', '2HcywgcXzFAP9OuKEvIhs4')); only Revit's has a body
+-  1412422: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1412422', '1412422', '2aQCpC8Pr91w3T28MgitSH')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
+-  1413802: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1413802', '1413802', '2cGsbvL3z7xwnbGWuEquZ7')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
+-  1413856: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1413856', '1413856', '2cGsbvL3z7xwnbGWuEquYD')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 308.844 ft2, Revit's 308.844
+-  1435178: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1435178', '1435178', '1p6UxOH2n7TQ4SFo0AsP8L')); only Revit's has a body
+-  1437191: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1437191', '1437191', '1p6UxOH2n7TQ4SFo0AsPeu')); only Revit's has a body
+-  1439124: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1439124', '1439124', '24dnybtyz1qegE2M7E5DU6')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 197.893 ft2, Revit's 197.893
+-  1440218: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440218', '1440218', '3IQabIIPXFlPDpiZ3RiRre')); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 17.350 ft2, Revit's 17.350
+-  1440387: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440387', '1440387', '3IQabIIPXFlPDpiZ3RiRun')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 130.686 ft2, Revit's 130.686
+-  1440938: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440938', '1440938', '3EEbai45j6VxsKx92YMFi4')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
+-  1442734: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1442734', '1442734', '3EEbai45j6VxsKx92YMmG0')); only Revit's has a body
+-  1444164: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1444164', '1444164', '3EEbai45j6VxsKx92YMmxg')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
+-  1444345: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1444345', '1444345', '3EEbai45j6VxsKx92YMmvN')); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
+-  1445971: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1445971', '1445971', '1fCdyQKjHElRzPoZg5EPHa')); Revit's corners are within 0.001 mm of our surface, ours within 0.000 mm of Revit's; area 63.956 ft2, Revit's 63.956
+-  1446047: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446047', '1446047', '1fCdyQKjHElRzPoZg5EPIe')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 37.704 ft2, Revit's 37.704
+-  1446315: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446315', '1446315', '1fCdyQKjHElRzPoZg5EPMS')); only Revit's has a body
+-  1446890: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446890', '1446890', '1fCdyQKjHElRzPoZg5EPVT')); only Revit's has a body
+-  1447153: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1447153', '1447153', '1fCdyQKjHElRzPoZg5EP36')); only Revit's has a body
+-  1448246: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448246', '1448246', '0ndSPhgA564hpJZSEwKDeP')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.838 ft2, Revit's 788.838
+-  1448464: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448464', '1448464', '0ndSPhgA564hpJZSEwKDa$')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
+-  1448495: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448495', '1448495', '0ndSPhgA564hpJZSEwKDa0')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
+-  1448772: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448772', '1448772', '3MRgELXEX17QUnpyfzuw6J')); only Revit's has a body
+-  1450018: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450018', '1450018', '3MRgELXEX17QUnpyfzuvhr')); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
+-  1450372: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450372', '1450372', '3MRgELXEX17QUnpyfzuvjJ')); only Revit's has a body
+-  1450675: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450675', '1450675', '3MRgELXEX17QUnpyfzuvXa')); only Revit's has a body
+-  1450911: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450911', '1450911', '3MRgELXEX17QUnpyfzuvb8')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.190 ft2, Revit's 378.190
++  1405348: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 603.036 ft2, Revit's 603.036
++  1408083: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.217 ft2, Revit's 1739.217
++  1410715: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1412422: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
++  1413802: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
++  1413856: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 308.844 ft2, Revit's 308.844
++  1435178: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1437191: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1439124: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 197.893 ft2, Revit's 197.893
++  1440218: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 17.350 ft2, Revit's 17.350
++  1440387: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 130.686 ft2, Revit's 130.686
++  1440938: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
++  1442734: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1444164: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
++  1444345: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
++  1445971: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.000 mm of Revit's; area 63.956 ft2, Revit's 63.956
++  1446047: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 37.704 ft2, Revit's 37.704
++  1446315: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1446890: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1447153: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1448246: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.838 ft2, Revit's 788.838
++  1448464: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
++  1448495: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
++  1448772: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450018: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
++  1450372: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450675: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450911: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.190 ft2, Revit's 378.190
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/ports_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/ports_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/ports_vs_ifc.txt	2026-12-25 16:52:23.753470436 +0000
++++ measure-head/nordic-housing-terrain-concrete/ports_vs_ifc.txt	2026-12-25 16:52:21.423453140 +0000
+@@ -7 +7,11 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 102 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27659=IfcGeographicElementType('2q5Njkv5T0VuKUj3RNaK9z',#5,'Toposolid:maasto muokattu:1457309',$,$,(),$,'1
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27657=IfcGeographicElementType('2UVDqpZZf0if9CI59IDh_M',#5,'Toposolid:maasto muokattu:1456700',$,$,(),$,'1
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27655=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvb8',#5,'Sub-Division:1450911',$,$,(),$,'1450911',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27653=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvXa',#5,'Sub-Division:1450675',$,$,(),$,'1450675',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27651=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvjJ',#5,'Sub-Division:1450372',$,$,(),$,'1450372',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27649=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvhr',#5,'Sub-Division:1450018',$,$,(),$,'1450018',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27647=IfcGeographicElementType('3MRgELXEX17QUnpyfzuw6J',#5,'Sub-Division:1448772',$,$,(),$,'1448772',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27645=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDa0',#5,'Sub-Division:1448495',$,$,(),$,'1448495',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27643=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDa$',#5,'Sub-Division:1448464',$,$,(),$,'1448464',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#27641=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDeP',#5,'Sub-Division:1448246',$,$,(),$,'1448246',$,.TE
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.753470436 +0000
++++ measure-head/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.423453140 +0000
+@@ -5 +5 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 1, 'TERRAIN': 2, 'USERDEFINED': 11}, Revit {'NOTDEFINED': 1, 'TERRAIN': 30, 'USERDEFINED': 11}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 4, 'TERRAIN': 37, 'USERDEFINED': 38}, Revit {'NOTDEFINED': 1, 'TERRAIN': 30, 'USERDEFINED': 11}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/schema.txt measure-head/nordic-housing-terrain-concrete/schema.txt
+--- measure-base/nordic-housing-terrain-concrete/schema.txt	2026-12-25 16:52:23.826470977 +0000
++++ measure-head/nordic-housing-terrain-concrete/schema.txt	2026-12-25 16:52:21.495453675 +0000
+@@ -6 +6,21 @@
+-findings 0
++findings 102
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27043=IfcRelDefinesByType('3m9W89pCo6ow9Ch25L939X',#5,$,$,(#2075,#2146),#27042) 2. #27532=IfcRelDefinesByType('0bfOEFzswFPhWkTlXAXVOU',#5,$,$,(#2075),#27531
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27043=IfcRelDefinesByType('3m9W89pCo6ow9Ch25L939X',#5,$,$,(#2075,#2146),#27042) 2. #27534=IfcRelDefinesByType('1JQoB_Fu_6RuBOluMuCkiN',#5,$,$,(#2146),#27533
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27536=IfcRelDefinesByType('0vQZBNqYw0UhjiU
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27540=IfcRelDefinesByType('005I0qYJ2E7g9J8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27542=IfcRelDefinesByType('0ScGU3gqk1RfsDi
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27544=IfcRelDefinesByType('3S3570qlo1rfTxl
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27546=IfcRelDefinesByType('0vAkr0YXsCTxEd1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27548=IfcRelDefinesByType('2ZaB2gtkc7XREYl
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27052=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#2164,#2187,#2195,#2211,#2218,#2225,#2239),#27051) 2. #27552=IfcRelDefinesByType('1kGiOglAYBaQH49
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27061=IfcRelDefinesByType('0048YNDuoCNxVeizHN6ejB',#5,$,$,(#2180,#2232),#27060) 2. #27538=IfcRelDefinesByType('0HmITVJKsBaByBvnzS3obq',#5,$,$,(#2180),#27537
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27061=IfcRelDefinesByType('0048YNDuoCNxVeizHN6ejB',#5,$,$,(#2180,#2232),#27060) 2. #27550=IfcRelDefinesByType('0tEfmMFAcAcuhRvxVdnJpo',#5,$,$,(#2232),#27549
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27203=IfcRelDefinesByType('1TJnPFo_c2WxRK$Y5a5vC$',#5,$,$,(#2408),#27202) 2. #27554=IfcRelDefinesByType('1RUEkg1go8XRwz3wXrPVzG',#5,$,$,(#2408),#27553) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27212=IfcRelDefinesByType('3sLFR5QQk5w8t59hT451y1',#5,$,$,(#2417),#27211) 2. #27556=IfcRelDefinesByType('3x6ltzVqQ3S9CRPYNrPzWw',#5,$,$,(#2417),#27555) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27221=IfcRelDefinesByType('2_S5E5z5IAcQild7GVfod8',#5,$,$,(#2434),#27220) 2. #27558=IfcRelDefinesByType('1E1XrzAmoBaACgwEc6uFZE',#5,$,$,(#2434),#27557) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27426=IfcRelDefinesByType('3WGrS1NBE55PLoY7JghpS5',#5,$,$,(#5581,#5589),#27425) 2. #27560=IfcRelDefinesByType('1RRiOGjJUCmvUEfdsE1qQR',#5,$,$,(#5581),#27559
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27426=IfcRelDefinesByType('3WGrS1NBE55PLoY7JghpS5',#5,$,$,(#5581,#5589),#27425) 2. #27562=IfcRelDefinesByType('1FxmD64s6DSOONKVzHlNr4',#5,$,$,(#5589),#27561
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27433=IfcRelDefinesByType('32Q1mtVYsEQRCWMNprMhdC',#5,$,$,(#5599),#27432) 2. #27564=IfcRelDefinesByType('3a_5$viXE8Met$yOl5i93K',#5,$,$,(#5599),#27563) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27440=IfcRelDefinesByType('0syfM2uzIARxzGmzf4oYTB',#5,$,$,(#5609),#27439) 2. #27566=IfcRelDefinesByType('2G5sOAxvQ2IA1bQ7y7Qn23',#5,$,$,(#5609),#27565) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27447=IfcRelDefinesByType('1bN5CXC7k46OYL$JJRD_G8',#5,$,$,(#5622,#5630,#5659),#27446) 2. #27568=IfcRelDefinesByType('3YTrplNYg4lvUHm0NazKZ0',#5,$,$,(#5622),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27447=IfcRelDefinesByType('1bN5CXC7k46OYL$JJRD_G8',#5,$,$,(#5622,#5630,#5659),#27446) 2. #27570=IfcRelDefinesByType('0YplgRgpID4uRG$xmdxY0R',#5,$,$,(#5630),
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt	2026-12-25 16:52:23.827470985 +0000
++++ measure-head/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt	2026-12-25 16:52:21.495453675 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 518 of 546
+-  entity agrees: 515 of 518
+-  name agrees: 0 of 518
+-  tag agrees: 518 of 518
+-  global_id agrees: 518 of 518
++typed in ours: 546 of 546
++  entity agrees: 543 of 546
++  name agrees: 28 of 546
++  tag agrees: 546 of 546
++  global_id agrees: 546 of 546
+@@ -8 +8 @@
+-untyped in ours, by class: {'IfcGeographicElement': 28}
++untyped in ours, by class: {}
+@@ -11 +11 @@
+-type objects in ours: 85
++type objects in ours: 150
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/ground_vs_ifc.txt measure-head/nordic-housing-terrain-timber/ground_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/ground_vs_ifc.txt	2026-12-25 16:52:23.829078843 +0000
++++ measure-head/nordic-housing-terrain-timber/ground_vs_ifc.txt	2026-12-25 16:52:21.496453682 +0000
+@@ -3,28 +3,28 @@
+-  1405348: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1405348', '1405348', '0ft1V$XJz59xVeWVYrhSOk')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 603.035 ft2, Revit's 603.035
+-  1408083: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1408083', '1408083', '2HcywgcXzFAP9OuKEvIaTC')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.216 ft2, Revit's 1739.216
+-  1410715: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1410715', '1410715', '2HcywgcXzFAP9OuKEvIhs4')); only Revit's has a body
+-  1412422: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1412422', '1412422', '2aQCpC8Pr91w3T28MgitSH')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
+-  1413802: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1413802', '1413802', '2cGsbvL3z7xwnbGWuEquZ7')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
+-  1413856: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1413856', '1413856', '2cGsbvL3z7xwnbGWuEquYD')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 323.062 ft2, Revit's 323.062
+-  1435178: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1435178', '1435178', '1p6UxOH2n7TQ4SFo0AsP8L')); only Revit's has a body
+-  1437191: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1437191', '1437191', '1p6UxOH2n7TQ4SFo0AsPeu')); only Revit's has a body
+-  1439124: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1439124', '1439124', '24dnybtyz1qegE2M7E5DU6')); only Revit's has a body
+-  1440218: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440218', '1440218', '3IQabIIPXFlPDpiZ3RiRre')); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 22.646 ft2, Revit's 22.646
+-  1440387: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440387', '1440387', '3IQabIIPXFlPDpiZ3RiRun')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 151.836 ft2, Revit's 151.836
+-  1440938: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1440938', '1440938', '3EEbai45j6VxsKx92YMFi4')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
+-  1442734: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1442734', '1442734', '3EEbai45j6VxsKx92YMmG0')); only Revit's has a body
+-  1444164: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1444164', '1444164', '3EEbai45j6VxsKx92YMmxg')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
+-  1444345: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1444345', '1444345', '3EEbai45j6VxsKx92YMmvN')); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
+-  1445971: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1445971', '1445971', '1fCdyQKjHElRzPoZg5EPHa')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.961 ft2, Revit's 63.961
+-  1446047: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446047', '1446047', '1fCdyQKjHElRzPoZg5EPIe')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 57.785 ft2, Revit's 57.785
+-  1446315: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446315', '1446315', '1fCdyQKjHElRzPoZg5EPMS')); only Revit's has a body
+-  1446890: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1446890', '1446890', '1fCdyQKjHElRzPoZg5EPVT')); only Revit's has a body
+-  1447153: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1447153', '1447153', '1fCdyQKjHElRzPoZg5EP36')); only Revit's has a body
+-  1448246: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448246', '1448246', '0ndSPhgA564hpJZSEwKDeP')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.943 ft2, Revit's 788.944
+-  1448464: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448464', '1448464', '0ndSPhgA564hpJZSEwKDa$')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
+-  1448495: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448495', '1448495', '0ndSPhgA564hpJZSEwKDa0')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
+-  1448772: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1448772', '1448772', '3MRgELXEX17QUnpyfzuw6J')); only Revit's has a body
+-  1450018: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450018', '1450018', '3MRgELXEX17QUnpyfzuvhr')); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
+-  1450372: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450372', '1450372', '3MRgELXEX17QUnpyfzuvjJ')); only Revit's has a body
+-  1450675: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450675', '1450675', '3MRgELXEX17QUnpyfzuvXa')); only Revit's has a body
+-  1450911: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1450911', '1450911', '3MRgELXEX17QUnpyfzuvb8')); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.126 ft2, Revit's 378.126
++  1405348: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 603.035 ft2, Revit's 603.035
++  1408083: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1739.216 ft2, Revit's 1739.216
++  1410715: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1412422: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 3640.855 ft2, Revit's 3640.855
++  1413802: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 470.542 ft2, Revit's 470.542
++  1413856: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 323.062 ft2, Revit's 323.062
++  1435178: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1437191: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1439124: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1440218: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 22.646 ft2, Revit's 22.646
++  1440387: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 151.836 ft2, Revit's 151.836
++  1440938: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 1912.076 ft2, Revit's 1912.076
++  1442734: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1444164: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 411.228 ft2, Revit's 411.228
++  1444345: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.001 mm of Revit's; area 104.837 ft2, Revit's 104.837
++  1445971: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.961 ft2, Revit's 63.961
++  1446047: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 57.785 ft2, Revit's 57.785
++  1446315: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1446890: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1447153: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1448246: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 788.943 ft2, Revit's 788.944
++  1448464: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 63.019 ft2, Revit's 63.019
++  1448495: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 840.452 ft2, Revit's 840.452
++  1448772: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450018: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 1.581 mm of Revit's; area 54.524 ft2, Revit's 54.508
++  1450372: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450675: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1450911: 7 of 7 facts equal (all as in Revit's); Revit's corners are within 0.001 mm of our surface, ours within 0.001 mm of Revit's; area 378.126 ft2, Revit's 378.126
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/ports_vs_ifc.txt measure-head/nordic-housing-terrain-timber/ports_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/ports_vs_ifc.txt	2026-12-25 16:52:23.907471578 +0000
++++ measure-head/nordic-housing-terrain-timber/ports_vs_ifc.txt	2026-12-25 16:52:21.575454269 +0000
+@@ -7 +7,11 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 102 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28547=IfcGeographicElementType('2q5Njkv5T0VuKUj3RNaK9z',#5,'Toposolid:maasto muokattu:1457309',$,$,(),$,'1
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28545=IfcGeographicElementType('2UVDqpZZf0if9CI59IDh_M',#5,'Toposolid:maasto muokattu:1456700',$,$,(),$,'1
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28543=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvb8',#5,'Sub-Division:1450911',$,$,(),$,'1450911',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28541=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvXa',#5,'Sub-Division:1450675',$,$,(),$,'1450675',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28539=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvjJ',#5,'Sub-Division:1450372',$,$,(),$,'1450372',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28537=IfcGeographicElementType('3MRgELXEX17QUnpyfzuvhr',#5,'Sub-Division:1450018',$,$,(),$,'1450018',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28535=IfcGeographicElementType('3MRgELXEX17QUnpyfzuw6J',#5,'Sub-Division:1448772',$,$,(),$,'1448772',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28533=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDa0',#5,'Sub-Division:1448495',$,$,(),$,'1448495',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28531=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDa$',#5,'Sub-Division:1448464',$,$,(),$,'1448464',$,.TE
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#28529=IfcGeographicElementType('0ndSPhgA564hpJZSEwKDeP',#5,'Sub-Division:1448246',$,$,(),$,'1448246',$,.TE
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt measure-head/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.907471578 +0000
++++ measure-head/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.575454269 +0000
+@@ -5 +5 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 1, 'TERRAIN': 2, 'USERDEFINED': 11}, Revit {'NOTDEFINED': 1, 'TERRAIN': 30, 'USERDEFINED': 11}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 4, 'TERRAIN': 37, 'USERDEFINED': 38}, Revit {'NOTDEFINED': 1, 'TERRAIN': 30, 'USERDEFINED': 11}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/schema.txt measure-head/nordic-housing-terrain-timber/schema.txt
+--- measure-base/nordic-housing-terrain-timber/schema.txt	2026-12-25 16:52:23.907471578 +0000
++++ measure-head/nordic-housing-terrain-timber/schema.txt	2026-12-25 16:52:21.575454269 +0000
+@@ -6 +6,21 @@
+-findings 0
++findings 102
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27924=IfcRelDefinesByType('3m9W89pCo6ow9Ch25L939X',#5,$,$,(#2912,#2983),#27923) 2. #28420=IfcRelDefinesByType('0bfOEFzswFPhWkTlXAXVOU',#5,$,$,(#2912),#28419
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27924=IfcRelDefinesByType('3m9W89pCo6ow9Ch25L939X',#5,$,$,(#2912,#2983),#27923) 2. #28422=IfcRelDefinesByType('1JQoB_Fu_6RuBOluMuCkiN',#5,$,$,(#2983),#28421
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28424=IfcRelDefinesByType('0vQZBNqYw0UhjiU
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28428=IfcRelDefinesByType('005I0qYJ2E7g9J8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28430=IfcRelDefinesByType('0ScGU3gqk1RfsDi
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28432=IfcRelDefinesByType('3S3570qlo1rfTxl
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28434=IfcRelDefinesByType('0vAkr0YXsCTxEd1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28436=IfcRelDefinesByType('2ZaB2gtkc7XREYl
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27933=IfcRelDefinesByType('0qWYWsGxM3uR8nZ93JKF1A',#5,$,$,(#3001,#3024,#3032,#3048,#3055,#3062,#3076),#27932) 2. #28440=IfcRelDefinesByType('1kGiOglAYBaQH49
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27942=IfcRelDefinesByType('0048YNDuoCNxVeizHN6ejB',#5,$,$,(#3017,#3069),#27941) 2. #28426=IfcRelDefinesByType('0HmITVJKsBaByBvnzS3obq',#5,$,$,(#3017),#28425
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #27942=IfcRelDefinesByType('0048YNDuoCNxVeizHN6ejB',#5,$,$,(#3017,#3069),#27941) 2. #28438=IfcRelDefinesByType('0tEfmMFAcAcuhRvxVdnJpo',#5,$,$,(#3069),#28437
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28084=IfcRelDefinesByType('1TJnPFo_c2WxRK$Y5a5vC$',#5,$,$,(#3245),#28083) 2. #28442=IfcRelDefinesByType('1RUEkg1go8XRwz3wXrPVzG',#5,$,$,(#3245),#28441) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28093=IfcRelDefinesByType('3sLFR5QQk5w8t59hT451y1',#5,$,$,(#3254),#28092) 2. #28444=IfcRelDefinesByType('3x6ltzVqQ3S9CRPYNrPzWw',#5,$,$,(#3254),#28443) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28102=IfcRelDefinesByType('2_S5E5z5IAcQild7GVfod8',#5,$,$,(#3271),#28101) 2. #28446=IfcRelDefinesByType('1E1XrzAmoBaACgwEc6uFZE',#5,$,$,(#3271),#28445) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28307=IfcRelDefinesByType('3WGrS1NBE55PLoY7JghpS5',#5,$,$,(#6418,#6426),#28306) 2. #28448=IfcRelDefinesByType('1RRiOGjJUCmvUEfdsE1qQR',#5,$,$,(#6418),#28447
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28307=IfcRelDefinesByType('3WGrS1NBE55PLoY7JghpS5',#5,$,$,(#6418,#6426),#28306) 2. #28450=IfcRelDefinesByType('1FxmD64s6DSOONKVzHlNr4',#5,$,$,(#6426),#28449
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28314=IfcRelDefinesByType('32Q1mtVYsEQRCWMNprMhdC',#5,$,$,(#6436),#28313) 2. #28452=IfcRelDefinesByType('3a_5$viXE8Met$yOl5i93K',#5,$,$,(#6436),#28451) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28321=IfcRelDefinesByType('0syfM2uzIARxzGmzf4oYTB',#5,$,$,(#6446),#28320) 2. #28454=IfcRelDefinesByType('2G5sOAxvQ2IA1bQ7y7Qn23',#5,$,$,(#6446),#28453) ] No
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28328=IfcRelDefinesByType('1bN5CXC7k46OYL$JJRD_G8',#5,$,$,(#6459,#6467,#6496),#28327) 2. #28456=IfcRelDefinesByType('3YTrplNYg4lvUHm0NazKZ0',#5,$,$,(#6459),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #28328=IfcRelDefinesByType('1bN5CXC7k46OYL$JJRD_G8',#5,$,$,(#6459,#6467,#6496),#28327) 2. #28458=IfcRelDefinesByType('0YplgRgpID4uRG$xmdxY0R',#5,$,$,(#6467),
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/type_objects_vs_ifc.txt measure-head/nordic-housing-terrain-timber/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/type_objects_vs_ifc.txt	2026-12-25 16:52:23.907471578 +0000
++++ measure-head/nordic-housing-terrain-timber/type_objects_vs_ifc.txt	2026-12-25 16:52:21.576454276 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 519 of 547
+-  entity agrees: 515 of 519
+-  name agrees: 0 of 519
+-  tag agrees: 519 of 519
+-  global_id agrees: 519 of 519
++typed in ours: 547 of 547
++  entity agrees: 543 of 547
++  name agrees: 28 of 547
++  tag agrees: 547 of 547
++  global_id agrees: 547 of 547
+@@ -8 +8 @@
+-untyped in ours, by class: {'IfcGeographicElement': 28}
++untyped in ours, by class: {}
+@@ -11 +11 @@
+-type objects in ours: 86
++type objects in ours: 151
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/ports_vs_ifc.txt measure-head/nordic-housing-timber-as-built/ports_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/ports_vs_ifc.txt	2026-12-25 16:52:23.708470102 +0000
++++ measure-head/nordic-housing-timber-as-built/ports_vs_ifc.txt	2026-12-25 16:52:21.415453081 +0000
+@@ -7 +7,9 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 8 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134074=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qSD',#5,'PP-1:PP-1.6:1850618',$,$,(),$,'1850618',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134072=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qTh',#5,'PP-1:PP-1.5:1850524',$,$,(),$,'1850524',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134070=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q1B',#5,'PP-1:PP-1.5:1850300',$,$,(),$,'1850300',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#134068=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q5T',#5,'PP-1:PP-1.4:1850026',$,$,(),$,'1850026',$,.NO
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133820=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#53520),#133819)\n      2. #134069=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#53520),#134
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828)\n      2. #134071=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#5352
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828)\n      2. #134073=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#5353
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #133838=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#53547),#133837)\n      2. #134075=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#53547),#134
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.708470102 +0000
++++ measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.415453081 +0000
+@@ -9 +9 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 7}, Revit {}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/schema.txt measure-head/nordic-housing-timber-as-built/schema.txt
+--- measure-base/nordic-housing-timber-as-built/schema.txt	2026-12-25 16:52:23.708470102 +0000
++++ measure-head/nordic-housing-timber-as-built/schema.txt	2026-12-25 16:52:21.415453081 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #133820=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#53520),#133819) 2. #134069=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#53520),#134068
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828) 2. #134071=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#53529),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #133829=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#53529,#53538),#133828) 2. #134073=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#53538),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #133838=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#53547),#133837) 2. #134075=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#53547),#134074
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-25 16:52:23.783470658 +0000
++++ measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-25 16:52:21.415453081 +0000
+@@ -12 +12 @@
+-type objects in ours: 533
++type objects in ours: 537
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/ports_vs_ifc.txt measure-head/nordic-housing-timber-permit/ports_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/ports_vs_ifc.txt	2026-12-25 16:52:23.804470814 +0000
++++ measure-head/nordic-housing-timber-permit/ports_vs_ifc.txt	2026-12-25 16:52:21.474453519 +0000
+@@ -7 +7,9 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 8 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#125861=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qSD',#5,'PP-1:PP-1.6:1850618',$,$,(),$,'1850618',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#125859=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6qTh',#5,'PP-1:PP-1.5:1850524',$,$,(),$,'1850524',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#125857=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q1B',#5,'PP-1:PP-1.5:1850300',$,$,(),$,'1850300',$,.NO
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#125855=IfcGeographicElementType('0G_Oi219r7l9nNMw2h6q5T',#5,'PP-1:PP-1.4:1850026',$,$,(),$,'1850026',$,.NO
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #125607=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#48548),#125606)\n      2. #125856=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#48548),#125
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #125616=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#48557,#48566),#125615)\n      2. #125858=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#4855
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #125616=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#48557,#48566),#125615)\n      2. #125860=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#4856
++  {"level": "error", "message": "With inverse:\n    IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects\nValue:\n    [\n      1. #125625=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#48575),#125624)\n      2. #125862=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#48575),#125
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.804470814 +0000
++++ measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.474453519 +0000
+@@ -9 +9 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 7}, Revit {}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/schema.txt measure-head/nordic-housing-timber-permit/schema.txt
+--- measure-base/nordic-housing-timber-permit/schema.txt	2026-12-25 16:52:23.805470822 +0000
++++ measure-head/nordic-housing-timber-permit/schema.txt	2026-12-25 16:52:21.513453808 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #125607=IfcRelDefinesByType('2k6Spcna6CxRkhBRCZl0za',#5,$,$,(#48548),#125606) 2. #125856=IfcRelDefinesByType('2YdIwPlRg0IePziD6EDJB_',#5,$,$,(#48548),#125855
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #125616=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#48557,#48566),#125615) 2. #125858=IfcRelDefinesByType('0dSXuZ_Vw4ge1ExK9kr6b0',#5,$,$,(#48557),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #125616=IfcRelDefinesByType('0Q97Dfhn_CiARxfz8Q9EwP',#5,$,$,(#48557,#48566),#125615) 2. #125860=IfcRelDefinesByType('0iSJyP13QEGOF$GVU1i5dM',#5,$,$,(#48566),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #125625=IfcRelDefinesByType('3gx4xSD8QEhARuf0U4ofJt',#5,$,$,(#48575),#125624) 2. #125862=IfcRelDefinesByType('0K1ptSTmYE1ORIBHZOcUcD',#5,$,$,(#48575),#125861
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-25 16:52:23.805470822 +0000
++++ measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-25 16:52:21.513453808 +0000
+@@ -12 +12 @@
+-type objects in ours: 522
++type objects in ours: 526
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/ground_vs_ifc.txt measure-head/nordic-office-terrain-concrete/ground_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/ground_vs_ifc.txt	2026-12-25 16:52:23.911471608 +0000
++++ measure-head/nordic-office-terrain-concrete/ground_vs_ifc.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -3,3 +3,3 @@
+-  1362686: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1362686', '1362686', '3AUAeYaBL97QlqYqTZm3fV')); only Revit's has a body
+-  1366580: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1366580', '1366580', '3AUAeYaBL97QlqYqTZm2gL')); only Revit's has a body
+-  1368860: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1368860', '1368860', '29BA30HDr2MP903EzYqNzO')); only Revit's has a body
++  1362686: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1366580: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1368860: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/ports_vs_ifc.txt measure-head/nordic-office-terrain-concrete/ports_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/ports_vs_ifc.txt	2026-12-25 16:52:23.911471608 +0000
++++ measure-head/nordic-office-terrain-concrete/ports_vs_ifc.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -7 +7,11 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 207 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7056=IfcGeographicElementType('29BA30HDr2MP903EzYqNzO',#5,'Sub-Division:1368860',$,$,(),$,'1368860',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7054=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm2gL',#5,'Sub-Division:1366580',$,$,(),$,'1366580',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7052=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm3fV',#5,'Sub-Division:1362686',$,$,(),$,'1362686',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7050=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynuT',#5,'Toposolid:Toposolid 1:1353512',$,$,(),$,'135351
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7048=IfcGeographicElementType('1NNi7IObb2JAxBWF06yny8',#5,'Toposolid:Toposolid 1:1353277',$,$,(),$,'135327
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7046=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynoo',#5,'Toposolid:Toposolid 1:1353095',$,$,(),$,'135309
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7044=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFS',#5,'Park Bench:KAL-1:1385399',$,$,(),$,'1385399','P
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7042=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFT',#5,'Park Bench:KAL-1:1385398',$,$,(),$,'1385398','P
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7040=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCN',#5,'U2BicyclePost:KAL-2:1385340',$,$,(),$,'1385340'
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7038=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCG',#5,'U2BicyclePost:KAL-2:1385339',$,$,(),$,'1385339'
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/predefined_types_vs_ifc.txt measure-head/nordic-office-terrain-concrete/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-25 16:52:23.911471608 +0000
++++ measure-head/nordic-office-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -2 +2 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'TERRAIN': 1, 'USERDEFINED': 5}, Revit {'TERRAIN': 4, 'USERDEFINED': 5}
++IfcGeographicElementType PredefinedType: rvt-rs {'TERRAIN': 7, 'USERDEFINED': 104}, Revit {'TERRAIN': 4, 'USERDEFINED': 5}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/schema.txt measure-head/nordic-office-terrain-concrete/schema.txt
+--- measure-base/nordic-office-terrain-concrete/schema.txt	2026-12-25 16:52:23.911471608 +0000
++++ measure-head/nordic-office-terrain-concrete/schema.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -6 +6,21 @@
+-findings 0
++findings 207
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6780=IfcRelDefinesByType('1Kp7veJ$6Da9jcGiCEKZB5',#5,$,$,(#1421),#6779) 2. #6849=IfcRelDefinesByType('13V2N2lXE4buxp505eNFvn',#5,$,$,(#1421),#6848) ] Not va
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6805=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1502,#1509,#1516,#1523,#1530,#1537,#1544,#1551,#1558,#1565,#1572,#1579,#1586,#1593,#1600,#1607,#1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/type_objects_vs_ifc.txt measure-head/nordic-office-terrain-concrete/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/type_objects_vs_ifc.txt	2026-12-25 16:52:23.911471608 +0000
++++ measure-head/nordic-office-terrain-concrete/type_objects_vs_ifc.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 123 of 126
+-  entity agrees: 123 of 123
+-  name agrees: 0 of 123
+-  tag agrees: 123 of 123
+-  global_id agrees: 123 of 123
++typed in ours: 126 of 126
++  entity agrees: 126 of 126
++  name agrees: 3 of 126
++  tag agrees: 126 of 126
++  global_id agrees: 126 of 126
+@@ -8 +8 @@
+-untyped in ours, by class: {'IfcGeographicElement': 3}
++untyped in ours, by class: {}
+@@ -11 +11 @@
+-type objects in ours: 22
++type objects in ours: 127
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/ground_vs_ifc.txt measure-head/nordic-office-terrain-timber/ground_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/ground_vs_ifc.txt	2026-12-25 16:52:23.912471615 +0000
++++ measure-head/nordic-office-terrain-timber/ground_vs_ifc.txt	2026-12-25 16:52:21.579454299 +0000
+@@ -3,3 +3,3 @@
+-  1362686: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1362686', '1362686', '3AUAeYaBL97QlqYqTZm3fV')); only Revit's has a body
+-  1366580: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1366580', '1366580', '3AUAeYaBL97QlqYqTZm2gL')); only Revit's has a body
+-  1368860: 6 of 7 facts equal (type object None, Revit's ('IfcGeographicElementType', 'Sub-Division:1368860', '1368860', '29BA30HDr2MP903EzYqNzO')); only Revit's has a body
++  1362686: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1366580: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
++  1368860: 7 of 7 facts equal (all as in Revit's); only Revit's has a body
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/ports_vs_ifc.txt measure-head/nordic-office-terrain-timber/ports_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/ports_vs_ifc.txt	2026-12-25 16:52:23.912471615 +0000
++++ measure-head/nordic-office-terrain-timber/ports_vs_ifc.txt	2026-12-25 16:52:21.663454922 +0000
+@@ -7 +7,11 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 207 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7092=IfcGeographicElementType('29BA30HDr2MP903EzYqNzO',#5,'Sub-Division:1368860',$,$,(),$,'1368860',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7090=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm2gL',#5,'Sub-Division:1366580',$,$,(),$,'1366580',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7088=IfcGeographicElementType('3AUAeYaBL97QlqYqTZm3fV',#5,'Sub-Division:1362686',$,$,(),$,'1362686',$,.TER
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7086=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynuT',#5,'Toposolid:Toposolid 1:1353512',$,$,(),$,'135351
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7084=IfcGeographicElementType('1NNi7IObb2JAxBWF06yny8',#5,'Toposolid:Toposolid 1:1353277',$,$,(),$,'135327
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7082=IfcGeographicElementType('1NNi7IObb2JAxBWF06ynoo',#5,'Toposolid:Toposolid 1:1353095',$,$,(),$,'135309
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7080=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFS',#5,'Park Bench:KAL-1:1385399',$,$,(),$,'1385399','P
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7078=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsFT',#5,'Park Bench:KAL-1:1385398',$,$,(),$,'1385398','P
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7076=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCN',#5,'U2BicyclePost:KAL-2:1385340',$,$,(),$,'1385340'
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#7074=IfcGeographicElementType('2ifyTKBvLC9AojxIhaWsCG',#5,'U2BicyclePost:KAL-2:1385339',$,$,(),$,'1385339'
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/predefined_types_vs_ifc.txt measure-head/nordic-office-terrain-timber/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/predefined_types_vs_ifc.txt	2026-12-25 16:52:24.000472268 +0000
++++ measure-head/nordic-office-terrain-timber/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.663454922 +0000
+@@ -2 +2 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {'TERRAIN': 1, 'USERDEFINED': 5}, Revit {'TERRAIN': 4, 'USERDEFINED': 5}
++IfcGeographicElementType PredefinedType: rvt-rs {'TERRAIN': 7, 'USERDEFINED': 104}, Revit {'TERRAIN': 4, 'USERDEFINED': 5}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/schema.txt measure-head/nordic-office-terrain-timber/schema.txt
+--- measure-base/nordic-office-terrain-timber/schema.txt	2026-12-25 16:52:24.001472276 +0000
++++ measure-head/nordic-office-terrain-timber/schema.txt	2026-12-25 16:52:21.663454922 +0000
+@@ -6 +6,21 @@
+-findings 0
++findings 207
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6816=IfcRelDefinesByType('1Kp7veJ$6Da9jcGiCEKZB5',#5,$,$,(#1454),#6815) 2. #6885=IfcRelDefinesByType('13V2N2lXE4buxp505eNFvn',#5,$,$,(#1454),#6884) ] Not va
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #6841=IfcRelDefinesByType('2RsrDmRH_8XuUBisvSfGFZ',#5,$,$,(#1535,#1542,#1549,#1556,#1563,#1570,#1577,#1584,#1591,#1598,#1605,#1612,#1619,#1626,#1633,#1640,#1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/type_objects_vs_ifc.txt measure-head/nordic-office-terrain-timber/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/type_objects_vs_ifc.txt	2026-12-25 16:52:24.001472276 +0000
++++ measure-head/nordic-office-terrain-timber/type_objects_vs_ifc.txt	2026-12-25 16:52:21.663454922 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 123 of 126
+-  entity agrees: 123 of 123
+-  name agrees: 0 of 123
+-  tag agrees: 123 of 123
+-  global_id agrees: 123 of 123
++typed in ours: 126 of 126
++  entity agrees: 126 of 126
++  name agrees: 3 of 126
++  tag agrees: 126 of 126
++  global_id agrees: 126 of 126
+@@ -8 +8 @@
+-untyped in ours, by class: {'IfcGeographicElement': 3}
++untyped in ours, by class: {}
+@@ -11 +11 @@
+-type objects in ours: 22
++type objects in ours: 127
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2024/glb_see_through_vs_ifc.txt measure-head/own-grounds-2024/glb_see_through_vs_ifc.txt
+--- measure-base/own-grounds-2024/glb_see_through_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2024/glb_see_through_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1,0 +2 @@
++glb see-through: other IFCGEOGRAPHICELEMENT: 4 nodes, 4 primitives; Category IFCGEOGRAPHICELEMENT 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2024/ground_vs_ifc.txt measure-head/own-grounds-2024/ground_vs_ifc.txt
+--- measure-base/own-grounds-2024/ground_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2024/ground_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -2 +2 @@
+-  the site: 1 of 4 facts equal (Name 'Default Site', Revit's 'Surface:2746'; LongName 'Default Site', Revit's None; Reference None, Revit's 'Surface'); only Revit's has a body
++  the site: 4 of 4 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 20695.187 ft2, Revit's 20695.187
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2024/schema.txt measure-head/own-grounds-2024/schema.txt
+--- measure-base/own-grounds-2024/schema.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2024/schema.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -10 +10 @@
+-sets 5 on 3 objects and types
++sets 6 on 4 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/bodies_by_class_vs_ifc.txt measure-head/own-grounds-2026/bodies_by_class_vs_ifc.txt
+--- measure-base/own-grounds-2026/bodies_by_class_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/bodies_by_class_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -2 +2 @@
+-IfcGeographicElement               3       0    0.0%       0       0       0       0       3       0  100.00%
++IfcGeographicElement               3       3  100.0%       0       0       0       0       0       0    0.00%
+@@ -4,4 +4 @@
+-total                              4       1   25.0%       0       0       0       0       3       0   83.21%
+-none IfcGeographicElement 2823 box 0.000 volume 0.000 3887.103 area 0.000 8447.803
+-none IfcGeographicElement 2856 box 0.000 volume 0.000 3250.327 area 0.000 2237.564
+-none IfcGeographicElement 2849 box 0.000 volume 0.000 668.333 area 0.000 1609.820
++total                              4       4  100.0%       0       0       0       0       0       0    0.00%
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/body_styles_vs_ifc.txt measure-head/own-grounds-2026/body_styles_vs_ifc.txt
+--- measure-base/own-grounds-2026/body_styles_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/body_styles_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -4,0 +5 @@
++IfcGeographicElement             3       0       0       0       0       0       0       0
+@@ -6 +7 @@
+-total                            1       0       0       0       0       0       0       0
++total                            4       0       0       0       0       0       0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/class_sets_vs_ifc.txt measure-head/own-grounds-2026/class_sets_vs_ifc.txt
+--- measure-base/own-grounds-2026/class_sets_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/class_sets_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -2 +2 @@
+-rvt-rs's export: 1 paired elements and spaces, 0 untagged and 0 repeated Tags left out
++rvt-rs's export: 4 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+@@ -4 +4 @@
+-IfcGeographicElement                  3      0      0      3  
++IfcGeographicElement                  3      3      0      0  
+@@ -8,4 +7,0 @@
+-missing IfcGeographicElement (3):
+-  2823  'Surface:2823'  '-'  storey 'Level 1'  category '-'  export as '-'
+-  2849  'Subregion:2849'  '-'  storey 'Level 1'  category '-'  export as '-'
+-  2856  'Surface:2856'  '-'  storey 'Level 1'  category '-'  export as '-'
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/glb_see_through_vs_ifc.txt measure-head/own-grounds-2026/glb_see_through_vs_ifc.txt
+--- measure-base/own-grounds-2026/glb_see_through_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/glb_see_through_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1,0 +2 @@
++glb see-through: other IFCGEOGRAPHICELEMENT: 4 nodes, 4 primitives; Category IFCGEOGRAPHICELEMENT 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/global_ids_vs_ifc.txt measure-head/own-grounds-2026/global_ids_vs_ifc.txt
+--- measure-base/own-grounds-2026/global_ids_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/global_ids_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1 +1 @@
+-elements: {"GlobalId = Revit's": 1}
++elements: {"GlobalId = Revit's": 4}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/ground_vs_ifc.txt measure-head/own-grounds-2026/ground_vs_ifc.txt
+--- measure-base/own-grounds-2026/ground_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/ground_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1,5 +1,5 @@
+-ground: surfaces that are elements: Revit 3, rvt-rs 0, both 0
+-  the site: 1 of 3 facts equal (Name 'Default Site', Revit's 'Surface:2797'; LongName 'Default Site', Revit's None); only Revit's has a body
+-  2823: not in rvt-rs's export
+-  2849: not in rvt-rs's export
+-  2856: not in rvt-rs's export
++ground: surfaces that are elements: Revit 3, rvt-rs 3, both 3
++  the site: 3 of 3 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 8400.000 ft2, Revit's 8400.000
++  2823: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 8447.803 ft2, Revit's 8447.803
++  2849: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 1609.820 ft2, Revit's 1609.820
++  2856: 6 of 6 facts equal (all as in Revit's); Revit's corners are within 0.000 mm of our surface, ours within 0.000 mm of Revit's; area 2237.564 ft2, Revit's 2237.564
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/mcp_answers_vs_ifc.txt measure-head/own-grounds-2026/mcp_answers_vs_ifc.txt
+--- measure-base/own-grounds-2026/mcp_answers_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/mcp_answers_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -2,2 +2,2 @@
+-  list_elements: 1 rows
+-  get_element: 1 elements
++  list_elements: 4 rows
++  get_element: 4 elements
+@@ -6 +6 @@
+-mcp answers: consistency counts: 20 compared, 0 differ
++mcp answers: consistency counts: 23 compared, 0 differ
+@@ -8,0 +9 @@
++mcp answers: IfcGeographicElement: 3 rows
+@@ -10 +11 @@
+-mcp answers: rows listed: 1
++mcp answers: rows listed: 4
+@@ -12,7 +13,7 @@
+-mcp answers: consistency element membership: 1 compared, 0 differ
+-mcp answers: consistency element entities: 1 compared, 0 differ
+-mcp answers: consistency element names: 1 compared, 0 differ
+-mcp answers: consistency element long names: 1 compared, 0 differ
+-mcp answers: consistency element ids: 1 compared, 0 differ
+-mcp answers: consistency element predefined types: 1 compared, 0 differ
+-mcp answers: consistency element storeys: 1 compared, 0 differ
++mcp answers: consistency element membership: 4 compared, 0 differ
++mcp answers: consistency element entities: 4 compared, 0 differ
++mcp answers: consistency element names: 4 compared, 0 differ
++mcp answers: consistency element long names: 4 compared, 0 differ
++mcp answers: consistency element ids: 4 compared, 0 differ
++mcp answers: consistency element predefined types: 4 compared, 0 differ
++mcp answers: consistency element storeys: 4 compared, 0 differ
+@@ -20 +21 @@
+-mcp answers: IFC elements and spaces: 1
++mcp answers: IFC elements and spaces: 4
+@@ -32,2 +33,2 @@
+-mcp answers: consistency details: 1 compared, 0 differ
+-mcp answers: consistency type objects: 1 compared, 0 differ
++mcp answers: consistency details: 4 compared, 0 differ
++mcp answers: consistency type objects: 4 compared, 0 differ
+@@ -35,2 +36,2 @@
+-mcp answers: consistency type object sets: 1 compared, 0 differ
+-mcp answers: get_element property and quantity sets compared: 7
++mcp answers: consistency type object sets: 4 compared, 0 differ
++mcp answers: get_element property and quantity sets compared: 13
+@@ -42 +43 @@
+-mcp answers: classes: the answers, elements and spaces paired: 1
++mcp answers: classes: the answers, elements and spaces paired: 4
+@@ -45 +46 @@
+-mcp answers: class IfcGeographicElement: revit 3, same 0, other 0, absent 3
++mcp answers: class IfcGeographicElement: revit 3, same 3, other 0, absent 0
+@@ -47,3 +48,3 @@
+-mcp answers: consistency class sets: 1 compared, 0 differ
+-mcp answers: storeys: rows the answers and Revit export share: 1
+-mcp answers: storeys: rows on the same storey as in Revit: 1
++mcp answers: consistency class sets: 4 compared, 0 differ
++mcp answers: storeys: rows the answers and Revit export share: 4
++mcp answers: storeys: rows on the same storey as in Revit: 4
+@@ -58,3 +59,3 @@
+-mcp answers: values: sampled rows the answers and Revit export share: 1
+-mcp answers: values: property values Revit export does not write: 5
+-mcp answers: values: property values in the answers: 5
++mcp answers: values: sampled rows the answers and Revit export share: 4
++mcp answers: values: property values Revit export does not write: 8
++mcp answers: values: property values in the answers: 8
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/mesh_bodies_vs_ifc.txt measure-head/own-grounds-2026/mesh_bodies_vs_ifc.txt
+--- measure-base/own-grounds-2026/mesh_bodies_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/mesh_bodies_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 0; in Revit's export 0
++saved_graphics_mesh bodies scored: 3; in Revit's export 3
+@@ -2,0 +3,4 @@
++IfcGeographicElement              3       3        3        3        3           3  1.0000
++  2856 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0 ft, rvt-rs's to Revit's 1.598e-06 ft
++  2849 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 9.499e-08 ft, rvt-rs's to Revit's 9.499e-08 ft
++  2823 IfcGeographicElement '': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 9.499e-08 ft, rvt-rs's to Revit's 9.499e-08 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/names_vs_ifc.txt measure-head/own-grounds-2026/names_vs_ifc.txt
+--- measure-base/own-grounds-2026/names_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/names_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -0,0 +1 @@
++      3  family instance | IfcGeographicElement | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/ports_vs_ifc.txt measure-head/own-grounds-2026/ports_vs_ifc.txt
+--- measure-base/own-grounds-2026/ports_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/ports_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -7 +7,4 @@
+-schema validation of rvt-rs's file: 0 findings, 0 about the port entities
++schema validation of rvt-rs's file: 3 findings, 0 about the port entities
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#452=IfcGeographicElementType('39dKLTye5Ag9pY8lxGdgSn',#5,'Surface:2856',$,$,(),$,'2856',$,.NOTDEFINED.)", 
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#450=IfcGeographicElementType('39dKLTye5Ag9pY8lxGdgSu',#5,'Subregion:2849',$,$,(),$,'2849',$,.NOTDEFINED.)"
++  {"level": "error", "message": "With attribute:\n    <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>>\nValue:\n    ()\nNot valid\n", "type": "schema", "instance": "#448=IfcGeographicElementType('39dKLTye5Ag9pY8lxGdgSU',#5,'Surface:2823',$,$,(),$,'2823',$,.NOTDEFINED.)", 
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/predefined_types_vs_ifc.txt measure-head/own-grounds-2026/predefined_types_vs_ifc.txt
+--- measure-base/own-grounds-2026/predefined_types_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/predefined_types_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1 +1 @@
+-IfcGeographicElementType PredefinedType: rvt-rs {}, Revit {'NOTDEFINED': 3}
++IfcGeographicElementType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {'NOTDEFINED': 3}
+@@ -5 +5,2 @@
+-  not paired by Tag: in Revit's only {'IfcGeographicElement': 3}, in rvt-rs's only {}
++IfcGeographicElement: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 3}
++  not paired by Tag: in Revit's only {}, in rvt-rs's only {}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/psets_vs_ifc.txt measure-head/own-grounds-2026/psets_vs_ifc.txt
+--- measure-base/own-grounds-2026/psets_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/psets_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -4 +4 @@
+-Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 9
++Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 12
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/rooms_vs_ifc.txt measure-head/own-grounds-2026/rooms_vs_ifc.txt
+--- measure-base/own-grounds-2026/rooms_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/rooms_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1,2 +1,2 @@
+-1 elements in both files, 0 spaces
+-       1  in none, as in Revit's
++4 elements in both files, 0 spaces
++       4  in none, as in Revit's
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/saved_meshes_vs_ifc.txt measure-head/own-grounds-2026/saved_meshes_vs_ifc.txt
+--- measure-base/own-grounds-2026/saved_meshes_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/saved_meshes_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -2 +2 @@
+-file-wide offset removed (ft): [0.0, 0.0, 0.0]
++file-wide offset removed (ft): [0.0, 0.0, -0.0]
+@@ -4 +4,2 @@
+-total                            0         0       0       0      0       0
++IfcGeographicElement             3         3       0       0      0       0
++total                            3         3       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/schema.txt measure-head/own-grounds-2026/schema.txt
+--- measure-base/own-grounds-2026/schema.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/schema.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -6 +6,4 @@
+-findings 0
++findings 3
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +13 @@
+-sets 5 on 3 objects and types
++sets 9 on 7 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/storeys_vs_ifc.txt measure-head/own-grounds-2026/storeys_vs_ifc.txt
+--- measure-base/own-grounds-2026/storeys_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/storeys_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1 +1 @@
+-1 elements, 0 not on a storey
++4 elements, 0 not on a storey
+@@ -3 +3 @@
+-      1  same storey as Revit's
++      4  same storey as Revit's
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-grounds-2026/type_objects_vs_ifc.txt measure-head/own-grounds-2026/type_objects_vs_ifc.txt
+--- measure-base/own-grounds-2026/type_objects_vs_ifc.txt	2026-12-25 16:52:24.060472713 +0000
++++ measure-head/own-grounds-2026/type_objects_vs_ifc.txt	2026-12-25 16:52:21.718455331 +0000
+@@ -1,6 +1,6 @@
+-Revit types 4 elements; 1 of them are in ours
+-typed in ours: 1 of 1
+-  entity agrees: 1 of 1
+-  name agrees: 0 of 1
+-  tag agrees: 1 of 1
+-  global_id agrees: 1 of 1
++Revit types 4 elements; 4 of them are in ours
++typed in ours: 4 of 4
++  entity agrees: 4 of 4
++  name agrees: 3 of 4
++  tag agrees: 4 of 4
++  global_id agrees: 4 of 4
+@@ -10,2 +10,2 @@
+-TypeName carried: 1 of 1; equal to Revit's type: 1
+-type objects in ours: 1
++TypeName carried: 1 of 4; equal to Revit's type: 1
++type objects in ours: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_advanced_sample_project/element_stage_counts.txt measure-head/sample-2015-rac_advanced_sample_project/element_stage_counts.txt
+--- measure-base/sample-2015-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.537014424 +0000
++++ measure-head/sample-2015-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.219133383 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_advanced_sample_project/schema.txt measure-head/sample-2015-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:23.537014424 +0000
++++ measure-head/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:21.219133383 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_basic_sample_project/element_stage_counts.txt measure-head/sample-2015-rac_basic_sample_project/element_stage_counts.txt
+--- measure-base/sample-2015-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.537014424 +0000
++++ measure-head/sample-2015-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.219133383 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 477
++  handed_to_export: 480
+@@ -24 +24 @@
+-  written_to_model: 476
++  written_to_model: 479
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 479 elements written of 476 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_basic_sample_project/schema.txt measure-head/sample-2015-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rac_basic_sample_project/schema.txt	2026-12-25 16:52:23.619469442 +0000
++++ measure-head/sample-2015-rac_basic_sample_project/schema.txt	2026-12-25 16:52:21.296452198 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #30081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8205,#8212,#8743),#30080) 2. #31151=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8205),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #30081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8205,#8212,#8743),#30080) 2. #31153=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8212),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #30081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8205,#8212,#8743),#30080) 2. #31155=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8743),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1030 on 494 objects and types
++sets 1031 on 495 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_advanced_sample_project/element_stage_counts.txt measure-head/sample-2016-rac_advanced_sample_project/element_stage_counts.txt
+--- measure-base/sample-2016-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.685469931 +0000
++++ measure-head/sample-2016-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_advanced_sample_project/schema.txt measure-head/sample-2016-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:23.685469931 +0000
++++ measure-head/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/element_stage_counts.txt measure-head/sample-2016-rac_basic_sample_project/element_stage_counts.txt
+--- measure-base/sample-2016-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.694469998 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/schema.txt measure-head/sample-2016-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 16:52:23.694469998 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30910=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8167),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30912=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8174),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30914=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8705),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_advanced_sample_project/element_stage_counts.txt measure-head/sample-2017-rac_advanced_sample_project/element_stage_counts.txt
+--- measure-base/sample-2017-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2017-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_advanced_sample_project/schema.txt measure-head/sample-2017-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/element_stage_counts.txt measure-head/sample-2017-rac_basic_sample_project/element_stage_counts.txt
+--- measure-base/sample-2017-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/schema.txt measure-head/sample-2017-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 16:52:21.384452851 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30910=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8167),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30912=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8174),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30914=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8705),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_advanced_sample_project/element_stage_counts.txt measure-head/sample-2018-rac_advanced_sample_project/element_stage_counts.txt
+--- measure-base/sample-2018-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2018-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_advanced_sample_project/schema.txt measure-head/sample-2018-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:23.697470020 +0000
++++ measure-head/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/element_stage_counts.txt measure-head/sample-2018-rac_basic_sample_project/element_stage_counts.txt
+--- measure-base/sample-2018-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.766470532 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/schema.txt measure-head/sample-2018-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 16:52:23.766470532 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30910=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8167),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30912=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8174),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30914=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8705),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_advanced_sample_project/element_stage_counts.txt measure-head/sample-2019-rac_advanced_sample_project/element_stage_counts.txt
+--- measure-base/sample-2019-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.769470555 +0000
++++ measure-head/sample-2019-rac_advanced_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_advanced_sample_project/schema.txt measure-head/sample-2019-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:23.769470555 +0000
++++ measure-head/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/element_stage_counts.txt measure-head/sample-2019-rac_basic_sample_project/element_stage_counts.txt
+--- measure-base/sample-2019-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:23.773470584 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/element_stage_counts.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/schema.txt measure-head/sample-2019-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 16:52:23.773470584 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 16:52:21.451453348 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30910=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8167),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30912=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8174),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29840=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8167,#8174,#8705),#29839) 2. #30914=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8705),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2020-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2020-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.774470592 +0000
++++ measure-head/sample-2020-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -20 +20 @@
+-  category_not_exported: 101
++  category_not_exported: 98
+@@ -22 +22 @@
+-  handed_to_export: 5608
++  handed_to_export: 5611
+@@ -24 +24 @@
+-  written_to_model: 5606
++  written_to_model: 5609
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racadvancedsampleproject/schema.txt measure-head/sample-2020-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2020-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.774470592 +0000
++++ measure-head/sample-2020-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -10 +10 @@
+-sets 11633 on 5745 objects and types
++sets 11634 on 5746 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/element_stage_counts.txt measure-head/sample-2020-racbasicsampleproject/element_stage_counts.txt
+--- measure-base/sample-2020-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.774470592 +0000
++++ measure-head/sample-2020-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/schema.txt measure-head/sample-2020-racbasicsampleproject/schema.txt
+--- measure-base/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.774470592 +0000
++++ measure-head/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29973=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29972) 2. #31043=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8287),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29973=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29972) 2. #31045=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8294),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29973=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29972) 2. #31047=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8825),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2021-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2021-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.859471222 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -20 +20 @@
+-  category_not_exported: 106
++  category_not_exported: 103
+@@ -22 +22 @@
+-  handed_to_export: 5659
++  handed_to_export: 5662
+@@ -24 +24 @@
+-  written_to_model: 5657
++  written_to_model: 5660
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/schema.txt measure-head/sample-2021-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.859471222 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -10 +10 @@
+-sets 11811 on 5865 objects and types
++sets 11812 on 5866 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/element_stage_counts.txt measure-head/sample-2021-racbasicsampleproject/element_stage_counts.txt
+--- measure-base/sample-2021-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2021-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.534453964 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/schema.txt measure-head/sample-2021-racbasicsampleproject/schema.txt
+--- measure-base/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.535453972 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29960=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29959) 2. #31030=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8287),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29960=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29959) 2. #31032=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8294),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29960=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8287,#8294,#8825),#29959) 2. #31034=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8825),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2022-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2022-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.535453972 +0000
+@@ -20 +20 @@
+-  category_not_exported: 106
++  category_not_exported: 103
+@@ -22 +22 @@
+-  handed_to_export: 5659
++  handed_to_export: 5662
+@@ -24 +24 @@
+-  written_to_model: 5657
++  written_to_model: 5660
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/schema.txt measure-head/sample-2022-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.535453972 +0000
+@@ -10 +10 @@
+-sets 11811 on 5865 objects and types
++sets 11812 on 5866 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/element_stage_counts.txt measure-head/sample-2022-racbasicsampleproject/element_stage_counts.txt
+--- measure-base/sample-2022-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2022-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/schema.txt measure-head/sample-2022-racbasicsampleproject/schema.txt
+--- measure-base/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29968=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8295,#8302,#8833),#29967) 2. #31038=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8295),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29968=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8295,#8302,#8833),#29967) 2. #31040=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8302),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29968=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8295,#8302,#8833),#29967) 2. #31042=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8833),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2023-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2023-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -20 +20 @@
+-  category_not_exported: 108
++  category_not_exported: 105
+@@ -22 +22 @@
+-  handed_to_export: 5659
++  handed_to_export: 5662
+@@ -24 +24 @@
+-  written_to_model: 5657
++  written_to_model: 5660
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/schema.txt measure-head/sample-2023-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -10 +10 @@
+-sets 11811 on 5865 objects and types
++sets 11812 on 5866 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racbasicsampleproject/element_stage_counts.txt measure-head/sample-2023-racbasicsampleproject/element_stage_counts.txt
+--- measure-base/sample-2023-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2023-racbasicsampleproject/element_stage_counts.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -20 +20 @@
+-  category_not_exported: 39
++  category_not_exported: 36
+@@ -22 +22 @@
+-  handed_to_export: 471
++  handed_to_export: 474
+@@ -24 +24 @@
+-  written_to_model: 470
++  written_to_model: 473
+@@ -29,2 +29,2 @@
+-ok
+-exit 0
++file: 473 elements written of 470 building elements
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racbasicsampleproject/schema.txt measure-head/sample-2023-racbasicsampleproject/schema.txt
+--- measure-base/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.860471230 +0000
++++ measure-head/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.603884250 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29890=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8190,#8197,#8728),#29889) 2. #30960=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#8190),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29890=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8190,#8197,#8728),#29889) 2. #30962=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#8197),
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #29890=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#8190,#8197,#8728),#29889) 2. #30964=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#8728),
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1020 on 489 objects and types
++sets 1021 on 490 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.532468796 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.245694994 +0000
+@@ -10 +10 @@
+-sets 11817 on 5872 objects and types
++sets 11818 on 5873 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racbasicsampleproject/schema.txt measure-head/sample-2024-racbasicsampleproject/schema.txt
+--- measure-base/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.603469323 +0000
++++ measure-head/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.322452391 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #32081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#11332,#11340,#11348),#32080) 2. #32149=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#113
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #32081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#11332,#11340,#11348),#32080) 2. #32151=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#113
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #32081=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#11332,#11340,#11348),#32080) 2. #32153=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#113
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1056 on 519 objects and types
++sets 1057 on 520 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt
+--- measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 16:52:23.680469894 +0000
++++ measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 16:52:21.403452992 +0000
+@@ -6 +6,21 @@
+-findings 0
++findings 150
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413834=IfcRelDefinesByType('0Llm07YuE6vAovCmdxQa0V',#5,$,$,(#144226,#144253),#413833) 2. #414203=IfcRelDefinesByType('0reBbu2HU8zfEW2A5FSXPN',#5,$,$,(#14422
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413834=IfcRelDefinesByType('0Llm07YuE6vAovCmdxQa0V',#5,$,$,(#144226,#144253),#413833) 2. #414209=IfcRelDefinesByType('3KE0NHO6gAUQP_7JZiBYrm',#5,$,$,(#14425
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413841=IfcRelDefinesByType('3GZFNzqzIDdvoqpKL0cbQB',#5,$,$,(#144235,#144244),#413840) 2. #414205=IfcRelDefinesByType('16q$219WoAfv04_YJ2BsTA',#5,$,$,(#14423
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413841=IfcRelDefinesByType('3GZFNzqzIDdvoqpKL0cbQB',#5,$,$,(#144235,#144244),#413840) 2. #414207=IfcRelDefinesByType('3KhCkfn56AIewzJwV3N8fg',#5,$,$,(#14424
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413848=IfcRelDefinesByType('278taKpKgCWx0ci_YpmFx4',#5,$,$,(#144265,#144272,#144279,#144286,#144293,#144300,#144307,#144314,#144321,#144328),#413847) 2. #41
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414231=IfcRelDefinesByType
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414233=IfcRelDefinesByType
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414235=IfcRelDefinesByType
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414237=IfcRelDefinesByType
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414239=IfcRelDefinesByType
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #413855=IfcRelDefinesByType('2yYqY6xfw0nez9P6O6x7JT',#5,$,$,(#144342,#144349,#144356,#144363,#144370,#144377,#144384),#413854) 2. #414241=IfcRelDefinesByType
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.763470510 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.486453608 +0000
+@@ -10 +10 @@
+-sets 11817 on 5872 objects and types
++sets 11818 on 5873 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/schema.txt measure-head/sample-2025-racbasicsampleproject/schema.txt
+--- measure-base/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.763470510 +0000
++++ measure-head/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.486453608 +0000
+@@ -6 +6,7 @@
+-findings 0
++findings 6
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33663=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15750,#15758,#15766),#33662) 2. #33733=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33663=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15750,#15758,#15766),#33662) 2. #33735=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33663=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15750,#15758,#15766),#33662) 2. #33737=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#157
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +16 @@
+-sets 1048 on 515 objects and types
++sets 1049 on 516 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 16:52:23.764470517 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 16:52:21.485453601 +0000
+@@ -2 +2 @@
+-named 111931, 2026 save: no product with a body
++named 111931, 2026 save: IfcGeographicElement BodySource=saved_graphics_mesh ProfileResolved=False volume=10.9483395 m3, 245 vertices
+@@ -30 +30 @@
+-rooms: compared 838 against the 2024 save, 0 differ, 134 in the same space; 0 only here, 0 only there, not scored
++rooms: compared 838 against the 2024 save, 0 differ, 134 in the same space; 2 only here, 0 only there, not scored
+@@ -80,3 +80,6 @@
+-census: 5460 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 64, there 64
+-bodies across saves: PASS
+-exit 0
++census: 5462 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 2; did not mesh here 64, there 64
++census by kind: IfcGeographicElement: 2 (saved_graphics_mesh here, not in the reference in the 2025 save)
++  census: IfcGeographicElement 111931 (saved_graphics_mesh) has a body here and none in the 2025 save
++  census: IfcGeographicElement 130736 (saved_graphics_mesh) has a body here and none in the 2025 save
++bodies across saves: FAIL (2 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.766470532 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.486453608 +0000
+@@ -6 +6,3 @@
+-findings 0
++findings 2
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +12 @@
+-sets 11817 on 5872 objects and types
++sets 11820 on 5875 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 16:52:23.766470532 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 16:52:21.559454150 +0000
+@@ -15 +15 @@
+-rooms: compared 256 against the 2024 save, 0 differ, 70 in the same space; 0 only here, 0 only there, not scored
++rooms: compared 256 against the 2024 save, 0 differ, 70 in the same space; 2 only here, 0 only there, not scored
+@@ -104,3 +104,6 @@
+-census: 444 bodies paired by Tag with the 2025 save's: same 444, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 0, there 0
+-bodies across saves: PASS
+-exit 0
++census: 446 bodies paired by Tag with the 2025 save's: same 444, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 2; did not mesh here 0, there 0
++census by kind: IfcGeographicElement: 2 (saved_graphics_mesh here, not in the reference in the 2025 save)
++  census: IfcGeographicElement 490318 (saved_graphics_mesh) has a body here and none in the 2025 save
++  census: IfcGeographicElement 523063 (saved_graphics_mesh) has a body here and none in the 2025 save
++bodies across saves: FAIL (2 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/schema.txt measure-head/sample-2026-racbasicsampleproject/schema.txt
+--- measure-base/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.766470532 +0000
++++ measure-head/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.559454150 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33704=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33703) 2. #33774=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33704=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33703) 2. #33776=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33704=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33703) 2. #33778=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#157
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +18 @@
+-sets 1048 on 515 objects and types
++sets 1051 on 518 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 16:52:23.838471066 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 16:52:21.561454165 +0000
+@@ -2 +2 @@
+-named 111931, 2027 save: no product with a body
++named 111931, 2027 save: IfcGeographicElement BodySource=saved_graphics_mesh ProfileResolved=False volume=10.9483395 m3, 245 vertices
+@@ -30 +30 @@
+-rooms: compared 838 against the 2024 save, 0 differ, 134 in the same space; 0 only here, 0 only there, not scored
++rooms: compared 838 against the 2024 save, 0 differ, 134 in the same space; 2 only here, 0 only there, not scored
+@@ -80,3 +80,6 @@
+-census: 5460 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 64, there 64
+-bodies across saves: PASS
+-exit 0
++census: 5462 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 2; did not mesh here 64, there 64
++census by kind: IfcGeographicElement: 2 (saved_graphics_mesh here, not in the reference in the 2025 save)
++  census: IfcGeographicElement 111931 (saved_graphics_mesh) has a body here and none in the 2025 save
++  census: IfcGeographicElement 130736 (saved_graphics_mesh) has a body here and none in the 2025 save
++bodies across saves: FAIL (2 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 16:52:23.842471096 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 16:52:21.562454172 +0000
+@@ -6 +6,3 @@
+-findings 0
++findings 2
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +12 @@
+-sets 11817 on 5872 objects and types
++sets 11820 on 5875 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 16:52:23.838471066 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 16:52:21.561454165 +0000
+@@ -15 +15 @@
+-rooms: compared 256 against the 2024 save, 0 differ, 70 in the same space; 0 only here, 0 only there, not scored
++rooms: compared 256 against the 2024 save, 0 differ, 70 in the same space; 2 only here, 0 only there, not scored
+@@ -105,3 +105,6 @@
+-census: 444 bodies paired by Tag with the 2025 save's: same 444, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 0, there 0
+-bodies across saves: PASS
+-exit 0
++census: 446 bodies paired by Tag with the 2025 save's: same 444, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 2; did not mesh here 0, there 0
++census by kind: IfcGeographicElement: 2 (saved_graphics_mesh here, not in the reference in the 2025 save)
++  census: IfcGeographicElement 490318 (saved_graphics_mesh) has a body here and none in the 2025 save
++  census: IfcGeographicElement 523063 (saved_graphics_mesh) has a body here and none in the 2025 save
++bodies across saves: FAIL (2 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/schema.txt measure-head/sample-2027-racbasicsampleproject/schema.txt
+--- measure-base/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 16:52:23.842471096 +0000
++++ measure-head/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 16:52:21.562454172 +0000
+@@ -6 +6,9 @@
+-findings 0
++findings 8
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33761=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33763=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#157
++IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33765=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#157
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
++IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+@@ -10 +18 @@
+-sets 1048 on 515 objects and types
++sets 1051 on 518 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 16:52:23.612469390 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 16:52:21.399452962 +0000
+@@ -99,3 +99,3 @@
+-mcp answers: values: property values equal to Revit: 166
+-mcp answers: values: property values in the answers: 284
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 243
++mcp answers: values: property values equal to Revit: 171
++mcp answers: values: property values in the answers: 289
++mcp answers: values: property or quantity values Revit writes that the answers lack: 238
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-25 16:52:23.612469390 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-25 16:52:21.399452962 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 5245; equal: 4292; different: 4; missing: 949; rvt-rs values Revit does not write: 63
++Revit values on objects rvt-rs writes: 5245; equal: 4306; different: 4; missing: 935; rvt-rs values Revit does not write: 63
+@@ -29 +29 @@
+-  Pset_RailingCommon.Height: 14, equal 0, different 0, missing 14
++  Pset_RailingCommon.Height: 14, equal 14, different 0, missing 0
+@@ -96 +95,0 @@
+-  Pset_RailingCommon.Height: ('IfcPositiveLengthMeasure', 0.5) x8, ('IfcPositiveLengthMeasure', 1.1) x6; on IfcRailing x14

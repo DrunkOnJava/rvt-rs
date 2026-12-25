@@ -1,0 +1,19 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: none of the required types are present
+  placement composition: 161 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 8
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33761=IfcRelDefinesByType('07bp6$VQU6TekIsx1fhBJ4',#5,$,$,(#157
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33763=IfcRelDefinesByType('2Bys1dp1Y05eoKkJdhLkmp',#5,$,$,(#157
+IfcGeographicElement IfcGeographicElement.IsTypedBy: With inverse: IsTypedBy : SET [0:1] OF IfcRelDefinesByType FOR RelatedObjects Value: [ 1. #33691=IfcRelDefinesByType('3CaHIvov60cuCYV1BPFobR',#5,$,$,(#15744,#15752,#15760),#33690) 2. #33765=IfcRelDefinesByType('27beuF6tcFkeqskP4MrMvO',#5,$,$,(#157
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+IfcGeographicElementType HasPropertySets: With attribute: <attribute HasPropertySets?: <set [1:?] of <entity IfcPropertySetDefinition>>> Value: () Not valid
+rules:
+findings 0
+property sets:
+sets 1051 on 518 objects and types
+findings 0
