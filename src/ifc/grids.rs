@@ -112,15 +112,12 @@ fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Option<Vec<Set<'_>>> {
     Some(sets)
 }
 
-/// Of the other directions in `sets`, the one nearest to `direction`, whichever way round it's
-/// drawn.
+/// Of the other directions in `sets`, the one that turns least from `direction`. One that runs
+/// exactly the other way is another direction, too: the exporter tells the two apart.
 fn nearest_other(direction: [f64; 2], sets: &[Set]) -> Option<[f64; 2]> {
     let turned = |other: &[f64; 2]| (direction[0] * other[1] - direction[1] * other[0]).abs();
     sets.iter()
-        .map(|set| match dot(direction, set.direction) < 0.0 {
-            true => set.direction.map(|v| -v),
-            false => set.direction,
-        })
+        .map(|set| set.direction)
         .filter(|other| compare(direction, *other).is_ne())
         .min_by(|a, b| turned(a).total_cmp(&turned(b)))
 }
