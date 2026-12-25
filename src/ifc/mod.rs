@@ -6100,11 +6100,19 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
 
     const MATERIAL_NAME_SAMPLE_CAP: usize = 12;
     ExportedModelDiagnostics {
-        // What was taken out after the model was built keeps its place, and isn't written.
+        // What was taken out after the model was built keeps its place, and isn't written. And
+        // some say a thing of others alone.
         total_entities: model
             .entities
             .iter()
-            .filter(|entity| !matches!(entity, entities::IfcEntity::LeftOut { .. }))
+            .filter(|entity| {
+                !matches!(
+                    entity,
+                    entities::IfcEntity::LeftOut { .. }
+                        | entities::IfcEntity::WallAxes { .. }
+                        | entities::IfcEntity::SiteGround { .. }
+                )
+            })
             .count(),
         building_elements,
         building_elements_with_geometry,
