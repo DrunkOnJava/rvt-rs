@@ -28,7 +28,7 @@ workspace = true
 
 [features]
 # mimalloc as the server's allocator, as for the CLIs (`rvt`'s feature of the same name).
-# The releases turn it on for Linux.
+# The releases turn it on for Linux and Windows.
 fast-alloc = ["dep:mimalloc"]
 
 [dependencies]
