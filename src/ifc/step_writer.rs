@@ -848,8 +848,9 @@ fn types_of_untyped_ground(model: &IfcModel) -> Vec<TypeObject> {
         else {
             continue;
         };
-        // One without a type is named by what it is and its id.
-        let untyped = name.rsplit_once(':').is_some_and(|(_, id)| id == tag);
+        // One without a type is named by what it is and its id. One with a type is named by its
+        // family and its type before that.
+        let untyped = name.split_once(':').is_some_and(|(_, id)| id == tag);
         if ifc_type != "IFCGEOGRAPHICELEMENT" || !untyped || in_site.contains(&index) {
             continue;
         }
@@ -5954,13 +5955,17 @@ impl StepWriter<'_> {
             } else {
                 format!(",{tail}")
             };
+            // The type of a part of the ground has none.
+            let sets = match set_ids.is_empty() {
+                true => "$".to_string(),
+                false => format!("({})", set_ids.join(",")),
+            };
             let type_el_id = self.id();
             self.emit_entity(
                 type_el_id,
                 format!(
-                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type}{tail})",
+                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,{sets},$,{tag_text},{element_type}{tail})",
                     quoted_or_dollar(&escape(name)),
-                    set_ids.join(","),
                 ),
             );
             let rel_id = self.id();
