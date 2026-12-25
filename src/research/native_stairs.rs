@@ -943,8 +943,13 @@ pub fn native_landings_and_type_names(
 }
 
 /// Releases a railing type's top rail height is read on (RE-231). 2026 and
-/// 2027 (RE-346) as Autodesk's samples saved by 2025 read them.
-pub const RAILING_HEIGHT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// 2027 (RE-346) as Autodesk's samples saved by 2025 read them. 2016 to 2023
+/// read the same `StairsRailingAttr.m_topRailHeight` from the legacy record
+/// layout's `Railing` types on Autodesk's basic-sample saves (#1158); 2015 is
+/// left out for lack of a railing sample.
+pub const RAILING_HEIGHT_REVIT_VERSIONS: &[u32] = &[
+    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Each railing type in `types` whose native record's `StairsRailingAttr`
 /// gives its top rail height (`m_topRailHeight`), feet: Revit's
@@ -959,6 +964,7 @@ pub fn railing_type_heights(
     }
     let options = Options {
         selected_ids: types.clone(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     let mut out = BTreeMap::new();
