@@ -16,7 +16,7 @@ Snowdon Towers' structural sample was also exported by Revit 2026 (26.5.0.14, up
 
 **Probe and scorer:** `probes/examples/probe_2283_framing_usage_by_tag.rs` (each framing element's Tag and stored `m_structUsage`), `tools/re/framing_usage_vs_ifc.py` (the join with an export by Tag); `probes/examples/probe_1841_framing_usage.rs` for counts only
 **Runs:** Measure [47593676698](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47593676698) (the probe on `rst_basic` 2024 and `rst_advanced` 2019), [47604623962](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47604623962) (the probe on `rst_basic` 2026), [47594418117](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47594418117) (the census, counts only), [47595230432](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47595230432) (the scorer on every model with a Revit export in Measure); for §6, [47613416439](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613416439), [47614342671](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614342671) and [47614348542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614348542)
-**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change. On a Revit 2026 save, usage 4 is written as `IfcBeam` `JOIST` (§6) and usage 5 as `IfcMember` `PURLIN` (§7), from 2026-12-06; on 2025 and 2027 saves too from 2026-12-24 (§8), after desktop Revit 25.4's export of a 2025 save wrote them so. Usage 11, and usage 4 and 5 on 2024 and earlier saves, are left as they are, because Revit 2024 and Revit 2026 disagree on them.
+**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change. On a Revit 2026 save, usage 4 is written as `IfcBeam` `JOIST` (§6) and usage 5 as `IfcMember` `PURLIN` (§7), from 2026-12-06; on 2025 and 2027 saves too from 2026-12-24 (§8), after desktop Revit 25.4's export of a 2025 save wrote them so. On 2025 to 2027 saves usage 11 is written as `IfcMember` `CHORD` (§9), from 2026-12-24. Usage 4, 5 and 11 on 2024 and earlier saves are left as they are, because Revit 2024 and Revit 2026 disagree on them.
 
 ## 1. The reading
 
@@ -87,7 +87,7 @@ Measured on the change, each registered before its run:
 - **Against Revit 2026's export** of `rst_basic`'s 2026 save (a cloud export, not checked against desktop Revit), by Tag: class, `PredefinedType`, type and type GlobalId are equal on all 198. No Revit export of `rac_advanced`'s 2026 save is here, so its 23 are unchecked.
 - **Everything else** (Measure [47614342671](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614342671) on `99828acf`, unfiltered against `main`, with the samples, the BIM4LCA models and the Revit 2025 set): 99 of 101 exports identical, the two that differ being those saves, every `diagnostics.json` identical, and the same-project gates pass. The held-out and BIMcollab models ([47614348542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614348542)): 26 of 26 identical, none of them a 2026 save.
 
-Usage 5 is §7's. Usage 11 stays as §4 says on every release (#2283).
+Usage 5 is §7's. Usage 11 stays as §4 says on every release (#2283); 2026-12-24: on 2025 to 2027 saves it no longer does (§9).
 
 ## 7. Revit 2026 saves: usage 5 as `IfcMember` `PURLIN` (2026-12-06)
 
@@ -140,8 +140,24 @@ Measured on the change against `main` (`190ad580`), locally, by Tag, on every sa
 | `rac_advanced` 2027 (`a88eb9f8…`) | 27.2.0.39 | `c5866b6416e92d83bdb1e62f822997600f7604abace462269626dd7724157204` | 14 `BEAM`, 23 `JOIST`, and mullions and stringers |
 | `rst_advanced` 2027 (`d8c66ce9…`) | 27.2.0.39 | `509b1e05618af8c0b7e1e106e6f4d315efb544bd01520b0565af355ee5873e24` | 345 `BEAM`, 26 `JOIST`, 22 `BRACE`, 4 `CHORD` |
 
-By Tag, this change's export has the class, the type's class and the type's `PredefinedType` of all 445 joists and 204 purlins in them. So 2027 has exports of its own to go by, from three projects. What differs is the 4 chords of usage 11 (§1), which rvt-rs writes as beams, and the `PredefinedType` of an occurrence: 27.2.0.39 still writes it, and the exports of RE-427, by 27.3.0, don't. rvt-rs goes by the later one.
+By Tag, this change's export has the class, the type's class and the type's `PredefinedType` of all 445 joists and 204 purlins in them. So 2027 has exports of its own to go by, from three projects. What differs is the 4 chords of usage 11 (§1), which §9 takes up, and the `PredefinedType` of an occurrence: 27.2.0.39 still writes it, and the exports of RE-427, by 27.3.0, don't. rvt-rs goes by the later one.
 
 **The full Measure** ([51580029668](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51580029668), commit `00564f931` against `main`, with the samples, the BIM4LCA and Revit 2025 models and the held-out ones): four of 127 exports differ, the 2025 and 2027 saves of `rst_basic` and of `rac_advanced`. The same-project gates pass, with the two entries above.
 
 Not measured: Revit 2025 builds before 25.4 (the Revit 2025 models' exports came from 25.0.2, RE-266, and none of them holds framing).
+
+## 9. The chords of a truss: usage 11 is `IfcMember` `CHORD` on 2025 to 2027 saves (2026-12-24)
+
+§4 left usage 11 a beam because Revit 2024 and Revit 2026 disagree on it, and §7 and §8 left it there. Autodesk's server has `rst_advanced` as saved by Revit 2024 to 2027, too, with the same 4 chords as in the 2019 save. Each of the last three saves was exported by its own release, on the cloud engines (local only):
+
+| Save | SHA-256 | Exporter in the header | SHA-256 of the export |
+| --- | --- | --- | --- |
+| 2025 | `af7e324fcdc46518d476f2a3bb86f7f0c504a1603ad39a9a60feae24274ce204` | 25.5.20.11 | `697c4ef281f991a7e646258483d72ea67ecde0255ae6f9e21d0947f5f33d601e` |
+| 2026 | `3033e3938636e44c2515e105b1b4d6a83973263258dc974dc186638c8e546f68` | 26.5.0.14 | `8c8f6385c3ee1c4ef38d2c2285538be5a2132d877b4f71990e3081076a2b3bce` |
+| 2027 | `d8c66ce9dd3767a35c4f6d0ba819042012b29aa83c4359cbcbff4db7be1a388a` | 27.2.0.39 | `509b1e05618af8c0b7e1e106e6f4d315efb544bd01520b0565af355ee5873e24` |
+
+All three write the 4 as `IfcMember` `CHORD`, on the type and on the occurrence. So on the releases of `USAGE_CLASS_REVIT_VERSIONS` usage 11 (`category_map::CHORD_USAGE`) is that. On earlier ones it stays a beam, as in Revit 2024's export of the 2019 save.
+
+By Tag, all 397 beams and members of each of the three exports now have their class here, their type's class and `PredefinedType`, and both GlobalIds. Before, 393 had. On 2027 the occurrence has no `PredefinedType`, as for every member (§8). In the 2025 export the chords' `Span` and `Length` are the ones here, now in `Pset_MemberCommon` and `Qto_MemberBaseQuantities`. Two of them lack `Slope` and `Roll`, as they did while they were beams.
+
+`rst_advanced` is the only file read that has chords.

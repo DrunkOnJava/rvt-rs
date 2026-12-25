@@ -660,8 +660,7 @@ pub static HORIZONTAL_BRACING_BRACE: Mapping = Mapping {
 /// framing instances with usage 12 are exactly the 22 `IfcMember` `BRACE` of
 /// Revit 2024's export (24.3.60) and of Revit 2026's (26.5.0.14, upgrading the
 /// file), all of one hollow-section type. The two engines disagree on other
-/// usages: the 4 of that type with usage 11 are `IfcBeam` in Revit 2024's and
-/// `IfcMember` `CHORD` in Revit 2026's, so usage 11 stays a beam. How Revit
+/// usages, such as [`CHORD_USAGE`]. How Revit
 /// 2024 classes a brace is a native call that isn't open source; Autodesk's
 /// exporter source of 2025 on swaps a framing instance's category for its
 /// usage's sub-category (`ExporterUtil.GetSpecificCategoryForElement`). The only
@@ -717,6 +716,24 @@ pub static PURLIN_MEMBER: Mapping = Mapping {
     revit_class: "StructuralFraming",
     ifc_type: "IFCMEMBER",
     predefined_type: Some("PURLIN"),
+};
+
+/// The structural usage a framing instance's record stores for the chords of a
+/// truss, which Revit 2025's, 2026's and 2027's IFC4 exports write as
+/// `IfcMember` `CHORD` (RE-507 §9): by Tag, the 4 framing instances with usage
+/// 11 of `rst_advanced`'s own save of each of those years are exactly that
+/// export's 4 `CHORD`, on the type and, where it's written, the occurrence.
+/// Revit 2024's export of the 2019 save writes them `IfcBeam` `BEAM`, so the
+/// class follows the usage only on the releases of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`.
+pub const CHORD_USAGE: u64 = 11;
+
+/// A framing instance with [`CHORD_USAGE`] on a save of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcMember` `CHORD`.
+pub static CHORD_MEMBER: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCMEMBER",
+    predefined_type: Some("CHORD"),
 };
 
 /// [`lookup`] for an element whose record names its own class

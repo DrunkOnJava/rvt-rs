@@ -985,27 +985,22 @@ pub fn append_typed_production_elements(
                         name == crate::partition_schema_mvp::BRACE_TYPE_FIELD
                             && matches!(value, InstanceField::Bool(true))
                     });
-                    // RE-507: a joist on a release a Revit 2024 export cannot exist for.
+                    // RE-507: a release a Revit 2024 export cannot exist for.
                     let usage_class_release = decoded.fields.iter().any(|(name, value)| {
                         name == crate::partition_schema_mvp::USAGE_CLASS_RELEASE_FIELD
                             && matches!(value, InstanceField::Bool(true))
                     });
                     if brace && std::ptr::eq(mapping, &category_map::HORIZONTAL_BRACING_MEMBER) {
-                        &category_map::HORIZONTAL_BRACING_BRACE
-                    } else if usage_class_release
-                        && structural_usage == Some(category_map::JOIST_USAGE)
+                        return &category_map::HORIZONTAL_BRACING_BRACE;
+                    }
+                    let by_usage = usage_class_release
                         && decoded.class == "StructuralFraming"
-                        && mapping.ifc_type == "IFCBEAM"
-                    {
-                        &category_map::JOIST_BEAM
-                    } else if usage_class_release
-                        && structural_usage == Some(category_map::PURLIN_USAGE)
-                        && decoded.class == "StructuralFraming"
-                        && mapping.ifc_type == "IFCBEAM"
-                    {
-                        &category_map::PURLIN_MEMBER
-                    } else {
-                        mapping
+                        && mapping.ifc_type == "IFCBEAM";
+                    match structural_usage.filter(|_| by_usage) {
+                        Some(category_map::JOIST_USAGE) => &category_map::JOIST_BEAM,
+                        Some(category_map::PURLIN_USAGE) => &category_map::PURLIN_MEMBER,
+                        Some(category_map::CHORD_USAGE) => &category_map::CHORD_MEMBER,
+                        _ => mapping,
                     }
                 },
             );
