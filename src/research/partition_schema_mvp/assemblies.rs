@@ -2,20 +2,6 @@
 
 use super::*;
 
-/// The system family of a beam system, as an English Revit names it. The file does not
-/// hold the name (`localized_system_family`).
-const BEAM_SYSTEM_FAMILY: &str = "Structural Beam System";
-
-/// The system family of an assembly named by `category`, as an English Revit names it:
-/// `Structural Columns Assembly` and `Pipes Assembly` are the two measured (RE-600). The file
-/// doesn't hold this name either. `None` for a category that's part of another, whose name Revit
-/// may write otherwise.
-fn assembly_family(category: i64) -> Option<String> {
-    crate::partition_element_records::builtin_category_name(category)
-        .filter(|name| !name.contains(':'))
-        .map(|name| format!("{name} Assembly"))
-}
-
 /// The storey of an assembly whose lowest part has its bottom at `base_feet`: the highest of
 /// `storeys` at or below it, or the lowest of all. `None` where two share that elevation.
 fn assembly_storey(storeys: &BTreeMap<u32, f64>, base_feet: f64) -> Option<u32> {
@@ -67,6 +53,7 @@ pub(super) fn attach_assemblies(
         })
         .collect();
     let narrow = |id: u64| u32::try_from(id).ok();
+    let built_in = Names::of(rf);
     // An assembly can hold a beam system or a truss, so those come first.
     let (last, first): (Vec<_>, Vec<_>) = read
         .into_iter()
@@ -96,7 +83,7 @@ pub(super) fn attach_assemblies(
         let (class, family, family_source, level) = match assembly.kind {
             AssemblyKind::BeamSystem => (
                 "BeamSystem",
-                Some(BEAM_SYSTEM_FAMILY.to_string()),
+                Some(built_in.name("Structural Beam System").to_string()),
                 Some(SYSTEM_FAMILY_SOURCE),
                 assembly
                     .lowest_feet
@@ -115,7 +102,9 @@ pub(super) fn attach_assemblies(
             ),
             AssemblyKind::Assembly => (
                 "AssemblyInstance",
-                assembly.category.and_then(assembly_family),
+                assembly
+                    .category
+                    .and_then(|category| built_in.assembly(category)),
                 Some(SYSTEM_FAMILY_SOURCE),
                 members
                     .iter()

@@ -46,6 +46,7 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
         return;
     }
     let sets = crate::native_rebar::bar_sets(rf, &elements).unwrap_or_default();
+    let built_in = Names::of(rf);
     let mut left_out = Vec::new();
     products.retain_mut(|element| {
         if !is_bar(element) {
@@ -62,9 +63,13 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
         };
         // Revit's export names no shape of a bar in an area reinforcement.
         let shape = set.shape.as_ref().filter(|_| set.system.is_none());
+        let family = built_in.name("Rebar Bar");
         let named = match shape {
-            Some(shape) => format!("{REBAR_FAMILY}:{} : Shape {shape}:{id}", set.type_name),
-            None => format!("{REBAR_FAMILY}:{}:{id}", set.type_name),
+            Some(shape) => {
+                let word = built_in.name("Shape");
+                format!("{family}:{} : {word} {shape}:{id}", set.type_name)
+            }
+            None => format!("{family}:{}:{id}", set.type_name),
         };
         let given = [
             TYPE_ID_FIELD,
@@ -89,7 +94,7 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
             ),
             (
                 FAMILY_NAME_FIELD.to_string(),
-                InstanceField::String(REBAR_FAMILY.into()),
+                InstanceField::String(family.into()),
             ),
             (ELEMENT_NAME_FIELD.to_string(), InstanceField::String(named)),
         ]);
@@ -100,6 +105,3 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
     }
     rf.keep_bar_sets(sets);
 }
-
-/// The system family of every bar type.
-const REBAR_FAMILY: &str = "Rebar Bar";

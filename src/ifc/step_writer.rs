@@ -2854,6 +2854,15 @@ impl StepWriter<'_> {
         let mut storey_ids: Vec<usize> = Vec::new();
         let mut storey_placements: Vec<usize> = Vec::new();
         let storeys = model.building_storeys.clone();
+        // Revit's own export writes no `ObjectType` from 2026 (#1472): of the five held-out
+        // pairs saved by 2026 and 2027 (flowbim's house, and hemanth1986's house and office
+        // of each release), 418 typed elements of nine classes had an `ObjectType` that
+        // differed from Revit's, and on every one Revit writes none, where its export of the
+        // same projects saved by 2025 writes `Family:Type` on every typed element.
+        let object_type_left_out = model
+            .global_ids
+            .revit_version
+            .is_some_and(|version| version >= crate::native_stairs::OBJECT_TYPE_LEFT_OUT_FROM);
         let mut storey_gids: Vec<String> = Vec::with_capacity(storeys.len());
         let mut storey_name_counts: HashMap<&str, usize> = HashMap::new();
         for (storey_index, storey) in storeys.iter().enumerate() {
@@ -2876,13 +2885,20 @@ impl StepWriter<'_> {
             // attribute is in the project's length unit (metres here).
             let elevation_m = storey.elevation_feet * 0.3048;
             let name_escaped = escape(&storey.name);
+            let object_type = model
+                .storey_properties
+                .get(&storey_index)
+                .and_then(|properties| properties.object_type.as_deref())
+                .filter(|_| !object_type_left_out)
+                .unwrap_or_default();
+            let object_type = quoted_or_dollar(&escape(object_type));
             self.emit_entity(
                 id,
                 format!(
                     // `Elevation` is an IfcLengthMeasure (REAL), so it
                     // needs a decimal point — `0` is an INTEGER literal
                     // and ISO-10303-21 does not admit it here (#214).
-                    "IFCBUILDINGSTOREY('{storey_gid}',#{owner_hist},'{name_escaped}',$,$,#{placement_id},$,'{name_escaped}',.ELEMENT.,{elevation_m:.6})",
+                    "IFCBUILDINGSTOREY('{storey_gid}',#{owner_hist},'{name_escaped}',$,{object_type},#{placement_id},$,'{name_escaped}',.ELEMENT.,{elevation_m:.6})",
                 ),
             );
             storey_gids.push(storey_gid);
@@ -3891,16 +3907,6 @@ impl StepWriter<'_> {
                         })
                     })
                 };
-                // Not from 2026, where Revit's own export writes no `ObjectType`
-                // (#1472): of the five held-out pairs saved by 2026 and 2027
-                // (flowbim's house, and hemanth1986's house and office of each
-                // release), 418 typed elements of nine classes had an
-                // `ObjectType` that differed from Revit's, and on every one
-                // Revit writes none, where its export of the same projects
-                // saved by 2025 writes `Family:Type` on every typed element.
-                let object_type_left_out = model.global_ids.revit_version.is_some_and(|version| {
-                    version >= crate::native_stairs::OBJECT_TYPE_LEFT_OUT_FROM
-                });
                 let object_type_quoted = match (
                     property_text(super::export_content::FAMILY_NAME_PROPERTY),
                     property_text(super::export_content::TYPE_NAME_PROPERTY),

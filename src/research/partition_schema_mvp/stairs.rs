@@ -351,7 +351,7 @@ pub(super) fn attach_stair_names(
             }
         }
     }
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let built_in = Names::of(rf);
     for (index, (family, name)) in found {
         let element = &mut products[index];
         if has(element, FAMILY_NAME_FIELD) {
@@ -378,7 +378,7 @@ pub(super) fn attach_stair_names(
         if let (Some(family), true) = (family, has(element, TYPE_NAME_FIELD)) {
             element.fields.push((
                 FAMILY_NAME_FIELD.into(),
-                InstanceField::String(localized_system_family(family, locale.as_deref()).into()),
+                InstanceField::String(built_in.name(family).into()),
             ));
             element.fields.push((
                 FAMILY_NAME_SOURCE_FIELD.into(),
@@ -401,7 +401,7 @@ pub(super) fn attach_stair_names(
         else {
             continue;
         };
-        let name = format!("{family}:Stair:{id}");
+        let name = built_in.stair(family, id);
         element.fields.push((
             ELEMENT_NAME_FIELD.into(),
             InstanceField::String(name.clone()),
@@ -1009,11 +1009,11 @@ fn name_stairs(
             members.entry((part.stair, word)).or_default().insert(id);
         }
     }
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let built_in = Names::of(rf);
     let stair_names: BTreeMap<u64, String> = native
         .iter()
         .filter(|(id, part)| part.stair == **id)
-        .map(|(id, part)| (*id, format!("{}:Stair:{id}", part.family)))
+        .map(|(id, part)| (*id, built_in.stair(part.family, id)))
         .collect();
     for element in products.iter_mut() {
         let Some(id) = element.id.map(u64::from) else {
@@ -1061,7 +1061,7 @@ fn name_stairs(
         }
         element.fields.push((
             FAMILY_NAME_FIELD.into(),
-            InstanceField::String(localized_system_family(part.family, locale.as_deref()).into()),
+            InstanceField::String(built_in.name(part.family).into()),
         ));
         element.fields.push((
             FAMILY_NAME_SOURCE_FIELD.into(),

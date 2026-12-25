@@ -25,7 +25,6 @@ milestone is for.
 
 | Issue | Remainder |
 |---|---|
-| [#2339](https://github.com/DrunkOnJava/rvt-rs/issues/2339) | System family names in files saved outside ENU and PTB: rvt-rs writes the English family where Revit's export gives another |
 | [#2331](https://github.com/DrunkOnJava/rvt-rs/issues/2331) | Views reader: which fields move out of research into the stable API (#2289's stable-field list) |
 | [#2330](https://github.com/DrunkOnJava/rvt-rs/issues/2330) | symbol_graphics: 43 faces left untessellated and 8 HermiteSurf faces, from #2324's comparison with rvt-prt |
 | [#2311](https://github.com/DrunkOnJava/rvt-rs/issues/2311) | Stairs holding a sketched run get no stair type, where Revit's exporter names some from the run's path |

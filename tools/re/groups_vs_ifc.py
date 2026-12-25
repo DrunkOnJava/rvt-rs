@@ -2,9 +2,9 @@
 """Score the model groups rvt-rs writes against Revit's own IFC export (RE-599).
 
 Pairs the model groups of the two files by GlobalId: each IfcGroup whose ObjectType is
-`<family>:<type>` with the family `Model Group`. Revit writes that in its own language. So its family
-is the one that the groups of rvt-rs have there, and it's left out of the names compared. Rebar
-groups are of another family. Counts how many have the same name and ObjectType, and hold the same
+`<family>:<type>` with the family `Model Group`, or what Revit calls it in another language (RE-622).
+The family is left out of the names compared, since an export has it in the language of the Revit
+that made it. Rebar groups are of another family. Counts how many have the same name and ObjectType, and hold the same
 elements (by Tag), the same number of openings and the same other groups (by GlobalId). An element
 that only one of the files holds can't be in the other's group, so those are counted apart. Prints
 counts alone, so the same lines are kept of a held-out model.
@@ -20,7 +20,12 @@ import sys
 
 import ifcopenshell
 
-FAMILY = "Model Group"
+# As in `src/built_in_names.rs`.
+FAMILIES = {
+    "Model Group", "Grupo de modelo", "Groupe de modèles", "Modellgruppe", "Gruppo di modello",
+    "Grupo de modelos", "Grupa modelu", "Modelová skupina", "Группа модели", "モデル グループ", "모델 그룹",
+    "模型组", "模型群組",
+}
 
 
 def without_family(name):
@@ -51,9 +56,10 @@ def groups_with_a_type(path):
 
 def main(ours_path, revit_path):
     (ours, our_tags), (revit, revit_tags) = groups_with_a_type(ours_path), groups_with_a_type(revit_path)
-    ours = {guid: group for guid, group in ours.items() if group["family"] == FAMILY}
-    families = {revit[guid]["family"] for guid in ours.keys() & revit.keys()} or {FAMILY}
-    revit = {guid: group for guid, group in revit.items() if group["family"] in families}
+    ours, revit = (
+        {guid: group for guid, group in groups.items() if group["family"] in FAMILIES}
+        for groups in (ours, revit)
+    )
     both = ours.keys() & revit.keys()
     print(f"model groups: Revit {len(revit)}, rvt-rs {len(ours)}; same GlobalId {len(both)}")
     if not both:

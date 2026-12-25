@@ -1709,6 +1709,10 @@ pub struct StoreyProperties {
     /// The Level's yes/no parameter `Pset_BuildingStoreyCommon.EntranceLevel`
     /// (or `EntranceLevel`), where it holds a value.
     pub entrance_level: Option<bool>,
+    /// What Revit calls a Level, and its type: the storey's `ObjectType`, on a file from
+    /// before Revit 2026.
+    #[serde(default)]
+    pub object_type: Option<String>,
 }
 
 /// A single property inside a [`PropertySet`].
