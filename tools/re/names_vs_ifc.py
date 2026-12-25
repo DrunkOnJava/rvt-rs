@@ -12,6 +12,8 @@ system family (Basic Wall, Curtain Wall, Floor, Pad, Slab Edge, Ramp,
 Compound Ceiling, Basic Roof, Railing, ...), and as a family instance otherwise.
 
 A storey has no Tag. It's matched by its GlobalId, or else by its Name (RE-622).
+The project, its site and its building are one of each in both files, and every
+text of theirs is compared (RE-646).
 
 Usage:
 
@@ -143,6 +145,17 @@ def storey_pairs(ours_file, revit_file):
             yield storey, theirs
 
 
+def tree_tops(model):
+    """The project, its site and its building, by class. A site can hold others, such as a
+    wind turbine or a parking bay, which are elements in Revit."""
+    tops = {"IfcProject": model.by_type("IfcProject")[0]}
+    for kind in ("IfcSite", "IfcBuilding"):
+        of_project = [e for e in model.by_type(kind) if e.CompositionType == "ELEMENT"]
+        if len(of_project) == 1:
+            tops[kind] = of_project[0]
+    return tops
+
+
 def main():
     args = [a for a in sys.argv[1:] if a not in ("-v", "--any-copy")]
     verbose = "-v" in sys.argv[1:]
@@ -205,6 +218,12 @@ def main():
         if not same_type:
             pattern = object_type_pattern(storey.ObjectType, revit.ObjectType, called)
             patterns[("storey", storey.is_a(), "ObjectType pattern: " + pattern)] += 1
+    revit_tops = tree_tops(revit_file)
+    for kind, top in tree_tops(ours_file).items():
+        for text in ("Name", "Description", "ObjectType", "LongName", "Phase"):
+            if kind in revit_tops and hasattr(top, text):
+                same = getattr(top, text) == getattr(revit_tops[kind], text)
+                counts[("top of the tree", kind, f"{text} {'equal' if same else 'differs'}")] += 1
     for key, count in sorted(counts.items(), key=lambda kv: -kv[1]):
         print(f"  {count:>5}  {' | '.join(key)}")
     for key, count in sorted(patterns.items(), key=lambda kv: (-kv[1], kv[0])):
