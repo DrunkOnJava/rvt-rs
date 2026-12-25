@@ -37,7 +37,7 @@
 //! enumeration and a real of a spec not listed above are left out and counted.
 //!
 //! A wall's `Length` isn't a saved parameter: Revit shows how long the wall's location line is, and
-//! that's what stands in the wall's `Dimensions` here (RE-621).
+//! that's what stands in the wall's `Dimensions` here, a curtain wall's too (RE-621).
 //!
 //! The group labels are Revit's English labels for the group type ids the
 //! measured models use; a group not in [`GROUP_LABELS`] is left out.
@@ -335,7 +335,8 @@ pub(crate) fn attach_counting_local_only(
             held.entry((*element, set.name.clone())).or_insert(position);
         }
     }
-    let wall_lengths = super::wall_axes::line_lengths(model);
+    let mut wall_lengths = super::wall_axes::line_lengths(model);
+    wall_lengths.extend(curtain_wall_lengths(model));
     report.elements += wall_lengths.len();
     report.properties += wall_lengths.len();
     for (&index, &length) in &wall_lengths {
@@ -439,6 +440,25 @@ pub(crate) fn attach_counting_local_only(
         }
     }
     Ok((report, local_only_values))
+}
+
+/// How long the location line of each curtain wall is, feet, by the wall's index: its base quantity
+/// `Length` is that.
+fn curtain_wall_lengths(model: &IfcModel) -> impl Iterator<Item = (usize, f64)> + '_ {
+    model.entities.iter().filter_map(|entity| {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            return None;
+        };
+        let length = |property: &Property| match property.value {
+            PropertyValue::PositiveLengthFeet(feet) if property.name == "Length" => Some(feet),
+            _ => None,
+        };
+        let of_curtain_wall = set.name == "Qto_CurtainWallQuantities";
+        let length = set.properties.iter().find_map(length);
+        length
+            .filter(|_| of_curtain_wall)
+            .map(|feet| (*element, feet))
+    })
 }
 
 /// Add `properties` to the set `label` of the element at `index`, after
