@@ -45,6 +45,14 @@ const NOT_STRAIGHT: &str = "grid_line_not_straight";
 /// two sets of axes.
 const NO_LINE_THROUGH: &str = "grid_arc_without_line_through_centre";
 
+/// The reason a straight line is left out that is in no grid on any storey it crosses, since no
+/// line of another direction is left to go with it, in the diagnostics. Revit's exporter leaves
+/// such a line out too.
+const ALONE: &str = "grid_line_alone_in_its_direction";
+
+/// The reason a line is left out that crosses the elevation of no storey, in the diagnostics.
+const NO_STOREY: &str = "grid_line_crosses_no_storey";
+
 /// The most directions a file's grid lines may run in, and the most axes its storeys may
 /// hold together. No building comes near either; a damaged file could otherwise ask for
 /// more axes than memory holds.
@@ -128,6 +136,11 @@ fn by_center(arcs: Vec<&NativeGridArc>) -> Option<Vec<Round<'_>>> {
         }
     }
     Some(rounds)
+}
+
+/// Whether a line that reaches from `reach`'s first height to its second crosses the one `at`.
+fn crosses(reach: [f64; 2], at: f64) -> bool {
+    reach[0] <= at + EPS && at - EPS <= reach[1]
 }
 
 /// Whether `line`, drawn on at both ends, runs through `center`.
@@ -269,9 +282,8 @@ pub(super) fn attach(
         {
             continue;
         }
-        let crosses = |reach: [f64; 2]| reach[0] <= at + EPS && at - EPS <= reach[1];
-        let lines = read.lines.iter().filter(|line| crosses(line.reach));
-        let arcs = read.arcs.iter().filter(|arc| crosses(arc.reach));
+        let lines = read.lines.iter().filter(|line| crosses(line.reach, at));
+        let arcs = read.arcs.iter().filter(|arc| crosses(arc.reach, at));
         let mut sets = by_direction(lines.collect(), sign).unwrap_or_default();
         let mut grid = |axes: Vec<Vec<GridAxis>>, key: String| {
             entities.push(IfcEntity::Grid {
@@ -288,6 +300,7 @@ pub(super) fn attach(
             };
             written.extend(round.arcs.iter().map(|arc| arc.element_id));
             let arcs = round.arcs.iter().map(|arc| curved(arc));
+            written.extend(through.iter().map(|line| line.element_id));
             // These run any way, and only one that runs just as the first does has its sense.
             let same = |line: &NativeGrid| compare(line.direction, first.direction).is_eq();
             let lines = through.iter().map(|line| straight(line, same(line)));
@@ -295,6 +308,7 @@ pub(super) fn attach(
         }
         for sets in grids_of(sets) {
             let directions: Vec<String> = sets.iter().map(|set| printed(set.direction)).collect();
+            written.extend(sets.iter().flat_map(|set| &set.lines).map(|l| l.element_id));
             let axes = sets.iter().map(|set| {
                 let same = |line: &NativeGrid| dot(line.direction, set.direction) * sign > 0.0;
                 set.lines
@@ -305,7 +319,25 @@ pub(super) fn attach(
             grid(axes.collect(), directions.join(":"));
         }
     }
-    let alone = read.arcs.iter().map(|arc| arc.element_id);
-    let alone = alone.filter(|id| !written.contains(id));
-    rf.note_left_out(NO_LINE_THROUGH, alone.map(left_out));
+    let crosses_one = |reach: [f64; 2]| {
+        let mut elevations = storeys.iter().map(|level| level.elevation_feet);
+        elevations.any(|at| crosses(reach, at))
+    };
+    let unwritten = |id: u64| !written.contains(&id);
+    for line in read.lines.iter().filter(|line| unwritten(line.element_id)) {
+        let mut out = left_out(line.element_id);
+        if crosses_one(line.reach) {
+            // In full, as two directions apart in the ninth decimal are two.
+            let [x, y] = line.direction;
+            out.detail = Some(format!("runs along ({x}, {y})"));
+            rf.note_left_out(ALONE, [out]);
+        } else {
+            rf.note_left_out(NO_STOREY, [out]);
+        }
+    }
+    for arc in read.arcs.iter().filter(|arc| unwritten(arc.element_id)) {
+        let through = crosses_one(arc.reach);
+        let reason = if through { NO_LINE_THROUGH } else { NO_STOREY };
+        rf.note_left_out(reason, [left_out(arc.element_id)]);
+    }
 }
