@@ -36,7 +36,7 @@ On the 1,764 sweeps of the files above, `m_angle`, `m_xOffset` and `m_yOffset` a
 - A sketched profile is stored where it stands. It lies in a plane across the path, and not necessarily on the path: on Stertil's sweep 4827 its curves are about 0.8 ft to the side of the path line.
 - A profile family's point `(u, v)` stands at the `ProfileRefPlane`'s `m_attachmentPoint` plus `u` along its plane's `m_xVec` and `v` along its `m_yVec`.
 
-Either way the rule does not assume where on the path the profile stands: it finds where the profile's plane crosses the path.
+Either way the rule does not assume where on the path the profile stands: it finds where the profile's plane crosses the path. The plane can cross it more than once, as on a path shaped like a U. Then the profile stands at the crossing where the plane's `m_attachmentPoint` is (§4).
 
 For a path that lies in one plane and is one chain of lines and arcs, open or closed:
 
@@ -98,6 +98,12 @@ By the path's kind:
 | `Path3d`, several curves | 231 | 40 | 162 | 29 |
 
 The paths of several curves include mitred corners, arcs and closed paths: on `rac_basic`, closed paths of four lines and paths of one to three arcs; on `rme_advanced`, `Path3d`s of two lines and an arc.
+
+### A plane that crosses the path twice
+
+On 24 sweeps, counted once per project, the profile's plane crosses the path in two places: 16 of `rac_basic`, 4 of `rac_advanced`, and 2 each of `rme_advanced` and `rme_basic`. On 23 of them the profile stands at the first of the two along the path. On the other, void 1066016 of `rac_basic`, it stands at the second, 3.8 ft away, on the other leg of a U. It has no saved mesh, so none of the matches above shows it.
+
+The file says which of the two it is. On 37 saves of the six projects from Revit 2015 to 2027, every sweep names a `ProfileRefPlane`, with a sketched profile too, and its `m_attachmentPoint` is on one of the crossings to within 0.000001 ft. 19 of the 24 have a partial mesh, and its vertices lie on the solid that stands there.
 
 ### Corners at an arc
 
