@@ -415,8 +415,10 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 /// - geographic elements: 2024 only, `NOTDEFINED` on the 3 elements of each
 ///   BIM4LCA terrain file (6 in all) that have no value, where the other 20 of
 ///   each file carry `USERDEFINED`. No other measured file and no held-out pair
-///   holds one in both exports (RE-353).
-pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
+///   holds one in both exports (RE-353);
+/// - light fixtures, system furniture, appliances, transport elements and what a duct,
+///   pipe or cable tray system is made of: [`EQUIPMENT_DEFAULT_RELEASES`] (RE-640).
+pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 19] = [
     ("IFCFURNITURE", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCROOF", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCSTAIR", &[2024]),
@@ -425,7 +427,24 @@ pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
     ("IFCRAILING", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCRAMP", &[2024]),
     ("IFCGEOGRAPHICELEMENT", &[2024]),
+    ("IFCLIGHTFIXTURE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCSYSTEMFURNITUREELEMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCELECTRICAPPLIANCE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCTRANSPORTELEMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCFIRESUPPRESSIONTERMINAL", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCAIRTERMINAL", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCDUCTSEGMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCDUCTFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPIPESEGMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPIPEFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCCABLECARRIERFITTING", EQUIPMENT_DEFAULT_RELEASES),
 ];
+
+/// Releases whose light fixtures, appliances, ducts, pipes and so on take `NOTDEFINED`
+/// where they have no predefined type of their own or their type's (RE-640): Revit's IFC4
+/// exports of eight files of 2024 and 2026, by its versions 24.0 to 26.5, write it on every
+/// one of them. The exporters of 2017 and 2019 wrote none, so an older file's have none.
+pub const EQUIPMENT_DEFAULT_RELEASES: &[u32] = &[2024, 2025, 2026];
 
 /// Releases whose furniture and casework take `NOTDEFINED` where they have no
 /// predefined type of their own or their type's (RE-419): 2024 (the BIM4LCA

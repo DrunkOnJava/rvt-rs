@@ -1076,8 +1076,8 @@ pub fn space_predefined_type_for(value: &str) -> Option<&'static str> {
 /// of one or two Revit categories (Wall and ArcWall, Ramp, LightingFixture,
 /// Pipe and Gutter). A wall with no value keeps the mapping's `NOTDEFINED`,
 /// which is what Revit writes there; a ramp, light fixture or pipe segment
-/// with none keeps `$`, since Revit writes `NOTDEFINED` on some of them and
-/// no 2027 export of the three is measured.
+/// with none has the `NOTDEFINED` of `NOTDEFINED_DEFAULTS` on the releases
+/// it is measured on (RE-640).
 const PREDEFINED_TYPE_ENUMERATORS: &[(&str, &[&str])] = &[
     (
         "IFCSLAB",
