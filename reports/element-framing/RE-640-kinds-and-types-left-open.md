@@ -17,7 +17,7 @@ An IFC element has a `PredefinedType`, its kind, and so has its type object. Whe
 
   | Exported by Revit | Basic walls' types | |
   |---|---|---|
-  | 2018 | 8 of 8 `NOTDEFINED` | `rac_basic`, a public export |
+  | 2017 | 8 of 8 `NOTDEFINED` | `rac_basic` 2018, a public export |
   | 2019 | 12 of 12 `NOTDEFINED` | `corpus/original-walls-2019` |
   | 2020 | 19 of 19 `NOTDEFINED` | Frigento, held out |
   | 2021 | 3 of 3 `NOTDEFINED` | Warmond, held out, and through another tool after Revit |
