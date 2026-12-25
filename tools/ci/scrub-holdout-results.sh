@@ -212,11 +212,12 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       grep -E '^panel material source: (instance|type|ref) [A-Za-z0-9_]+ [][A-Za-z0-9_.]+ ([0-9a-f]{8}|-) present [0-9]+, equal [0-9]+, contains [0-9]+, different [0-9]+$' "$f" || true
     done
     # tools/re/bodies_by_class_vs_ifc.py: each class's counts and the total's, as
-    # numbers beside an IFC class name. The lines under the table name a Tag each
-    # and are dropped.
+    # numbers beside an IFC class name, and how many of a class's bodies that aren't
+    # the same are how far apart. The lines between name a Tag each and are dropped.
     for f in "$dir"bodies_by_class_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(Ifc[A-Za-z0-9]+|total) +[0-9]+ +[0-9]+ +([0-9]+\.[0-9]%|-)( +[0-9]+){6} +([0-9]+\.[0-9]{2}%|-)$" "$f" | sed -E 's/ +/ /g; s/^/bodies by class: /' || true
+      grep -E "^surfaces apart: (Ifc[A-Za-z0-9]+|total) [0-9]+: 1 mm [0-9]+, 5 mm [0-9]+, 50 mm [0-9]+, further [0-9]+$" "$f" || true
     done
     # What Revit's material for each element is against rvt-rs's (RE-82): counts
     # and IFC entity names only.
