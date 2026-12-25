@@ -1836,11 +1836,11 @@ impl StepWriter<'_> {
         };
         let (solid_ids, rep_type) = if let Some((vertices_feet, triangles, parts)) = parts {
             // One list of points for all the parts, and a face set for each material.
-            let points = self.emit_point_list(vertices_feet);
+            let (points, corners) = self.emit_point_list(vertices_feet);
             let mut sets = Vec::with_capacity(parts.len());
             for (material, places) in parts {
                 let part = places.iter().filter_map(|&place| triangles.get(place));
-                let set = self.emit_faces(points, vertices_feet.len(), part, "$");
+                let set = self.emit_faces(points, &corners, part, "$");
                 self.emit_styled_item(set, surface_style(material));
                 sets.push(set);
             }
@@ -1937,8 +1937,8 @@ impl StepWriter<'_> {
         triangles: &[super::entities::BrepTriangle],
         closed: &str,
     ) -> usize {
-        let points = self.emit_point_list(vertices_feet);
-        self.emit_faces(points, vertices_feet.len(), triangles.iter(), closed)
+        let (points, corners) = self.emit_point_list(vertices_feet);
+        self.emit_faces(points, &corners, triangles.iter(), closed)
     }
 
     /// Append the `IfcCartesianPointList3D` numbered `list_id` of `points_feet`, from after its
@@ -1965,14 +1965,31 @@ impl StepWriter<'_> {
         self.out.push_str("));\n");
     }
 
-    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
-    /// where another mesh has the same.
-    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
+    /// The places of a mesh's corners as an `IfcCartesianPointList3D`, and which of them each
+    /// corner is at. The list is one that's written already, where another mesh has the same.
+    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> (usize, Vec<u32>) {
+        // To the last digit that's written. One that isn't a number is kept, for the check.
+        let millionth = |feet: f64| {
+            if feet.is_nan() {
+                return i64::MIN;
+            }
+            (feet * 0.3048 * 1_000_000.0).round() as i64
+        };
+        let places =
+            super::shared_corners::places(vertices_feet.iter().map(|point| point.map(millionth)));
+        let first = places.first.iter();
+        let points_feet: Vec<[f64; 3]> = first.map(|&corner| vertices_feet[corner]).collect();
+        let list = self.emit_places(&points_feet);
+        (list, places.of_corner)
+    }
+
+    /// `points_feet` as an `IfcCartesianPointList3D`, or the number of the same one.
+    fn emit_places(&mut self, points_feet: &[[f64; 3]]) -> usize {
         let start = self.out.len();
         let list_id = self.id();
         let _ = write!(self.out, "#{list_id}=");
         let points = self.out.len();
-        self.push_points(list_id, vertices_feet);
+        self.push_points(list_id, points_feet);
         let text = &self.out[points..];
         let hashes = [0_u8, 1].map(|seed| {
             let mut hasher = DefaultHasher::new();
@@ -1991,36 +2008,44 @@ impl StepWriter<'_> {
         list_id
     }
 
-    /// `triangles` as an `IfcTriangulatedFaceSet` on the point list `list_id` of `count` points.
+    /// `triangles` as an `IfcTriangulatedFaceSet` on the point list `list_id`, where `corners` says
+    /// which point each corner of the mesh is.
     fn emit_faces<'t>(
         &mut self,
         list_id: usize,
-        count: usize,
+        corners: &[u32],
         triangles: impl Iterator<Item = &'t super::entities::BrepTriangle>,
         closed: &str,
     ) -> usize {
-        // `CoordIndex` is 1-based; triangles pointing outside the
-        // list are left out rather than written dangling.
+        // A triangle pointing outside the mesh is left out rather than written dangling. So is
+        // one with two corners at one place, which has no area, unless there is no other.
+        let drawn: Vec<[u32; 3]> = triangles
+            .filter_map(|t| {
+                let [a, b, c] = [t.0, t.1, t.2].map(|corner| corners.get(corner as usize).copied());
+                Some([a?, b?, c?])
+            })
+            .collect();
+        let has_area = |[a, b, c]: &[u32; 3]| a != b && b != c && c != a;
+        let none_has = !drawn.iter().any(has_area);
+        // `CoordIndex` is 1-based.
         let set_id = self.id();
         let _ = write!(
             self.out,
             "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,{closed},("
         );
         let mut first = true;
-        for t in triangles {
-            if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
-                if !first {
-                    self.out.push(',');
-                }
-                first = false;
-                self.out.push('(');
-                push_u32(&mut self.out, t.0 + 1);
+        for [a, b, c] in drawn.iter().filter(|t| none_has || has_area(t)) {
+            if !first {
                 self.out.push(',');
-                push_u32(&mut self.out, t.1 + 1);
-                self.out.push(',');
-                push_u32(&mut self.out, t.2 + 1);
-                self.out.push(')');
             }
+            first = false;
+            self.out.push('(');
+            push_u32(&mut self.out, a + 1);
+            self.out.push(',');
+            push_u32(&mut self.out, b + 1);
+            self.out.push(',');
+            push_u32(&mut self.out, c + 1);
+            self.out.push(')');
         }
         self.out.push_str("),$);\n");
         if self.out.len() >= SPILL_BYTES {

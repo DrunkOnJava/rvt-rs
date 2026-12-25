@@ -151,8 +151,8 @@ pub(crate) enum MaterialKey<'m> {
     Layer(u32, u32),
 }
 
-/// A body's mesh ready to draw: `f32` positions, all finite, and triangles
-/// indexing them.
+/// A body's mesh ready to draw: `f32` positions, all finite and each once, and
+/// triangles indexing them.
 #[derive(Debug, Clone)]
 pub(crate) struct MeshData {
     pub positions: Vec<f32>,
@@ -163,18 +163,22 @@ pub(crate) struct MeshData {
 
 impl MeshData {
     /// `mesh` as `f32`, or `None` for an empty mesh, one past `u32` indexing,
-    /// or one whose positions are not finite as `f32`.
+    /// one whose positions are not finite as `f32`, or one with a triangle that
+    /// points outside it.
     fn new(mesh: body_geometry::Mesh) -> Option<MeshData> {
         if mesh.is_empty() || u32::try_from(mesh.vertices.len()).is_err() {
             return None;
         }
         let mut min = [f32::INFINITY; 3];
         let mut max = [f32::NEG_INFINITY; 3];
-        let positions: Vec<f32> = mesh
-            .vertices
+        // Adding 0 makes one place of 0 and -0.
+        let place = |v: &[f64; 3]| v.map(|c| (c as f32 + 0.0).to_bits());
+        let places = super::shared_corners::places(mesh.vertices.iter().map(place));
+        let positions: Vec<f32> = places
+            .first
             .iter()
-            .flat_map(|v| {
-                let p = v.map(|c| c as f32);
+            .flat_map(|&corner| {
+                let p = mesh.vertices[corner].map(|c| c as f32);
                 for axis in 0..3 {
                     min[axis] = min[axis].min(p[axis]);
                     max[axis] = max[axis].max(p[axis]);
@@ -185,9 +189,12 @@ impl MeshData {
         if !positions.iter().all(|v| v.is_finite()) {
             return None;
         }
+        let at = |corner: u32| places.of_corner.get(corner as usize).copied();
+        let triangles = mesh.triangles.iter();
+        let triangles = triangles.map(|&[a, b, c]| Some([at(a)?, at(b)?, at(c)?]));
         Some(MeshData {
             positions,
-            triangles: mesh.triangles,
+            triangles: triangles.collect::<Option<_>>()?,
             min,
             max,
         })
