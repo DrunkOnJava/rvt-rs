@@ -62,8 +62,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import ITEM_FAILURES, body_leaves, report_lost_items, site_frame  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
-from surface_distance import surfaces_apart  # noqa: E402
+from surface_distance import likeness, surfaces_apart  # noqa: E402
 
+# Two pairs of bodies are the same pair in two places where no length in them is further off than this.
+ALIKE_FT = 1e-4
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
 # How near two planes are one: their unit normals, and their offsets in feet.
@@ -229,7 +231,7 @@ def surfaces(our_path, their_path, tags):
     ours, revit = ifcopenshell.open(our_path), ifcopenshell.open(their_path)
     tags = sorted(tags)
     batches = math.ceil(len(tags) / BATCH)
-    found = {}
+    found, known = {}, {}
     for first in range(batches):
         batch = set(tags[first::batches])
         mine, theirs = (
@@ -238,7 +240,13 @@ def surfaces(our_path, their_path, tags):
         )
         for tag in batch & mine.keys() & theirs.keys():
             bodies_ = mine[tag][2], theirs[tag][2]
-            found[tag] = surfaces_apart(*bodies_, [pieced(body) for body in bodies_]) * MM_PER_FT
+            # Most of a building's windows are one window in many places: each is measured once.
+            alike, seen = likeness(*bodies_), known.setdefault(tuple(map(len, bodies_)), [])
+            far = next((far for other, far in seen if np.abs(alike - other).max() < ALIKE_FT), None)
+            if far is None:
+                far = surfaces_apart(*bodies_, [pieced(body) for body in bodies_]) * MM_PER_FT
+                seen.append((alike, far))
+            found[tag] = far
     return found
 
 

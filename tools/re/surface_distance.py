@@ -21,6 +21,8 @@ PAIRS = 2_000_000
 # How many triangles are passed over at once, how many points are looked at in one step, and how
 # many of the furthest are looked at for the inside of the body.
 BLOCK, POINTS, SOME = 32, 256, 16
+# How many corners of a body say which one it is, among those with as many triangles.
+CORNERS = 16
 
 
 def crossed(triangles):
@@ -157,6 +159,17 @@ def farthest(one, other, pieces):
         if len(outside):
             return float(far[outside[0]])
     return 0.0
+
+
+def likeness(one, other):
+    """Lengths that two pairs of bodies have in common where the one pair is the other, moved, turned
+    or mirrored: from each to each of the same few corners of the two, and the bodies' sizes."""
+    corners = np.concatenate(
+        [body.reshape(-1, 3)[np.linspace(0, 3 * len(body) - 1, CORNERS).astype(int)] for body in (one, other)]
+    )
+    between = np.linalg.norm(corners[:, None] - corners, axis=2)[np.triu_indices(len(corners), 1)]
+    sizes = [np.sqrt(np.linalg.norm(crossed(body), axis=1).sum()) for body in (one, other)]
+    return np.concatenate([between, sizes])
 
 
 def surfaces_apart(one, other, pieces=(True, True)):
