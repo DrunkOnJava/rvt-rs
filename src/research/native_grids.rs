@@ -8,7 +8,8 @@
 //!
 //! A curved grid line stands in an upright `CylSurf` instead: a centre, a radius, two level
 //! axes from which its angle is counted, and the corners of its extent, an angle and a height
-//! each (`curved-grids`, a project of ours that Revit 2024 and 2026 exported).
+//! each. Revit's API gives it as an arc that runs the way the angle grows, on Revit 2024 to
+//! 2027 alike. The height either kind is drawn at doesn't count: the API has them all at 0.
 
 use crate::graph_value::Fv;
 use crate::native_json::{agree, finite_triple};
@@ -32,8 +33,6 @@ pub struct NativeGrid {
     pub direction: [f64; 2],
     /// Its two ends in plan, model feet, in that direction.
     pub ends: [[f64; 2]; 2],
-    /// The height it is drawn at, model feet.
-    pub height: f64,
     /// The lowest and highest it reaches, model feet.
     pub reach: [f64; 2],
 }
@@ -43,11 +42,12 @@ pub struct NativeGrid {
 pub struct NativeGridArc {
     pub element_id: u64,
     pub name: String,
-    /// The arc's centre, model feet, at the height the line is drawn at.
-    pub center: [f64; 3],
-    /// Its start, middle and end in plan, model feet, the way Revit 2024 runs it. Revit 2026
-    /// runs it the other way.
+    /// The arc's centre in plan, model feet.
+    pub center: [f64; 2],
+    /// Its start, middle and end in plan, model feet, the way it is drawn.
     pub points: [[f64; 2]; 3],
+    /// Whether it is drawn anticlockwise, seen from above.
+    pub anticlockwise: bool,
     /// The lowest and highest it reaches, model feet.
     pub reach: [f64; 2],
 }
@@ -115,7 +115,8 @@ fn arc(element_id: u64, graph: &ObjectGraph) -> Option<NativeGridArc> {
     let one = |length: f64| (length - 1.0).abs() <= AXIS_TOLERANCE;
     let level = |axis: [f64; 3]| axis[2].abs() <= AXIS_TOLERANCE && one(axis[0].hypot(axis[1]));
     let turn = high[0] - low[0];
-    let upright = up[0].hypot(up[1]) <= AXIS_TOLERANCE && one(up[2].abs());
+    // Every one seen has its third axis up.
+    let upright = up[0].hypot(up[1]) <= AXIS_TOLERANCE && one(up[2]);
     let square = (x[0] * y[0] + x[1] * y[1]).abs() <= AXIS_TOLERANCE;
     if !(level(x) && level(y) && square && upright)
         || !(turn > 0.0 && turn < std::f64::consts::TAU)
@@ -123,20 +124,18 @@ fn arc(element_id: u64, graph: &ObjectGraph) -> Option<NativeGridArc> {
     {
         return None;
     }
-    let mut points = [low[0], (low[0] + high[0]) / 2.0, high[0]].map(|angle| {
+    let points = [low[0], (low[0] + high[0]) / 2.0, high[0]].map(|angle| {
         let (sine, cosine) = angle.sin_cos();
         [0, 1].map(|i| center[i] + radius * (cosine * x[i] + sine * y[i]))
     });
-    if up[2] < 0.0 {
-        points.reverse();
-    }
-    let mut reach = [low[1], high[1]].map(|at| center[2] + at * up[2]);
+    let mut reach = [low[1], high[1]].map(|at| center[2] + at);
     reach.sort_by(f64::total_cmp);
     Some(NativeGridArc {
         element_id,
         name: fields(graph, "Grid")?.get("m_text")?.as_str()?.to_string(),
-        center,
+        center: [center[0], center[1]],
         points,
+        anticlockwise: x[0] * y[1] > x[1] * y[0],
         reach,
     })
 }
@@ -181,7 +180,6 @@ fn line(element_id: u64, graph: &ObjectGraph) -> Option<NativeGrid> {
         name: fields(graph, "Grid")?.get("m_text")?.as_str()?.to_string(),
         direction,
         ends,
-        height: origin[2],
         reach,
     })
 }

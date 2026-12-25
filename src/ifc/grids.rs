@@ -9,7 +9,7 @@
 //!
 //! - arcs of one centre are one grid with the straight lines that run through it, the arcs
 //!   its U axes and the lines its V axes, which are in no other grid of the storey. Arcs
-//!   without such a line are no grid;
+//!   without such a line are no grid (a project of ours that Revit 2024 to 2027 exported);
 //! - two directions square to each other are one grid, its U and V axes, each set with the
 //!   lines that run the other way after its own;
 //! - what is left after those, or three directions in all, is a grid of up to three sets,
@@ -17,9 +17,10 @@
 //! - lines of a single direction are no grid.
 //!
 //! A grid's GlobalId is a hash of its name, the directions of its sets (or its arcs' centre)
-//! and its storey's GlobalId. Revit 2026 runs every line the other way to Revit 2024, so the directions of
-//! one file differ between the two. No export by Revit 2025 at hand holds a grid, so a
-//! file of that release gets rvt-rs's own GlobalId.
+//! and its storey's GlobalId. Revit 2026 runs every straight line the other way to Revit 2025
+//! and earlier, so the directions of one file differ between the two. From Revit 2026 on, a
+//! line that runs against its set is written turned round, and from 2027 an arc drawn
+//! clockwise is, both with `SameSense` false.
 
 use super::Storey;
 use super::entities::{GridAxis, IfcEntity};
@@ -53,10 +54,11 @@ const MOST_AXES: usize = 1 << 20;
 /// The reason the lines of a file past either limit are left out, in the diagnostics.
 const TOO_MANY: &str = "grid_line_beyond_limit";
 
-/// The release from which Revit runs a grid line the other way, and the last whose way is
-/// known to be the first one.
+/// The release from which Revit runs a straight grid line the other way.
 const REVERSED_FROM: u32 = 2026;
-const FORWARD_TO: u32 = 2024;
+
+/// The release from which Revit writes every arc anticlockwise.
+const ANTICLOCKWISE_FROM: u32 = 2027;
 
 /// The lines of one direction.
 struct Set<'a> {
@@ -68,8 +70,8 @@ fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
-/// revit-ifc's `XYZComparer`: by X, then by Y and by Z, equal within [`EPS`].
-fn compare<const N: usize>(a: [f64; N], b: [f64; N]) -> Ordering {
+/// revit-ifc's `XYZComparer`: by X, then by Y, equal within [`EPS`].
+fn compare(a: [f64; 2], b: [f64; 2]) -> Ordering {
     for (a, b) in a.into_iter().zip(b) {
         if a < b - EPS {
             return Ordering::Less;
@@ -104,7 +106,7 @@ fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Option<Vec<Set<'_>>> {
 
 /// The arcs of one centre.
 struct Round<'a> {
-    center: [f64; 3],
+    center: [f64; 2],
     arcs: Vec<&'a NativeGridArc>,
 }
 
@@ -129,14 +131,13 @@ fn by_center(arcs: Vec<&NativeGridArc>) -> Option<Vec<Round<'_>>> {
 }
 
 /// Whether `line`, drawn on at both ends, runs through `center`.
-fn runs_through(line: &NativeGrid, center: [f64; 3]) -> bool {
+fn runs_through(line: &NativeGrid, center: [f64; 2]) -> bool {
     let [x, y] = [0, 1].map(|i| center[i] - line.ends[0][i]);
-    let aside = x * line.direction[1] - y * line.direction[0];
-    aside.hypot(center[2] - line.height) < EPS
+    (x * line.direction[1] - y * line.direction[0]).abs() < EPS
 }
 
 /// The lines of `sets` that run through `center`, taken out of them.
-fn take_through<'a>(sets: &mut Vec<Set<'a>>, center: [f64; 3]) -> Vec<&'a NativeGrid> {
+fn take_through<'a>(sets: &mut Vec<Set<'a>>, center: [f64; 2]) -> Vec<&'a NativeGrid> {
     let mut through = Vec::new();
     for set in sets.iter_mut() {
         set.lines.retain(|line| {
@@ -188,8 +189,8 @@ fn grids_of(mut sets: Vec<Set<'_>>) -> Vec<Vec<Set<'_>>> {
     grids
 }
 
-/// `point` as Revit prints it.
-fn printed(point: [f64; 3]) -> String {
+/// A point or direction in plan as Revit prints it.
+fn printed(point: [f64; 2]) -> String {
     let number = |v: f64| {
         let text = format!("{v:.9}");
         match text.strip_prefix('-') {
@@ -197,8 +198,8 @@ fn printed(point: [f64; 3]) -> String {
             _ => text,
         }
     };
-    let [x, y, z] = point.map(number);
-    format!("({x}, {y}, {z})")
+    let [x, y] = point.map(number);
+    format!("({x}, {y}, {})", number(0.0))
 }
 
 /// Give each of `storeys` the grids of the lines that cross it.
@@ -222,8 +223,8 @@ pub(super) fn attach(
         detail: None,
     };
     rf.note_left_out(NOT_STRAIGHT, read.others.iter().copied().map(left_out));
-    let reversed = revit_version.is_some_and(|version| version >= REVERSED_FROM);
-    let known = revit_version.is_some_and(|version| version <= FORWARD_TO) || reversed;
+    let from = |release: u32| revit_version.is_some_and(|version| version >= release);
+    let reversed = from(REVERSED_FROM);
     let sign = if reversed { -1.0 } else { 1.0 };
     if (read.lines.len() + read.arcs.len()).saturating_mul(storeys.len()) > MOST_AXES
         || by_direction(read.lines.iter().collect(), sign).is_none()
@@ -234,18 +235,26 @@ pub(super) fn attach(
         rf.note_left_out(TOO_MANY, ids.map(left_out));
         return;
     }
-    let axis = |line: &NativeGrid, same_sense: bool| {
-        let [start, end] = if reversed {
-            [line.ends[1], line.ends[0]]
-        } else {
-            line.ends
-        };
+    let straight = |line: &NativeGrid, same_sense: bool| {
+        let [start, end] = line.ends;
+        let turned = reversed && same_sense;
         GridAxis {
             name: line.name.clone(),
-            start_feet: start,
-            end_feet: end,
+            start_feet: if turned { end } else { start },
+            end_feet: if turned { start } else { end },
             through_feet: None,
             same_sense,
+        }
+    };
+    let curved = |arc: &NativeGridArc| {
+        let [start, through, end] = arc.points;
+        let turned = from(ANTICLOCKWISE_FROM) && !arc.anticlockwise;
+        GridAxis {
+            name: arc.name.clone(),
+            start_feet: if turned { end } else { start },
+            end_feet: if turned { start } else { end },
+            through_feet: Some(through),
+            same_sense: !turned,
         }
     };
     let mut written: BTreeSet<u64> = BTreeSet::new();
@@ -269,7 +278,7 @@ pub(super) fn attach(
                 storey,
                 name: DEFAULT_NAME.into(),
                 axes,
-                global_id_key: known.then_some(key),
+                global_id_key: revit_version.map(|_| key),
             });
         };
         for round in by_center(arcs.collect()).unwrap_or_default() {
@@ -278,33 +287,22 @@ pub(super) fn attach(
                 continue;
             };
             written.extend(round.arcs.iter().map(|arc| arc.element_id));
-            let arcs = round.arcs.iter().map(|arc| GridAxis {
-                name: arc.name.clone(),
-                start_feet: arc.points[0],
-                end_feet: arc.points[2],
-                through_feet: Some(arc.points[1]),
-                same_sense: true,
-            });
-            // Unlike lines of one direction, these differ, and only one that runs as the
-            // first does has its sense.
+            let arcs = round.arcs.iter().map(|arc| curved(arc));
+            // These run any way, and only one that runs just as the first does has its sense.
             let same = |line: &NativeGrid| compare(line.direction, first.direction).is_eq();
-            let lines = through.iter().map(|line| axis(line, same(line)));
+            let lines = through.iter().map(|line| straight(line, same(line)));
             grid(vec![arcs.collect(), lines.collect()], printed(round.center));
         }
         for sets in grids_of(sets) {
-            let directions = sets.iter().map(|set| {
-                let [x, y] = set.direction;
-                printed([x, y, 0.0])
-            });
-            let key = directions.collect::<Vec<_>>().join(":");
+            let directions: Vec<String> = sets.iter().map(|set| printed(set.direction)).collect();
             let axes = sets.iter().map(|set| {
                 let same = |line: &NativeGrid| dot(line.direction, set.direction) * sign > 0.0;
                 set.lines
                     .iter()
-                    .map(|line| axis(line, same(line)))
+                    .map(|line| straight(line, same(line)))
                     .collect()
             });
-            grid(axes.collect(), key);
+            grid(axes.collect(), directions.join(":"));
         }
     }
     let alone = read.arcs.iter().map(|arc| arc.element_id);
