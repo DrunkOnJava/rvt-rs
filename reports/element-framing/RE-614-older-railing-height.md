@@ -2,10 +2,11 @@
 
 **Date:** 2026-12-25
 **Issue:** #1158
-**Result:** positive on every sampled older save. The ten railings of
-`rac_basic` from 2016 through 2023 now get `Pset_RailingCommon.Height`
-of 1.1 m, the value its 2024 export already has. The 2024–2027
-exports are unchanged.
+**Result:** positive on every sampled older save, and Revit's own value on
+all 59 railings of three exports by Revit 2017, 2018 and 2021. The ten
+railings of `rac_basic` from 2015 through 2023 now get
+`Pset_RailingCommon.Height` of 1.1 m, the value its 2024 export already
+has. The 2024–2027 exports are unchanged.
 
 ## What was missing
 
@@ -27,8 +28,7 @@ Three things on the research side kept it out of the older path:
 
 ## What changed
 
-- `RAILING_HEIGHT_REVIT_VERSIONS` now covers 2016–2027. 2015 stays
-  out because there is no 2015 railing fixture to check.
+- `RAILING_HEIGHT_REVIT_VERSIONS` now covers 2015–2027.
 - `railing_type_heights` asks the graph reader for
   `NATIVE_RELEASES`. The value it reads is still
   `StairsRailingAttr.m_topRailHeight` on a `Railing` type's legacy
@@ -98,21 +98,25 @@ Revit 2020 from this file in the present work area contained only
 project metadata, not the railings, so it is not used as a
 property-set oracle.
 
-**Older Revit exports, reported by the issue owner.** Two public
-old exports put the same height on every railing of their project:
+**Older Revit exports.** The maintainer has three exports by releases
+before 2024 and ran this change on the saves they were made from.
+Every railing in them has the height that rvt-rs now writes:
 
-- Revit 2017 IFC4 of `rac_basic_sample_project`: 1,100 mm on all ten railings.
-- Revit 2021 IFC2X3 of `rac_advanced_sample_project` (the three.js
-  r160 sample): 1,219.2 mm on every railing, including railings
-  whose type names say “900mm Pipe”. The set follows the type's
-  measured height, not the name.
+| Project and exporter | Railings | Revit's `Height` | rvt-rs |
+|---|---:|---|---|
+| `rac_basic`, Revit 2017 (IFC4, public) | 10 | 1,100 mm | the same on all 10 |
+| `rac_advanced`, Revit 2021 (IFC2X3, the three.js r160 sample) | 35 | 1,219.2 mm | the same on all 35 |
+| a project saved by Revit 2018 (IFC2X3, local only) | 14 | 500 mm on 8, 1,100 mm on 6 | the same on all 14 |
 
-On a local Revit 2018 IFC2X3 export the owner reported 500 mm on
-eight railings and 1,100 mm on six: each instance takes the height
-of its own type. This work area did not inspect these three files
-itself (the public downloads failed), so they are owner-supplied
-observations rather than counts measured here. The local 2018 file
-is not committed or distributed with the repository.
+On `rac_advanced` 26 of the 35 are of types whose names say “900mm
+Pipe”. The value follows the type's measured height, not its name.
+The third project has two types of its own height each. Neither its
+file nor its export is committed or distributed with the repository.
+
+**Revit 2015.** No export by Revit 2015 is at hand. Its records hold
+the same field with the same values as the later saves: 1.1 m on the
+ten railings of `rac_basic` 2015, and 1,219.2 mm on the 22 of
+`rac_advanced` 2015.
 
 ## Verification
 
@@ -137,17 +141,14 @@ is not committed or distributed with the repository.
 
 ## Evidence boundary
 
-- Measured saves: Autodesk's `rac_basic` from 2016 through 2027.
+- Measured saves: Autodesk's `rac_basic` from 2015 through 2027.
   The older saves are the local sample corpus; they are not
   redistributed. The tests require the external corpus and fail
   loudly under `RVT_REQUIRE_CORPUS=1` when it is missing.
-- Revit 2015 is not claimed. No railing sample exists in the work
-  corpus for that release.
-- No same-year Revit IFC export of the older saves was obtained
-  here. Revit 2020's public API gives the type height; the older
-  IFC observations above are owner-supplied. The 2024 comparison
-  is against rvt-rs's existing 2024 export, not a newly run Revit
-  oracle.
+- Revit's own exports confirm the height on saves of 2017, 2018 and
+  2021, and Revit 2020's public API gives it on the 2020 save. For
+  2015, 2016, 2019, 2022 and 2023 it's held to the 2024 export of the
+  same project, which is rvt-rs's own.
 - This changes railing types only. No curtain wall, door, window,
   wall, stair or other type attachment is touched, and the canonical
   comparison on the same files finds no other output change.
