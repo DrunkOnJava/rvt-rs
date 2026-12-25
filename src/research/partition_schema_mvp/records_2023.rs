@@ -29,8 +29,9 @@ pub(super) fn recover_2023_records(
     use crate::partition_element_records as per;
     // The frames that stop are listed only for the log of decisions.
     let want_frames = rf.recording_frame_decisions();
-    let (records, mut stages) =
+    let (mut records, mut stages) =
         crate::partition_element_records_2023::scan_records_counted(rf, revit_version, want_frames);
+    let panel_walls = take_panel_walls(rf, &mut records, &mut stages, wall_reads);
     let names = type_and_family_names_2023(rf, &records);
     let system_types = system_type_names_2023(rf, revit_version, &records);
     let mut selected = select_newest_instance_records(records, &mut stages);
@@ -115,7 +116,22 @@ pub(super) fn recover_2023_records(
         stages.counts_mut(&record.stream).handed_to_export += 1;
         stages.handed.insert(record.element_id, *class);
         let mut decoded = element_record_decoded(record, class, &level_ids);
-        if let Some((type_id, type_name, family_name)) = names.get(&record.element_id) {
+        if let Some((type_id, type_name)) = panel_walls.get(&record.element_id) {
+            decoded.fields.push((
+                TYPE_ID_FIELD.into(),
+                InstanceField::ElementId {
+                    tag: 0,
+                    id: *type_id,
+                },
+            ));
+            decoded.fields.push((
+                TYPE_NAME_FIELD.into(),
+                InstanceField::String(type_name.clone()),
+            ));
+            decoded
+                .fields
+                .push((CURTAIN_PANEL_WALL_FIELD.into(), InstanceField::Bool(true)));
+        } else if let Some((type_id, type_name, family_name)) = names.get(&record.element_id) {
             decoded.fields.push((
                 TYPE_ID_FIELD.into(),
                 InstanceField::ElementId {
@@ -260,6 +276,57 @@ pub(super) fn recover_2023_records(
             .collect(),
         listed_framing,
     }
+}
+
+/// Add to `records` the walls that fill the place of a curtain wall's panel, which the scan left
+/// among the panels' shells, and give the type of each and its name (RE-625).
+///
+/// Revit's exports write such a wall where its type is a basic one: its own record holds a
+/// `HostPanelInfo`, which names the panel, and the type's is a `BasicWallType`. The other shells
+/// are curtain walls in a panel's place, whose own panels are written instead. That tells the 4
+/// walls of `ALD26 Before` from its 64 shells.
+fn take_panel_walls(
+    rf: &mut RevitFile,
+    records: &mut Vec<crate::partition_element_records::PartitionElementRecord>,
+    stages: &mut crate::partition_element_records_2023::RecordStages,
+    wall_reads: &mut crate::native_walls::WallReads,
+) -> BTreeMap<u32, (u32, String)> {
+    use crate::partition_element_records as per;
+    let shells = std::mem::take(&mut stages.panel_shells);
+    if shells.is_empty() {
+        return BTreeMap::new();
+    }
+    let ids: BTreeSet<u64> = shells
+        .iter()
+        .map(|shell| u64::from(shell.element_id))
+        .collect();
+    // With the file's other walls, so that the readers after this find all of them read.
+    let walls = records
+        .iter()
+        .filter(|record| record.builtin_category == per::OST_WALLS && record.is_exported_instance())
+        .map(|record| u64::from(record.element_id))
+        .chain(ids.iter().copied())
+        .collect();
+    let types = wall_reads.types(rf, &walls).unwrap_or_default();
+    let panels = wall_reads.host_panels(rf, &ids).unwrap_or_default();
+    let taken: BTreeMap<u32, (u32, String)> = panels
+        .iter()
+        .filter_map(|panel| {
+            let (type_id, read) = types.get(panel).filter(|(_, read)| read.basic)?;
+            let ids = (u32::try_from(*panel).ok()?, u32::try_from(*type_id).ok()?);
+            Some((ids.0, (ids.1, read.name.clone()?)))
+        })
+        .collect();
+    for shell in shells {
+        if taken.contains_key(&shell.element_id) {
+            let counts = stages.counts_mut(&shell.stream);
+            counts.no_declared_id -= 1;
+            counts.records += 1;
+            counts.id_from_enclosing_record += 1;
+            records.push(shell);
+        }
+    }
+    taken
 }
 
 /// The ElementId of each of `walls` that has one.

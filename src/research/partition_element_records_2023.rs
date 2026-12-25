@@ -423,6 +423,10 @@ pub struct RecordStages {
     /// Of the handed ElementIds, those whose element the walk dropped because an
     /// element with the same ElementId was already in it.
     pub held: BTreeSet<u32>,
+    /// The curtain panels whose frame opens with a count, under the id of the record around
+    /// them. They're counted as frames with no declared id, since most are a panel's shell.
+    /// The rest are walls that fill a panel's place, which their own records tell (RE-625).
+    pub panel_shells: Vec<PartitionElementRecord>,
 }
 
 impl RecordStages {
@@ -536,7 +540,17 @@ fn scan_records_into(
             counts.markers += 1;
             let own_id = own_declared_id(buf, at, &declared, header_tag, shortfall);
             counts.declared_id += usize::from(own_id.is_some());
-            match decode_at_marker(&stream, buf, at, own_id, shortfall, &mut spans) {
+            let mut decoded = decode_at_marker(&stream, buf, at, own_id, shortfall, &mut spans);
+            if decoded
+                .as_ref()
+                .is_ok_and(|record| is_panel_shell(buf, record))
+            {
+                if let (Ok(shell), Some(stages)) = (&decoded, stages.as_mut()) {
+                    stages.panel_shells.push(shell.clone());
+                }
+                decoded = Err(Stop::NoDeclaredId);
+            }
+            match decoded {
                 Ok(record) => {
                     counts.records += 1;
                     counts.id_from_enclosing_record += usize::from(record.id_from_enclosing_record);
@@ -599,7 +613,6 @@ fn decode_at_marker(
     let id_at = at
         .checked_sub(ID_BEFORE_MARKER - shortfall)
         .ok_or(Stop::OutsideStream)?;
-    let leading = le_bytes::u32_at(buf, id_at).ok_or(Stop::OutsideStream)?;
     let category_at = at - (CATEGORY_BEFORE_MARKER - shortfall);
     let builtin_category = le_bytes::i64_at(buf, category_at).ok_or(Stop::OutsideStream)?;
     if !(BUILTIN_CATEGORY_MIN..=BUILTIN_CATEGORY_MAX).contains(&builtin_category) {
@@ -652,16 +665,8 @@ fn decode_at_marker(
     let (element_id, id_from_enclosing_record) = match own_id {
         Some(id) => (id, false),
         None => {
-            let id = enclosing_instance_id(
-                spans,
-                id_at,
-                leading,
-                builtin_category,
-                container,
-                placement_kind,
-                &references,
-            )
-            .ok_or(Stop::NoDeclaredId)?;
+            let id = enclosing_instance_id(spans, id_at, container, placement_kind, &references)
+                .ok_or(Stop::NoDeclaredId)?;
             (id, true)
         }
     };
@@ -691,17 +696,10 @@ fn decode_at_marker(
 /// placed-instance kind, the RE-21 rule), and only when the frame's own
 /// reference list names the record's id, as an element's does (RE-23). On
 /// Revit 2018's `ALD26 Before` each of the 3,350 placed-instance frames
-/// without a declared id that a declared record encloses names it. A curtain
-/// panel frame that opens with a count instead of `ff ff ff ff` gets none:
-/// 96 of the 102 such frames sit in the record of a panel Revit's export does
-/// not write (a panel's shell), and the 6 panels it does write that they
-/// hold are left out with them; all 99 that open with `ff ff ff ff` are
-/// panels it writes.
+/// without a declared id that a declared record encloses names it.
 fn enclosing_instance_id(
     spans: &mut PartitionSpans<'_>,
     id_at: usize,
-    leading: u32,
-    builtin_category: i64,
     container: u64,
     placement_kind: u32,
     references: &[u64],
@@ -709,11 +707,18 @@ fn enclosing_instance_id(
     if container != CONTAINER_NONE || placement_kind != PLACEMENT_KIND_INSTANCE {
         return None;
     }
-    if leading != u32::MAX && builtin_category == OST_CURTAIN_WALL_PANELS {
-        return None;
-    }
     let id = spans.enclosing_id(id_at)?;
     references.contains(&u64::from(id)).then_some(id)
+}
+
+/// Whether `record` is a curtain panel whose frame opens with a count instead of its own id or
+/// `ff ff ff ff`. On `ALD26 Before` 96 of the 102 such frames sit in the record of a panel that
+/// Revit's export doesn't write (a panel's shell, RE-315), and the other 6 in those of 4 walls
+/// that it does (RE-625). All 99 that open with `ff ff ff ff` are panels it writes.
+fn is_panel_shell(buf: &[u8], record: &PartitionElementRecord) -> bool {
+    record.id_from_enclosing_record
+        && record.builtin_category == OST_CURTAIN_WALL_PANELS
+        && le_bytes::u32_at(buf, record.offset) != Some(u32::MAX)
 }
 
 /// A `u32`-counted list of `u32` ElementIds at `at`, widened to `u64`.

@@ -84,9 +84,8 @@ pub struct ExportOptions {
     pub saved_meshes: SavedMeshChoice,
     /// Per-graph resource limits for the Saved mesh pass.
     pub saved_mesh_limits: SavedMeshLimits,
-    /// What the Saved mesh pass reads beyond the export's own measured
-    /// behaviour ([`SavedMeshFidelity`], off by default). Available with
-    /// `unstable-research`.
+    /// What the Saved mesh pass reads beside the elements' ordinary graphics
+    /// ([`SavedMeshFidelity`]). Available with `unstable-research`.
     #[cfg(feature = "unstable-research")]
     pub saved_mesh_fidelity: SavedMeshFidelity,
     /// Draw a family instance from its family's own extrusions where they
@@ -894,7 +893,7 @@ fn run_export_steps(
         #[cfg(feature = "unstable-research")]
         let rendered_content = options.saved_mesh_fidelity.rendered_content;
         #[cfg(not(feature = "unstable-research"))]
-        let rendered_content = false;
+        let rendered_content = true;
         match attach_for_export(
             rf,
             &mut model,

@@ -934,6 +934,14 @@ data names its curtain wall, and exports panels that hold a basic wall as
 `IfcCurtainWall` with their body, as Revit does. On Snowdon all 2,075
 curtain parts Revit aggregates have Revit's whole and all 60 curtain walls
 match Revit's (`reports/element-framing/RE-72-curtain-grids.md`).
+**RE-625 (2026-12-25)** does the same on files from before Revit 2024. There a
+wall in a panel's place was left out, and the curtain wall around it was drawn
+wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the GlobalId, name,
+type name and parent of the file's own export, and the class and shape of the one
+that Revit 2024 makes of it (local only). On the building's later save, which is
+held out, there are three, all with Revit's shape. No other export of the
+reference models changes, so this rests on one building
+(`reports/element-framing/RE-625-panel-walls-before-2024.md`).
 **RE-73 (2026-09-24)** draws T joints: a wall that ends part way along
 another stops against it layer by layer, each layer passing the other
 wall's layers of lower priority and stopping at the first of equal or
@@ -1869,6 +1877,13 @@ from Autodesk's render library, and those stay. The diagnostics count what's lef
 `element_draws_nothing`. It needs the saved graphics, which are read by default
 from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
 
+**RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
+rendered content from the mesh that Revit saves beside its picture, which its
+exports have, too. It was its record's box. shifatrHtH and sebgoubier found and
+read that mesh (#2260, #2320). Three projects have 181 such elements: 173 have the
+surface of Revit's own export within 1 mm, and all but one tree within 3 cm
+(`reports/element-framing/RE-628-trees-and-people.md`).
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box, moved up to half a foot
@@ -2544,7 +2559,16 @@ not flipped and whose extrusion reads `m_alwaysRefPlaneNorm` false, with the
 normal reversed (a rule found on those 79). Ellipses (137 forms) were
 refused; they are read now (RE-611: on the 13 `rac_basic` saves all 130 are
 built and all 117 with a complete mesh match it, and so do the 7 and 6 of
-Snowdon Towers, local only). Two open sketches (26), sweeps,
+Snowdon Towers, local only). Sweeps are read since RE-626: a
+planar path of lines and arcs, sketched or a `Path3d`, with a sketched
+profile or a profile family's type, mitred at corners; on 26 local sample
+saves and the two 2014 Stertil families all 393 with a complete saved mesh
+match it (202 of them with a profile family; a corner at an arc is held to
+partial meshes only), and 36 others are refused by name. Swept blends are
+read since RE-627: a path of one line or one arc and two profiles of as many
+curves, paired at the turn whose curves start nearest; all 31 with a complete
+saved mesh match it, and the 21 whose profiles differ in curve count are
+refused. Two open sketches (26), sweeps,
 revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
 the releases read since RE-489, but its 85 of 86 is not measured: the one
 run that put the probe on it (47475546333) could not fetch the family. The 79 are
