@@ -11,6 +11,8 @@ element counts as a system-family element when Revit's Name starts with a
 system family (Basic Wall, Curtain Wall, Floor, Pad, Slab Edge, Ramp,
 Compound Ceiling, Basic Roof, Railing, ...), and as a family instance otherwise.
 
+A storey has no Tag. It's matched by its GlobalId, or else by its Name (RE-622).
+
 Usage:
 
     python3 tools/re/names_vs_ifc.py [-v] [--any-copy] <rvt-rs.ifc> <revit-export.ifc>
@@ -91,6 +93,17 @@ def object_type_pattern(ours, theirs):
     return "other"
 
 
+def storey_pairs(ours_file, revit_file):
+    """Each storey of rvt-rs's file that Revit's has too, with Revit's."""
+    revit = revit_file.by_type("IfcBuildingStorey")
+    by_id = {storey.GlobalId: storey for storey in revit}
+    by_name = {storey.Name: storey for storey in revit}
+    for storey in ours_file.by_type("IfcBuildingStorey"):
+        theirs = by_id.get(storey.GlobalId) or by_name.get(storey.Name)
+        if theirs is not None:
+            yield storey, theirs
+
+
 def main():
     args = [a for a in sys.argv[1:] if a not in ("-v", "--any-copy")]
     verbose = "-v" in sys.argv[1:]
@@ -138,6 +151,18 @@ def main():
             patterns[(kind, element.is_a(), "ObjectType pattern: " + pattern)] += 1
         if verbose and kind == "system family" and name == "Name differs":
             print(f"    {tag(element)} {element.is_a()}: {element.Name} vs Revit's {revit.Name}")
+    for storey, revit in storey_pairs(ours_file, revit_file):
+        same_type = storey.ObjectType == revit.ObjectType
+        key = (
+            "storey",
+            storey.is_a(),
+            "Name equal" if storey.Name == revit.Name else "Name differs",
+            "ObjectType equal" if same_type else "ObjectType differs",
+        )
+        counts[key] += 1
+        if not same_type:
+            pattern = object_type_pattern(storey.ObjectType, revit.ObjectType)
+            patterns[("storey", storey.is_a(), "ObjectType pattern: " + pattern)] += 1
     for key, count in sorted(counts.items(), key=lambda kv: -kv[1]):
         print(f"  {count:>5}  {' | '.join(key)}")
     for key, count in sorted(patterns.items(), key=lambda kv: (-kv[1], kv[0])):

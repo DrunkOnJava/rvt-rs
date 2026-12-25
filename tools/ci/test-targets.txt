@@ -144,6 +144,7 @@ real      mep_connections                  corpus=project
 real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
 real      model_groups                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
+real      names_in_the_files_language      corpus=none
 real      native_current_records           corpus=project
 real      native_linked_models             corpus=none,project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
 real      native_partitions_walk           corpus=samples

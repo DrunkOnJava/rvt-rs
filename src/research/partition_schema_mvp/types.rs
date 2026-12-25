@@ -567,6 +567,7 @@ pub(super) fn attach_wall_sweep_types(
         ));
     }
     let names = type_data_names(rf, &header, &objects);
+    let built_in = Names::of(rf);
     for (index, ids) in lists {
         let types: Vec<u32> = ids
             .iter()
@@ -599,7 +600,7 @@ pub(super) fn attach_wall_sweep_types(
                     .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
                 element.fields.push((
                     FAMILY_NAME_FIELD.into(),
-                    InstanceField::String("Wall Sweep".into()),
+                    InstanceField::String(built_in.name("Wall Sweep").into()),
                 ));
                 element.fields.push((
                     FAMILY_NAME_SOURCE_FIELD.into(),
@@ -614,12 +615,16 @@ pub(super) fn attach_wall_sweep_types(
 /// Name each sub-division of a toposolid as Revit's export does (RE-524):
 /// `Sub-Division:<ElementId>`. A sub-division is a toposolid with no type whose
 /// record names the one it divides.
-pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
+pub(super) fn name_sub_divisions(rf: &mut RevitFile, products: &mut [DecodedElement]) {
     let toposolids: BTreeSet<u32> = products
         .iter()
         .filter(|element| element.class == "Toposolid")
         .filter_map(|element| element.id)
         .collect();
+    if toposolids.is_empty() {
+        return;
+    }
+    let sub_division = Names::of(rf).name("Sub-Division");
     for element in products.iter_mut() {
         let Some(id) = element.id.filter(|id| toposolids.contains(id)) else {
             continue;
@@ -635,7 +640,7 @@ pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
         if !typed && divides {
             element.fields.push((
                 ELEMENT_NAME_FIELD.into(),
-                InstanceField::String(format!("{SUB_DIVISION_NAME}:{id}")),
+                InstanceField::String(format!("{sub_division}:{id}")),
             ));
         }
     }
@@ -672,9 +677,8 @@ pub(super) fn attach_native_type_names(
     }
     // Every native release, for a wall foundation on 2015 to 2022 (#2333):
     // wall sweeps and ramps are kept to 2024 above, and recovery's 2015 to 2023
-    // branch types its pipes before this (`attach_native_pipes`). Levels keep
-    // the default releases.
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    // branch types its pipes before this (`attach_native_pipes`).
+    let built_in = Names::of(rf);
     let Ok(found) = crate::native_element_types::system_types_in(
         rf,
         &wanted,
@@ -705,14 +709,12 @@ pub(super) fn attach_native_type_names(
         let family = match element.class.as_str() {
             "WallSweep" => Some("Wall Sweep"),
             "StructuralFoundation" => Some("Wall Foundation"),
-            _ => named
-                .family
-                .map(|family| localized_system_family(family, locale.as_deref())),
+            _ => named.family,
         };
         if let Some(family) = family {
             element.fields.push((
                 FAMILY_NAME_FIELD.into(),
-                InstanceField::String(family.into()),
+                InstanceField::String(built_in.name(family).into()),
             ));
             element.fields.push((
                 FAMILY_NAME_SOURCE_FIELD.into(),
@@ -784,6 +786,7 @@ pub(super) fn attach_model_text_types(
             }
         }
     }
+    let built_in = Names::of(rf);
     for (index, ids) in lists {
         let text_types: Vec<(u32, &String)> = ids
             .iter()
@@ -809,7 +812,7 @@ pub(super) fn attach_model_text_types(
         ));
         element.fields.push((
             FAMILY_NAME_FIELD.into(),
-            InstanceField::String("Model Text".into()),
+            InstanceField::String(built_in.name("Model Text").into()),
         ));
         element.fields.push((
             FAMILY_NAME_SOURCE_FIELD.into(),
@@ -1006,49 +1009,6 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
     }
 }
 
-/// The name Revit's export gives system family `family` in a file saved
-/// in `locale` (`BasicFileInfo`'s "Locale when saved", e.g. `ENU`, `PTB`).
-///
-/// A system family's name is not in the file: Revit supplies it in the
-/// language the file is saved in. Four files saved in `PTB` (two Revit
-/// 2023, two Revit 2025) name their walls, floors and roofs this way
-/// in Revit's own export, 28 walls, 3 floors and 1 roof, and no other
-/// system family occurs in them (RE-123). One Revit 2019 file saved in
-/// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
-/// in the Revit API, and the cable trays with fittings of the same owner's
-/// projects 带配件的电缆桥架, as the owner reports (#2397, #2400, #2468), with the families of
-/// pipes, ducts and compound ceilings (#2518) and those of
-/// stairs and their parts, railings and pads (#2414). Two of the last, 组合楼梯 and 预浇注楼梯,
-/// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 in its 2018
-/// to 2021 and 2024 editions: the names here are the program's. Every other family, and
-/// every other locale, keeps the `ENU` name [`system_family`] gives, which is
-/// what the `ENU` files measure.
-pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'static str {
-    match (locale, family) {
-        (Some("PTB"), "Basic Wall") => "Parede básica",
-        (Some("PTB"), "Floor") => "Piso",
-        (Some("PTB"), "Basic Roof") => "Telhado básico",
-        (Some("CHS"), "Basic Wall") => "基本墙",
-        (Some("CHS"), "Floor") => "楼板",
-        (Some("CHS"), "Curtain Wall") => "幕墙",
-        (Some("CHS"), "Sloped Glazing") => "玻璃斜窗",
-        (Some("CHS"), "Cable Tray with Fittings") => "带配件的电缆桥架",
-        (Some("CHS"), "Pipe Types") => "管道类型",
-        (Some("CHS"), "Rectangular Duct") => "矩形风管",
-        (Some("CHS"), "Round Duct") => "圆形风管",
-        (Some("CHS"), "Compound Ceiling") => "复合天花板",
-        (Some("CHS"), "Railing") => "栏杆扶手",
-        (Some("CHS"), "Pad") => "建筑地坪",
-        (Some("CHS"), "Assembled Stair") => "组合楼梯",
-        (Some("CHS"), "Precast Stair") => "预浇注楼梯",
-        (Some("CHS"), "Cast-In-Place Stair") => "现场浇注楼梯",
-        (Some("CHS"), "Monolithic Run") => "整体梯段",
-        (Some("CHS"), "Non-Monolithic Run") => "非整体梯段",
-        (Some("CHS"), "Monolithic Landing") => "整体平台",
-        _ => family,
-    }
-}
-
 /// Give each system-family element with a type name (#322) its system
 /// family's name ([`system_family`]), so it is named `Family:Type:ElementId`
 /// as Revit names it (RE-63). Whether a wall's, ceiling's or roof's type has
@@ -1125,28 +1085,21 @@ pub(super) fn attach_system_family_names(
             }
         }
     }
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let built_in = Names::of(rf);
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
         let has = |field: &str| element.fields.iter().any(|(name, _)| name == field);
         if !has(TYPE_NAME_FIELD) || has(FAMILY_NAME_FIELD) {
             continue;
         }
         let has_layers = type_of(element).is_some_and(|id| layered.contains(&id));
-        // #1841: a floor of the Structural Foundations category is the Floor
-        // system family, which its record names as the class `Floor` (RE-76).
-        let foundation_floor = element.class == "StructuralFoundation"
-            && element.fields.iter().any(|(name, value)| {
-                matches!(value, InstanceField::String(class)
-                    if name == REVIT_CLASS_FIELD && class == "Floor")
-            });
         let Some(family) = system_family(&element.class, has_layers)
-            .or_else(|| foundation_floor.then_some("Floor"))
+            .or_else(|| is_foundation_slab(element).then_some("Foundation Slab"))
         else {
             continue;
         };
         element.fields.push((
             FAMILY_NAME_FIELD.into(),
-            InstanceField::String(localized_system_family(family, locale.as_deref()).into()),
+            InstanceField::String(built_in.name(family).into()),
         ));
         element.fields.push((
             FAMILY_NAME_SOURCE_FIELD.into(),

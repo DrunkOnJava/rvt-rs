@@ -1217,9 +1217,12 @@ pub fn append_typed_production_elements(
         })
         .flatten();
         // RE-524: a sub-division of a toposolid has no type, and Revit's export
-        // refers to it by what it is.
-        let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
-            .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
+        // refers to it by what it is, which its name says before its id.
+        let sub_division = own_name
+            .as_deref()
+            .filter(|_| decoded.class == "Toposolid")
+            .and_then(|name| name.rsplit_once(':'))
+            .map(|(what, _)| what.to_string());
         let reference_type = family_and_type(&decoded)
             .filter(|_| {
                 (own_name.is_none() || equipment || decoded.class == "Rebar") && !opening_only

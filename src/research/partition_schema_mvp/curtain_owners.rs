@@ -90,8 +90,7 @@ pub(super) fn attach_curtain_owners(
             glazed.insert(whole);
         }
     }
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
-    let family = localized_system_family(SLOPED_GLAZING_FAMILY, locale.as_deref());
+    let family = Names::of(rf).name(SLOPED_GLAZING_FAMILY);
     for (id, roof) in roofs {
         let Some(id) = u32::try_from(id).ok().filter(|id| glazed.contains(id)) else {
             continue;

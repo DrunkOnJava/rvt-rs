@@ -2,6 +2,7 @@
 
 use super::entities::IfcEntity;
 use crate::RevitFile;
+use crate::built_in_names::Names;
 use crate::native_model_groups::{ModelGroup, model_groups};
 use std::collections::{BTreeSet, HashMap};
 
@@ -18,6 +19,7 @@ pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
     if groups.is_empty() {
         return;
     }
+    let built_in = Names::of(rf);
     let mut elements: HashMap<u64, Vec<usize>> = HashMap::new();
     let mut openings: HashMap<usize, Vec<usize>> = HashMap::new();
     for (index, entity) in entities.iter().enumerate() {
@@ -84,9 +86,9 @@ pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
         let Some(tag) = u32::try_from(id).ok().filter(|_| !members.is_empty()) else {
             continue;
         };
-        let of_type = format!("Model Group:{}", group.type_name);
+        let of_type = format!("{}:{}", built_in.name("Model Group"), group.type_name);
         let excluded = if group.members_excluded {
-            " (members excluded)"
+            built_in.name(" (members excluded)")
         } else {
             ""
         };
