@@ -4638,16 +4638,24 @@ impl StepWriter<'_> {
                     );
                 }
             }
-            // Where the wall has base quantities, Revit gives the opening its `Height` and its
-            // `Width` along the wall if it's a rectangle, and the `Area` of its profile if it
-            // isn't, and no other quantity (RE-381, RE-608). What it gives a rectangle with a
-            // side of two lines, or one that leans, isn't known.
+            // Where the wall has base quantities, Revit gives the opening a `Height` and a
+            // `Width` if it's a rectangle, and the `Area` of its profile if it isn't, and no
+            // other quantity (RE-381, RE-608). `Height` is the length of the profile's first
+            // line. Where that one is level the two are the wrong way round, and neither is
+            // written. What Revit gives a rectangle with a side of two lines, or one that leans,
+            // isn't known.
             let profile_area = super::body_geometry::signed_area(outline_feet).abs();
             let (width, height) = extents(outline_feet);
             let upright = outline_feet.len() == 4
                 && (width * height - profile_area).abs() <= 1e-9 * profile_area;
+            let first_rises = matches!(
+                outline_feet.as_slice(),
+                [from, to, ..] if (to.1 - from.1).abs() > (to.0 - from.0).abs()
+            );
             let properties = match super::export_content::square_corner_count(outline_feet) {
-                Some(4) if upright => vec![length("Height", height), length("Width", width)],
+                Some(4) if upright && first_rises => {
+                    vec![length("Height", height), length("Width", width)]
+                }
                 Some(4) => Vec::new(),
                 _ => vec![super::entities::Property {
                     name: "Area".into(),
