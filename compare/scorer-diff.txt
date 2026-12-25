@@ -1,0 +1,6 @@
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/predefined_types_vs_ifc.txt measure-head/core-interior/predefined_types_vs_ifc.txt
+--- measure-base/core-interior/predefined_types_vs_ifc.txt	2026-12-25 13:54:25.263920885 +0000
++++ measure-head/core-interior/predefined_types_vs_ifc.txt	2026-12-25 13:54:24.794922482 +0000
+@@ -5 +5 @@
+-IfcWallType PredefinedType: rvt-rs {'NOTDEFINED': 4}, Revit {'STANDARD': 4}
++IfcWallType PredefinedType: rvt-rs {'STANDARD': 4}, Revit {'STANDARD': 4}
