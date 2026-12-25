@@ -1,0 +1,39 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcSlab: 8 in both; same 8, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 8}
+predefined types: IfcFurniture: 6 in both; same 6, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 6}
+predefined types: IfcBuildingElementProxy: 5 in both; same 5, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 5}
+predefined types: IfcDoor: 13 in both; same 13, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 13}
+predefined types: IfcGeographicElement: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'TERRAIN': 1}
+predefined types: IfcOpeningElement: 19 in both; same 19, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 19}
+predefined types: IfcRoof: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1}
+predefined types: IfcSanitaryTerminal: 6 in both; same 6, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1, 'TOILETPAN': 2, 'WASHHANDBASIN': 3}
+predefined types: IfcWall: 59 in both; same 59, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 59}
+predefined types: IfcWindow: 16 in both; same 14, differs 2, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2, 'WINDOW': 14}
+predefined types: IfcBuildingElementProxyType PredefinedType: rvt-rs {'NOTDEFINED': 5}, Revit {'NOTDEFINED': 5}
+predefined types: IfcDoorType PredefinedType: rvt-rs {'DOOR': 10}, Revit {'DOOR': 10}
+predefined types: IfcFurnitureType PredefinedType: rvt-rs {'NOTDEFINED': 2}, Revit {'NOTDEFINED': 2}
+predefined types: IfcGeographicElementType PredefinedType: rvt-rs {'TERRAIN': 1}, Revit {'TERRAIN': 1}
+predefined types: IfcRoofType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {'NOTDEFINED': 1}
+predefined types: IfcSanitaryTerminalType PredefinedType: rvt-rs {'NOTDEFINED': 1, 'TOILETPAN': 1, 'WASHHANDBASIN': 3}, Revit {'NOTDEFINED': 1, 'TOILETPAN': 1, 'WASHHANDBASIN': 3}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 2}, Revit {'FLOOR': 4}
+predefined types: IfcWallType PredefinedType: rvt-rs {'STANDARD': 11}, Revit {'STANDARD': 11}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 9}, Revit {'NOTDEFINED': 2, 'WINDOW': 7}
+predefined types: IfcDistributionPort PredefinedType, all: rvt-rs {'CABLE': 6, 'PIPE': 11}, Revit {'CABLE': 6, 'PIPE': 11}
+predefined types: IfcSpace PredefinedType, all: rvt-rs {'SPACE': 13}, Revit {'NOTDEFINED': 13}
+predefined types: not paired by Tag: in Revit's only {'IfcOpeningElement': 1}, in rvt-rs's only {'IfcOpeningElement': 10}
+body sources: partition_element_record_bbox 28
+body sources: partition_element_record_join_trimmed 8
+body sources: partition_wall_centreline_layer_joins 48
+body sources: saved_graphics_mesh 44

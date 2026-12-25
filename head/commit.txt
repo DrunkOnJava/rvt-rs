@@ -1,0 +1,1 @@
+f4fb55dc68e41c3e5635abd4290f1888b0cec919 fix(tools): two scorers read a Revit export of IFC4X3, too (#2547)
