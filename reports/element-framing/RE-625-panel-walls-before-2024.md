@@ -11,18 +11,18 @@ Revit lets a basic wall fill the place of a curtain wall's panel. People use tha
 
 rvt-rs did so on files from Revit 2024 on. On older ones it left the wall out and drew the curtain wall around it from that one's own saved graphics, which aren't the wall.
 
-RE-315 had seen why. In Vitoria 102 frames of the panel category open with a count, where the others open with `ff ff ff ff`. 96 of them sit in the records of panels that Revit's export doesn't write, and 6 in those of the 4 walls. No field of the frame told the two apart, so all 102 were left without an id.
+RE-315 had seen why. In Vitoria 102 frames of the panel category open with a count, where the others open with `ff ff ff ff`. 96 of them belong to 64 elements that Revit's export doesn't write, and 6 to the 4 walls. No field of the frame told the two apart, so all 102 were left without an id.
 
 ## 2. What tells them apart
 
-The record of each is a wall's (`SWall`), and holds a `HostPanelInfo` that names the panel it fills. The difference is its type (`m_WallAttributesId`):
+The record of each is a wall's (`SWall`), and holds a `HostPanelInfo` that names the panel it fills. The file has 100 such walls. The difference is their type (`m_WallAttributesId`):
 
-| records | walls | the type's own record |
-|---|---:|---|
-| of panels that Revit's export doesn't write | 96 | `NewCurtainWallType` |
-| of the walls it does | 4 | `BasicWallType` |
+| the type's own record | walls | in Revit's exports |
+|---|---:|---:|
+| `NewCurtainWallType` | 96 | 0 |
+| `BasicWallType` | 4 | 4 |
 
-So the 96 are curtain walls in a panel's place. Revit writes the panels inside them, which rvt-rs has as well.
+So the 96 are curtain walls in a panel's place. 64 of them are the elements above that have such frames: the one after each is an `IfcPlate` in Revit's export, and rvt-rs writes all 67 plates that Revit does.
 
 Of the other files here from Revit 2015 to 2023, `rac_advanced` 2019 and 2023, `rac_basic` 2022 and 2023 and `rme_basic` 2023 have no wall with a `HostPanelInfo`. So this rests on one building.
 
