@@ -32,8 +32,8 @@ UNSEEN = [
     (["holdout-bimspeed-gdynia-2021"], "Gdynia", "2021", "BIM-Speed", "IFC2X3"),
     (["holdout-bimspeed-frigento-2020"], "Frigento", "2020", "BIM-Speed", "IFC4"),
     (["holdout-bimwhale-advanced-2021"], "The advanced project", "2021", "BIM Whale", "IFC2X3"),
-    (["holdout-rvt-holdout-2024"], "Two-storey house", "2024", "hemanth1986", "IFC4"),
-    (["holdout-rvt-holdout-office-2024"], "One-storey office", "2024", "hemanth1986", "IFC4"),
+    (["holdout-rvt-holdout-2027"], "Two-storey house", "2027", "hemanth1986", "IFC4"),
+    (["holdout-rvt-holdout-office-2027"], "One-storey office", "2027", "hemanth1986", "IFC4"),
 ]
 SEEN = [
     (["nordic-office-as-built"], "Office, concrete, as built", "2024", "BIM4LCA", "IFC4"),
@@ -55,8 +55,8 @@ SEEN = [
 ]
 # The other versions and saves of a building above.
 OTHERS = {
-    "Two-storey house": [f"holdout-rvt-holdout-{year}" for year in (2022, 2025, 2026, 2027)],
-    "One-storey office": [f"holdout-rvt-holdout-office-{year}" for year in (2022, 2025, 2026, 2027)],
+    "Two-storey house": [f"holdout-rvt-holdout-{year}" for year in (2022, 2024, 2025, 2026)],
+    "One-storey office": [f"holdout-rvt-holdout-office-{year}" for year in (2022, 2024, 2025, 2026)],
     "Office, concrete, as built": [
         "nordic-office-permit", "nordic-office-timber-as-built", "nordic-office-timber-permit",
     ],
@@ -116,7 +116,7 @@ RANGES = """\
 Some of these come in several versions, or saved by several releases of Revit. The table counts one:
 {rule}.
 How many elements are the same on the worst and the best of them:"""
-RULES = ("the save of Revit 2024", "the newest save, and of BIM4LCA's buildings the concrete one as built")
+RULES = ("the newest save", "the newest save, and of BIM4LCA's buildings the concrete one as built")
 KINDS = """\
 ## By kind of element
 
