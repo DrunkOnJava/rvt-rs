@@ -11,7 +11,7 @@
 
 A family's saved graphics can hold a `GPolyMesh`: points, facets, and normals. Its topology is of one of several classes, and rvt-rs read two of them on any element:
 
-- `FacetedTopology0`, with a normal for each point (`m_normalsFlag` 0);
+- `FacetedTopology0` with `m_normalsFlag` 0 and no normals, or as many as facets (one for each point is read since RE-643);
 - `FacetedTopology9`, in files from before Revit 2023, with one normal for each facet (`m_normalsFlag` 2).
 
 `FacetedTopology8` derives from the first and adds an array of its own, `m_edgeVisFlagsArr`, which says which edges to draw. rvt-rs read it only in rendered content (trees and people). On any other element it stopped at `unsupported faceted topology`, and the element was drawn as a box. In #2547 that's what 24 signs of one model stop at.
