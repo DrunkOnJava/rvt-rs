@@ -1179,7 +1179,7 @@ fn refined_plane_edge(
         {
             return Ok(None);
         }
-        Ok((apart <= PLANE_ANCHOR_LIMIT).then_some(original[i]))
+        Ok((apart < SAME_VERTEX_FEET).then_some(original[i]))
     };
     let anchors = [anchor(0)?, anchor(last)?];
     // The edge's ends, by the curved face's samples: the point an anchor names, else the
@@ -1928,11 +1928,12 @@ fn joined_ring_keeping(
     if output.is_none() {
         // A surface whose steps cannot be measured keeps the strict join's refusal.
         if let Ok(length) = length() {
-            if segments
-                .iter()
-                .all(|s| length(s[0], s[s.len() - 1]) >= RING_TOUCHING)
-            {
-                output = joined_within(&segments, Some(&*length), keeps);
+            for under in [RING_TOUCHING, SAME_VERTEX_FEET] {
+                let longer = |s: &Vec<[f64; 2]>| length(s[0], s[s.len() - 1]) >= under;
+                if output.is_none() && segments.iter().all(longer) {
+                    let length = &*length;
+                    output = joined_within(&segments, Some(Loose { length, under }), keeps);
+                }
             }
         }
     }
@@ -1951,16 +1952,25 @@ fn joined_ring_keeping(
 /// refused: from 1e-4 ft up a piece of edge looks missing, and those between 1e-5 and
 /// 1e-4 ft are not read.
 const RING_TOUCHING: f64 = 1e-5;
-/// How a gap's step along the surface is measured, where the ring joins touching ends.
-type Loose<'a> = Option<&'a dyn Fn([f64; 2], [f64; 2]) -> f64>;
+/// Two points this close, in feet, are one vertex to Revit: 0.16 mm, the value of
+/// `Application.VertexTolerance` in its API. The loops it saves part by less than that, up to
+/// 99% of it, and by no more (RE-623).
+pub(crate) const SAME_VERTEX_FEET: f64 = 0.000_523_383_279_5;
+/// Where a ring joins ends that part: how a gap's step along the surface is measured, and
+/// `under` what step, in feet, two ends are one point.
+#[derive(Clone, Copy)]
+struct Loose<'a> {
+    length: &'a dyn Fn([f64; 2], [f64; 2]) -> f64,
+    under: f64,
+}
 /// The ring `segments` make, each edge joined at its end within 1e-7 of the ring's last
 /// point in the parameters ([`close`]). With `loose`, an edge whose nearer end's step
-/// along the surface is under [`RING_TOUCHING`] joins too, that end taken as the ring's
+/// along the surface is under its bound joins too, that end taken as the ring's
 /// last point, and so may the last edge's far end and the first point. `None` where
 /// neither way round the first edge closes.
 fn joined_within(
     segments: &[Vec<[f64; 2]>],
-    loose: Loose<'_>,
+    loose: Option<Loose<'_>>,
     keeps: &BTreeMap<usize, Keep>,
 ) -> Option<Vec<[f64; 2]>> {
     for reverse in [false, true] {
@@ -1976,13 +1986,13 @@ fn joined_within(
                 out.extend_from_slice(&s[1..])
             } else if close(last, tail) {
                 out.extend(s.iter().rev().skip(1).copied())
-            } else if let Some(length) = loose {
+            } else if let Some(Loose { length, under }) = loose {
                 let (head_step, tail_step) = (length(last, s[0]), length(last, tail));
                 let (near, far) = (head_step.min(tail_step), head_step.max(tail_step));
                 // With no coordinated join this is the touching join's own test, unchanged.
                 let keep = keeps.get(&k).copied();
-                let joins = if near < RING_TOUCHING {
-                    far >= RING_TOUCHING
+                let joins = if near < under {
+                    far >= under
                 } else {
                     keep.is_some() && near < COORDINATED_LIMIT && far >= COORDINATED_LIMIT
                 };
@@ -2015,20 +2025,22 @@ fn joined_within(
             out.pop();
             return Some(out);
         }
-        if loose.is_some_and(|length| length(last, first) < RING_TOUCHING) {
-            out.pop();
-            return Some(out);
-        }
         // The closing gap: P is the ring's last point and Q its first.
-        if let (Some(length), Some(keep)) = (loose, keeps.get(&0)) {
+        if let Some(Loose { length, under }) = loose {
             let d = length(last, first);
-            if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) {
-                match keep {
-                    Keep::Next => out.pop(),
-                    Keep::Own => Some(out.remove(0)),
-                };
-                return Some(out);
+            match keeps.get(&0) {
+                Some(Keep::Own) if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) => {
+                    out.remove(0);
+                }
+                Some(Keep::Next) if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) => {
+                    out.pop();
+                }
+                _ if d < under => {
+                    out.pop();
+                }
+                _ => continue,
             }
+            return Some(out);
         }
     }
     None
