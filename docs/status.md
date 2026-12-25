@@ -1701,7 +1701,7 @@ number of layers, and on one of several the kind of export too
 **RE-311 (2026-12-25)** draws bodies with faces along a B-spline (`GNurbSpline`) from their saved
 shape, where the mesh closes; it was measured in November and left off, as no export at hand had
 such a body. A family of our own, made and exported by Revit 2024 to 2027, now has Revit's body
-within 0.001 mm at its corners. Surfaces that are splines themselves (`HermiteSurf`) still leave a
+within 0.001 mm at its corners, and six waste bins of the BIM4LCA terrain offices within 0.3 mm. Surfaces that are splines themselves (`HermiteSurf`) still leave a
 box (`reports/element-framing/RE-311-fitting-faceting-cones-splines.md` §3.1).
 
 **RE-606 (2026-12-24)** writes a wall's `Axis`, its location line, straight or curved, beside its

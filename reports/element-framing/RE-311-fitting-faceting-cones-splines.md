@@ -66,7 +66,7 @@ Across the unfiltered Measure 41644455294 (the office, Core Interior, Einhoven, 
 
 ### 3.1 Read by default since 2026-12-25
 
-What was missing was a body to hold the reader to. There are two now (#2547).
+What was missing was a body to hold the reader to. There are three now (#2547).
 
 **A project of our own.** We had Revit 2024, 2025, 2026 and 2027 each make a family that's extruded along a spline of degree 3 with the weights 1, 3, 1, 0.5 and 1, place it, and export the project (local only). Its side is a `RuledSurf` between two `GNurbSpline` curves. In all four:
 
@@ -83,7 +83,9 @@ Before, it was its record's box.
 
 So does rvt-rs now. A body with a face that a `GNurbSpline` draws takes its mesh only where that closes, each edge used as often one way as the other. Else it keeps its box, with the reason `a mesh with a B-spline profile doesn't close`. The derivative is exact, by the last step of de Boor's algorithm, where the draft took a difference quotient. A closed spline is still refused, as no file has shown one.
 
-On the files that Measure fetches, no body is drawn that wasn't before. The BIM4LCA housing's six wall-hung toilets and RE1 Electrical's two panels get past the curve, and each stops at a later check of its trims.
+**Two models that anyone can fetch.** On the BIM4LCA offices with terrain, concrete and timber, the six waste bins `JÄ-1` are drawn from their saved shape now ([Measure 51798960622](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51798960622)). Their record's box was 11% too large. Now their volume is 0.06% off that in Revit's export, and Revit's corners are at most 0.3 mm from our surface.
+
+No other body in that run changes. The BIM4LCA housing's six wall-hung toilets, RE1 Electrical's two panels and twelve elements of two held-out projects get past the curve. Each stops at another surface or a later check of its trims, with that as the reason.
 
 ## 4. Elsewhere
 
