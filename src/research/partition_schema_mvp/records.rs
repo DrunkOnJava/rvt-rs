@@ -476,36 +476,6 @@ pub(super) fn without_non_primary_options(
     records
 }
 
-/// ElementIds of the instances in `selected` nested in a door or window
-/// (RE-81): a family instance (class tag `family_instance`) whose
-/// reference list names a placed door or window that names it back. Revit's export writes some of these and leaves out
-/// others, by a rule not decoded (on a 2023 project it keeps a window's
-/// frame and sill cut and drops its mullion pattern), so all are left out
-/// rather than guessed.
-pub(super) fn nested_in_openings(
-    selected: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
-    family_instance: u16,
-) -> BTreeSet<u32> {
-    use crate::partition_element_records::{OST_DOORS, OST_WINDOWS};
-    let is_opening = |category: i64| category == OST_DOORS || category == OST_WINDOWS;
-    selected
-        .values()
-        .filter(|child| child.class_tag == family_instance && !is_opening(child.builtin_category))
-        .filter(|child| {
-            child.references.iter().any(|&reference| {
-                u32::try_from(reference)
-                    .ok()
-                    .and_then(|parent| selected.get(&parent))
-                    .is_some_and(|parent| {
-                        is_opening(parent.builtin_category)
-                            && parent.references.contains(&u64::from(child.element_id))
-                    })
-            })
-        })
-        .map(|child| child.element_id)
-        .collect()
-}
-
 /// Instance selection proper: one record per exported ElementId.
 pub(super) fn select_instance_records(
     records: Vec<crate::partition_element_records::PartitionElementRecord>,
@@ -569,7 +539,7 @@ pub(super) fn select_instance_records(
             by_id.insert(record.element_id, record);
         }
     }
-    without_nested_components(by_id)
+    by_id
 }
 
 /// How [`select_instance_records`] ranks the frames of one ElementId (RE-444):
@@ -580,48 +550,6 @@ fn frame_rank(
 ) -> (u32, i64, &str, usize) {
     let (partition, stream, offset) = record.frame_order();
     (partition, z_extent_key(record), stream, offset)
-}
-
-/// `by_id` without the shared nested components of MEP devices (#96): a
-/// nested device and its parent, in the same
-/// [`crate::partition_element_records::NESTED_COMPONENT_CATEGORIES`]
-/// category, each list the other among their references, and the nested
-/// one, created after its parent, has the larger ElementId. On RE1
-/// Electrical each receptacle, switch and junction-box symbol nested in a
-/// device is such a pair, and Revit's export leaves the nested one out
-/// (21 of 21). Other categories are left alone: joined walls and connected
-/// fittings reference each other too.
-pub(super) fn without_nested_components(
-    mut by_id: BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
-) -> BTreeMap<u32, crate::partition_element_records::PartitionElementRecord> {
-    for id in nested_component_ids(&by_id) {
-        by_id.remove(&id);
-    }
-    by_id
-}
-
-/// The ElementIds [`without_nested_components`] leaves out of `by_id`.
-pub(super) fn nested_component_ids(
-    by_id: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
-) -> Vec<u32> {
-    use crate::partition_element_records::NESTED_COMPONENT_CATEGORIES;
-    by_id
-        .values()
-        .filter(|child| NESTED_COMPONENT_CATEGORIES.contains(&child.builtin_category))
-        .filter(|child| {
-            child.references.iter().any(|&reference| {
-                u32::try_from(reference)
-                    .ok()
-                    .filter(|&parent| parent < child.element_id)
-                    .and_then(|parent| by_id.get(&parent))
-                    .is_some_and(|parent| {
-                        parent.builtin_category == child.builtin_category
-                            && parent.references.contains(&u64::from(child.element_id))
-                    })
-            })
-        })
-        .map(|child| child.element_id)
-        .collect()
 }
 
 /// Vertical extent of a record's bounding box, quantised to 1e-4 ft

@@ -12,11 +12,16 @@
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
+use crate::RevitFile;
 use crate::partition_element_records::LeftOutElement;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The [`super::SkippedExportItem::reason`] of the elements [`leave_out`] takes out.
 pub(super) const DRAWS_NOTHING_REASON: &str = "element_draws_nothing";
+
+/// The reason of the devices left out as nested in another ([`nested_devices`]), by an export that
+/// doesn't read the saved graphics and so can't tell whether they draw anything.
+pub(super) const NESTED_REASON: &str = "element_nested_graphics_not_read";
 
 /// The ElementId of `entity` where it is a family instance.
 pub(super) fn family_instance(entity: &IfcEntity) -> Option<u64> {
@@ -33,6 +38,38 @@ pub(super) fn family_instance(entity: &IfcEntity) -> Option<u64> {
             && matches!(&property.value, PropertyValue::Text(class) if class == "FamilyInstance")
     });
     is_one.then(|| tag.parse().ok()).flatten()
+}
+
+/// The family instances of `model` nested in a device of their own category, by index: the symbol
+/// of a switch, say, which is an element of its own. Each names the other in a field of its own
+/// record. Most are drawn with lines alone (RE-79).
+pub(super) fn nested_devices(
+    rf: &mut RevitFile,
+    model: &IfcModel,
+) -> anyhow::Result<BTreeSet<usize>> {
+    use crate::partition_element_records::{
+        OST_ELECTRICAL_EQUIPMENT, OST_ELECTRICAL_FIXTURES, OST_LIGHTING_DEVICES,
+    };
+    let categories = rf.walked_builtin_categories();
+    let entities = model.entities.iter().enumerate();
+    let devices: BTreeMap<u64, (usize, i64)> = entities
+        .filter_map(|(index, entity)| {
+            let id = family_instance(entity)?;
+            let category = categories.get(&u32::try_from(id).ok()?).copied()??;
+            matches!(
+                category,
+                OST_LIGHTING_DEVICES | OST_ELECTRICAL_FIXTURES | OST_ELECTRICAL_EQUIPMENT
+            )
+            .then_some((id, (index, category)))
+        })
+        .collect();
+    let ids = devices.keys().copied().collect();
+    let outer = crate::native_nested_instances::outer_instances(rf, ids)?;
+    let nested = devices.iter().filter(|(id, (_, category))| {
+        let of = outer.get(id).and_then(|of| devices.get(of));
+        of.is_some_and(|(_, of)| of == category)
+    });
+    Ok(nested.map(|(_, (index, _))| *index).collect())
 }
 
 /// Whether Revit's exporter writes `entity` only with a body: a family instance written as none

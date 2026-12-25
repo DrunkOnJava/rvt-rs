@@ -265,15 +265,6 @@ pub const OST_MECHANICAL_EQUIPMENT: i64 = -2_001_140;
 /// writes only where their "Export to IFC As" names an entity (#864).
 pub const OST_MASS: i64 = -2_003_400;
 
-/// Device categories whose shared nested components are element records of
-/// their own that Revit's export leaves out (#96): a switch or receptacle
-/// family nests a symbol of its own category.
-pub const NESTED_COMPONENT_CATEGORIES: [i64; 3] = [
-    OST_LIGHTING_DEVICES,
-    OST_ELECTRICAL_FIXTURES,
-    OST_ELECTRICAL_EQUIPMENT,
-];
-
 /// Autodesk `BuiltInCategory.OST_Furniture`.
 pub const OST_FURNITURE: i64 = -2_000_080;
 /// Autodesk `BuiltInCategory.OST_Casework`.
