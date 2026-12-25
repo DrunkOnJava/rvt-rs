@@ -72,7 +72,20 @@ A notch doesn't settle it alone. On the exports of the two houses, the two offic
 
 `tools/re/qtos_vs_ifc.py` counts a layered wall's `Length` apart only where Revit's isn't that of the wall's own `Axis` in the same file, and rvt-rs's is. It counts a footprint apart where the view has none and rvt-rs's is no more than that `Axis` times the thickness. Anything else is a difference.
 
-## 5. What's left
+## 5. On buildings nobody looks into
+
+[Measure 51740316593](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51740316593) has this change with RE-608, RE-609 and RE-620, against `main` at `caf4e5292`. Of the held-out models only totals leave the runner. On those with base quantities:
+
+| | quantities that are Revit's | different | walls with Revit's `Length` | with its `GrossFootprintArea` |
+|---|---|---|---|---|
+| Warmond, Revit 2021 | 771 → 1,033 | 5 → 0 | 32 → 155 of 160 | 20 → 153 of 181 |
+| Single dwelling house, Revit 2026 | 334 → 366 | 0 | 9 → 25 of 38 | 8 → 24 of 36 |
+| two-storey house, Revit 2024 | 189 → 194 | 1 → 0 | 0 → 4 of 4 | not in its export |
+| one-storey office, Revit 2024 | 159 → 166 | 3 → 0 | 0 → 4 of 4 | not in its export |
+
+None has a wrong `Length` or footprint, before or now. The house and the office are Reference View exports, so their layered walls are counted apart: there rvt-rs has the `Axis`'s length on all of them.
+
+## 6. What's left
 
 - Layered walls that have no `Height` here have neither value: 81 of the office's 304, 116 of the timber office's 515, 53 of the housing's 153, 11 of `rac_basic`'s 30 and 90 of Vitoria's 239. Their body isn't confirmed by their saved shape, or a roof or a floor cuts them.
 - Vitoria's wall 683336 (the IFC4 export is local only) has a `Height` here and none in Revit's export, and its `Axis` is 9 cm longer here. One of its ends has a step and the other a mitre. It gets neither value.
