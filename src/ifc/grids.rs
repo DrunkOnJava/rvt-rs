@@ -112,6 +112,19 @@ fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Option<Vec<Set<'_>>> {
     Some(sets)
 }
 
+/// Of the other directions in `sets`, the one nearest to `direction`, whichever way round it's
+/// drawn.
+fn nearest_other(direction: [f64; 2], sets: &[Set]) -> Option<[f64; 2]> {
+    let turned = |other: &[f64; 2]| (direction[0] * other[1] - direction[1] * other[0]).abs();
+    sets.iter()
+        .map(|set| match dot(direction, set.direction) < 0.0 {
+            true => set.direction.map(|v| -v),
+            false => set.direction,
+        })
+        .filter(|other| compare(direction, *other).is_ne())
+        .min_by(|a, b| turned(a).total_cmp(&turned(b)))
+}
+
 /// The arcs of one centre.
 struct Round<'a> {
     center: [f64; 2],
@@ -324,12 +337,23 @@ pub(super) fn attach(
         elevations.any(|at| crosses(reach, at))
     };
     let unwritten = |id: u64| !written.contains(&id);
+    // Each direction with the one nearest to it: a line that looks parallel to others can be left
+    // alone by a turn in the ninth decimal.
+    let sets = by_direction(read.lines.iter().collect(), 1.0).unwrap_or_default();
+    let nearest: Vec<_> = sets
+        .iter()
+        .map(|set| nearest_other(set.direction, &sets))
+        .collect();
     for line in read.lines.iter().filter(|line| unwritten(line.element_id)) {
         let mut out = left_out(line.element_id);
         if crosses_one(line.reach) {
-            // In full, as two directions apart in the ninth decimal are two.
             let [x, y] = line.direction;
-            out.detail = Some(format!("runs along ({x}, {y})"));
+            let at = sets.binary_search_by(|set| compare(set.direction, line.direction));
+            let other = match at.ok().and_then(|at| nearest[at]) {
+                Some([x, y]) => format!(", and nearest to it others along ({x}, {y})"),
+                None => String::new(),
+            };
+            out.detail = Some(format!("runs along ({x}, {y}){other}"));
             rf.note_left_out(ALONE, [out]);
         } else {
             rf.note_left_out(NO_STOREY, [out]);

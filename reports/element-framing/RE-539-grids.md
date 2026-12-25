@@ -96,7 +96,7 @@ rvt-rs's export of each project held to that release's own:
 
 ## 7. 2026-12-25: a line that is in no grid is counted
 
-A straight line can end up in no grid: each grid needs lines of two directions, and where the directions don't pair off, one can be left alone (revit-ifc, `GridExporter`: "not export the orphan grid"). rvt-rs left such a line out as Revit does, but without a word. The diagnostics count them now (`grid_line_alone_in_its_direction`), and the decision log gives each line's direction in full. Lines and arcs that cross no storey's elevation are counted apart (`grid_line_crosses_no_storey`).
+A straight line can end up in no grid: each grid needs lines of two directions, and where the directions don't pair off, one can be left alone (revit-ifc, `GridExporter`: "not export the orphan grid"). rvt-rs left such a line out as Revit does, but without a word. The diagnostics count them now (`grid_line_alone_in_its_direction`), and the decision log gives each line's direction in full, with the nearest of the others beside it. Lines and arcs that cross no storey's elevation are counted apart (`grid_line_crosses_no_storey`).
 
 **Which line is left alone can depend on the release.** Two lines that look parallel are of two directions if they differ in the ninth decimal. The exporter takes the directions in the order of their X and Y, and Revit 2026 runs each line the other way, so it takes them in the reverse order. Then other pairs are made, and another line may be left. That's by the rules of §3, tried on 20,480 small cases of four directions, nearly square: with a turn of a few billionths of a radian, one release leaves out one line and the other a different one.
 
