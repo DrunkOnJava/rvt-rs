@@ -51,7 +51,7 @@ What else changes in the file is as in Revit 2024's export, too:
 - Walls 554748 and 554960 have the opening that the curtain wall in them cuts. With it 554748 has its `Height`, `GrossSideArea`, `NetSideArea` and `GrossVolume` (3.0, 19.170, 15.793 and 3.0289 in metres).
 - The three windows in these walls (644052, 647581 and 1823394) have `IsExternal`.
 
-[Measure run 51754983867](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51754983867) compares every reference model with and without this. NEXPORTS of the exports don't change by a byte. The other two are Vitoria's two saves. The later one, after the building's renovation, is held out: three walls more are written there, and all three have the shape in that file's own export, as have the three curtain walls around them now. So this rests on one building, in two states.
+[Measure run 51754983867](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51754983867) compares every reference model with and without this. 125 of the 127 exports don't change by a byte. The other two are Vitoria's two saves. The later one, after the building's renovation, is held out: three walls more are written there, and all three have the shape in that file's own export, as have the three curtain walls around them now. So this rests on one building, in two states.
 
 ## 5. What's left
 
