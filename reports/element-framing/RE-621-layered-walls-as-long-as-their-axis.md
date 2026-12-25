@@ -30,7 +30,7 @@ rvt-rs leaves a value out where Revit's exporters disagree on it. This is an exc
 - **`Length`** is how long the wall's `Axis` is (RE-606), where the wall has a `Height` and side areas.
 - **`GrossFootprintArea`** is that length times the thickness of the wall's type, less what a mitre takes off. A mitred end leaves one long side of the wall behind the other, and the triangle between them isn't part of the plan.
 - A wall without side areas has both only where its ends are square and its top or its base is that whole plan.
-- A wall of one layer that's drawn as its saved shape has no `Height` where that shape has a notch: a level face between its foot and its top that isn't the head or the sill of an opening. So it has neither of the two either (§4).
+- A wall of one layer that's drawn as its saved shape has no `Height` where that shape has a notch: a level face between its foot and its top, at neither the head nor the sill of an opening. So it has neither of the two either (§4).
 - A wall with a sloped top and a mitred end has neither (RE-569).
 - A layered wall has no other `Length` than its `Axis`'s any more.
 

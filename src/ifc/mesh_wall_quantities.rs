@@ -107,7 +107,7 @@ pub(super) struct WallMeshQuantities {
     /// Whether it has a sloped face and a mitred end: Revit's export gives such a wall of one
     /// layer a volume and no areas (RE-569).
     pub sloped_and_mitred: bool,
-    /// Whether it has a level face between its foot and its top that isn't the head or the sill
+    /// Whether it has a level face between its foot and its top, at neither the head nor the sill
     /// of an opening (RE-621).
     pub notched: bool,
     /// How long the mesh is along the wall's own axis and across it, feet.
@@ -565,7 +565,7 @@ pub(super) fn wall_mesh_quantities(
         net_volume,
         sides: found,
         sloped_and_mitred: sloped && mitred(&sides),
-        notched: !prism_less_openings(&horizontal, false, frame, openings, low, high),
+        notched: notched(horizontal.iter().map(|face| face.0), openings, low, high),
         plan_feet: [along[1] - along[0], left[1] - left[0]],
         plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
@@ -633,6 +633,22 @@ fn prism_less_openings(
                     && ((up[0] - height).abs() <= OPENING_TOLERANCE_FEET
                         || (up[1] - height).abs() <= OPENING_TOLERANCE_FEET)
             })
+    })
+}
+
+/// Whether one of the level faces at `heights` lies between `low` and `high`, the foot and the top
+/// of the wall, at neither the head nor the sill of one of `openings`. A face can go on past the
+/// opening: Revit takes away the stub of wall between one and a joined wall.
+fn notched(
+    mut heights: impl Iterator<Item = f64>,
+    openings: &[OpeningBox],
+    low: f64,
+    high: f64,
+) -> bool {
+    let at = |height: f64, end: f64| (height - end).abs() <= OPENING_TOLERANCE_FEET;
+    heights.any(|height| {
+        let mut ends = openings.iter().flat_map(|opening| opening.heights);
+        !at(height, low) && !at(height, high) && !ends.any(|end| at(height, end))
     })
 }
 
