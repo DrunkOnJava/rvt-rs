@@ -49,7 +49,8 @@ use crate::graph_value::Fv;
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use crate::native_json::{finite_triple, identifier_u64};
+use crate::native_json::{agree, finite_triple, identifier_u64};
+use crate::native_multistory_stairs as multistory;
 use crate::partition_stairs::{RunSketch, RunType};
 
 /// Releases these records are measured on: the R2025 stair models (#357);
@@ -1609,6 +1610,7 @@ pub fn native_stair_parts(
         return Ok(BTreeMap::new());
     }
     let mut stairs: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut repeated = BTreeMap::new();
     let mut run_stairs: BTreeMap<u64, u64> = BTreeMap::new();
     let mut supports: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let options = Options {
@@ -1632,6 +1634,9 @@ pub fn native_stair_parts(
                 if let Some(type_id) = element_id(&root.fields, "m_typeId") {
                     stairs.insert(id, type_id);
                 }
+                let read = record.graph.as_ref();
+                let stair = read.and_then(|graph| multistory::repeated(id, graph));
+                agree(&mut repeated, id, stair);
             }
             "StairsRun" => {
                 if let Some(stair) = element_id(&root.fields, "m_stairsId") {
@@ -1650,6 +1655,7 @@ pub fn native_stair_parts(
         }
         Ok(())
     })?;
+    rf.remember_repeated_stairs(multistory::repeating(repeated));
     let type_ids: BTreeSet<u64> = stairs
         .values()
         .copied()

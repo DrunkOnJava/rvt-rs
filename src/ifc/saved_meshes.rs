@@ -202,6 +202,10 @@ pub struct SavedMeshReport {
     /// no surface and hold no rendered content (RE-557).
     #[serde(skip)]
     pub(crate) draw_nothing: BTreeSet<usize>,
+    /// Which copies of a stair that repeats have each of its railings, as their drawings say
+    /// (RE-642).
+    #[serde(skip)]
+    pub(crate) railing_copies: super::multistory_stairs::RailingCopies,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -786,22 +790,10 @@ pub(crate) fn attach_for_export(
     model: &mut IfcModel,
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
-    rendered_content: bool,
-    site_lines: bool,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(
-        rf,
-        model,
-        scope,
-        limits,
-        None,
-        AttachSwitches {
-            rendered_content,
-            site_lines,
-        },
-        control,
-    )
+    attach_impl(rf, model, scope, limits, None, switches, control)
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -853,25 +845,29 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
         Some(recovery),
         AttachSwitches {
             rendered_content: fidelity.rendered_content,
-            site_lines: false,
+            ..AttachSwitches::default()
         },
         control,
     )
 }
 
 /// The two passes a Saved-meshes attach can carry beside the ordinary one: the
-/// rendered-asset reading (RE-628) and the site model lines (#2424).
+/// rendered-asset reading (RE-628) and the site model lines (#2424). And the railings to read
+/// one storey of, with how much higher each copy of their stair stands (RE-642).
 #[derive(Clone, Copy)]
-struct AttachSwitches {
-    rendered_content: bool,
-    site_lines: bool,
+pub(crate) struct AttachSwitches<'a> {
+    pub(crate) rendered_content: bool,
+    pub(crate) site_lines: bool,
+    pub(crate) railings: &'a super::multistory_stairs::RailingShifts,
 }
 
-impl Default for AttachSwitches {
+impl Default for AttachSwitches<'_> {
     fn default() -> Self {
+        static NONE: super::multistory_stairs::RailingShifts = BTreeMap::new();
         Self {
             rendered_content: true,
             site_lines: false,
+            railings: &NONE,
         }
     }
 }
@@ -882,12 +878,13 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
-    switches: AttachSwitches,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let AttachSwitches {
         rendered_content,
         site_lines,
+        railings,
     } = switches;
     let rendered_content =
         rendered_content && crate::native_saved_mesh::recovery::rendered_assets_enabled();
@@ -1275,9 +1272,18 @@ fn attach_impl(
     // One element's placement, shared by the ordinary pass and the
     // rendered-content pass (`rendered`), so an element the second draws is
     // drawn exactly as any other.
-    let mut place = |element: crate::native_saved_scene::SavedElement,
+    let mut place = |mut element: crate::native_saved_scene::SavedElement,
                      rendered: bool|
      -> anyhow::Result<()> {
+        if let Some(shifts) = railings.get(&element.identity.element_id) {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            if whole && !element.meshes.primitives.is_empty() {
+                let copies = super::multistory_stairs::one_storey(&mut element.meshes, shifts);
+                report
+                    .railing_copies
+                    .insert(element.identity.element_id, copies);
+            }
+        }
         if by_id.contains_key(&element.identity.element_id)
             || rooms.contains_key(&element.identity.element_id)
         {

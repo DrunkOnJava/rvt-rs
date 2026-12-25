@@ -244,6 +244,10 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
                 | "IFCLIGHTFIXTURE"
                 | "IFCELECTRICAPPLIANCE"
                 | "IFCALARM"
+                | "IFCMEDICALDEVICE"
+                | "IFCAUDIOVISUALAPPLIANCE"
+                | "IFCSWITCHINGDEVICE"
+                | "IFCCONTROLLER"
                 | "IFCVALVE"
                 | "IFCCABLECARRIERSEGMENT"
                 | "IFCCABLECARRIERFITTING"
@@ -985,6 +989,12 @@ pub fn append_typed_production_elements(
                         name == crate::partition_schema_mvp::BRACE_TYPE_FIELD
                             && matches!(value, InstanceField::Bool(true))
                     });
+                    if decoded.fields.iter().any(|(name, value)| {
+                        name == crate::partition_schema_mvp::NOT_STRUCTURAL_FIELD
+                            && matches!(value, InstanceField::Bool(true))
+                    }) {
+                        return &category_map::FRAMING_PROXY;
+                    }
                     // RE-507: a release a Revit 2024 export cannot exist for.
                     let usage_class_release = decoded.fields.iter().any(|(name, value)| {
                         name == crate::partition_schema_mvp::USAGE_CLASS_RELEASE_FIELD
@@ -2624,7 +2634,7 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // element. So none is written. RE-352: nor is a Furniture Systems
     // element's: the name of its Level parameter is not measured. RE-526: nor a
     // pipe or duct accessory's, plumbing equipment's, a communication device's or
-    // a flexible duct's.
+    // a flexible duct's. Nor any of RE-641's categories.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
@@ -2637,6 +2647,28 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
             | "DuctAccessory"
             | "PlumbingEquipment"
             | "CommunicationDevice"
+            | "MedicalEquipment"
+            | "FireProtection"
+            | "AudioVisualDevice"
+            | "Signage"
+            | "TemporaryStructure"
+            | "Road"
+            | "StructuralStiffener"
+            | "SecurityDevice"
+            | "NurseCallDevice"
+            | "TelephoneDevice"
+            | "MechanicalControlDevice"
+            | "BridgeAbutment"
+            | "BridgePier"
+            | "BridgeCable"
+            | "BridgeDeck"
+            | "BridgeBearing"
+            | "BridgeFraming"
+            | "VibrationManagement"
+            | "ExpansionJoint"
+            | "StructuralTendon"
+            | "FabricationDuctworkStiffener"
+            | "MEPAncillaryFraming"
     ) {
         return None;
     }
@@ -2954,11 +2986,7 @@ pub(super) fn reference_set_kinds(
     super::standard_property_sets::StandardPropertyKind,
 )> {
     use super::standard_property_sets::STANDARD_PROPERTY_SETS;
-    // RE-352: Revit's IFC4 export of Autodesk's 2018 `rac_basic` writes no
-    // property set on its 3 system furniture elements, so no set holds a
-    // `Reference` for the class (the standing rule: a set is written only
-    // where a Revit export confirms it).
-    if ifc_type == "IFCSPACE" || ifc_type == "IFCSYSTEMFURNITUREELEMENT" {
+    if ifc_type == "IFCSPACE" {
         return Vec::new();
     }
     STANDARD_PROPERTY_SETS
@@ -2997,11 +3025,20 @@ pub(super) fn reference_set_kinds(
 /// `Pset_ElementComponentCommon` and `Pset_ReinforcingBarCommon` join for reinforcing bars
 /// (RE-543): Revit's IFC4 exports write the bar type's name there on each of the 3,680 of
 /// `rst_basic` (local).
+/// The sets of alarms, audiovisual appliances, cable carrier fittings, controllers, medical
+/// devices, switching devices, transport elements and valves join on a project with a family
+/// of each category, exported by Revit 2024, 2025 and 2027. Revit's exports of other projects
+/// write two of them too: a cable carrier fitting's on all 364 of three, and a transport
+/// element's on Snowdon Towers' 2 lifts (RE-641).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
+    "Pset_AlarmTypeCommon",
+    "Pset_AudioVisualApplianceTypeCommon",
     "Pset_BeamCommon",
     "Pset_BuildingElementProxyCommon",
+    "Pset_CableCarrierFittingTypeCommon",
     "Pset_ColumnCommon",
+    "Pset_ControllerTypeCommon",
     "Pset_CoveringCommon",
     "Pset_CurtainWallCommon",
     "Pset_DoorCommon",
@@ -3014,6 +3051,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_FootingCommon",
     "Pset_FurnitureTypeCommon",
     "Pset_LightFixtureTypeCommon",
+    "Pset_MedicalDeviceTypeCommon",
     "Pset_MemberCommon",
     "Pset_OpeningElementCommon",
     "Pset_PipeFittingTypeCommon",
@@ -3034,6 +3072,9 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_SpaceCommon",
     "Pset_StairCommon",
     "Pset_StairFlightCommon",
+    "Pset_SwitchingDeviceTypeCommon",
+    "Pset_TransportElementCommon",
+    "Pset_ValveTypeCommon",
     "Pset_WallCommon",
     "Pset_WasteTerminalTypeCommon",
     "Pset_WindowCommon",
@@ -3769,8 +3810,8 @@ fn add_railing_height(sets: &mut Vec<PropertySet>, ifc_type: &str, decoded: &Dec
 
 /// Add a door's `Qto_DoorBaseQuantities` or a window's
 /// `Qto_WindowBaseQuantities` to `sets`: the Width and Height of the symbol
-/// that draws it, and their product as its Area (on 2024 to 2026 files, see
-/// `DOOR_WINDOW_AREA_REVIT_VERSIONS`). revit-ifc's
+/// that draws it, and their product as its Area (on the releases with Revit
+/// export evidence, see `DOOR_WINDOW_AREA_REVIT_VERSIONS`). revit-ifc's
 /// `WidthCalculator`, `HeightCalculator` and `AreaCalculator` (CLEANROOM.md
 /// source 5) read a door's or window's Width and Height parameters, its own
 /// or its type's, where no opening profile gives them (#1016); an instance

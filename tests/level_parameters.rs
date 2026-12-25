@@ -375,3 +375,95 @@ fn level_parameters_survey_are_revits() {
         "differs from Revit's: {wrong_total:#?}"
     );
 }
+
+/// The nine curtain walls of Autodesk's public `rac_basic_sample_project`
+/// share these tags on its 2019, 2022 and 2024 saves. The 2024 save's export
+/// writes each a `Constraints.Top Constraint`; on 2019 and 2022,
+/// `attach_curtain_walls` renames them before `attach_levels_32`, so reading
+/// their wall graph has to include the renamed class too.
+///
+/// The same samples' 47 `IFCWALL` keep their 39 Top Constraints.
+/// Runs against `RVT_SAMPLE_PROJECTS_DIR`; skips when the 2019 or 2022 file
+/// is absent.
+const BASIC_CURTAIN_WALL_TOP_CONSTRAINTS: [(&str, &str); 9] = [
+    ("423099", "Up to level: Roof Line"),
+    ("428797", "Up to level: Roof Line"),
+    ("704275", "Up to level: Ceiling"),
+    ("707722", "Up to level: Roof Line"),
+    ("708088", "Up to level: Roof Line"),
+    ("709245", "Up to level: Roof Line"),
+    ("846939", "Up to level: Ceiling"),
+    ("847436", "Up to level: Ceiling"),
+    ("977377", "Up to level: Level 2"),
+];
+
+fn label(raw: &str) -> &str {
+    raw.strip_prefix("IFCLABEL('")
+        .and_then(|value| value.strip_suffix("')"))
+        .unwrap_or(raw)
+}
+
+#[test]
+fn basic_sample_curtain_walls_have_top_constraint_before_2024() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
+        return;
+    };
+    for file in [
+        "2019-rac_basic_sample_project.rvt",
+        "2022-racbasicsampleproject.rvt",
+    ] {
+        let path = dir.join(file);
+        if !path.is_file() {
+            eprintln!("skipping: {file} is absent");
+            return;
+        }
+        let mut rf = RevitFile::open(&path).expect("open");
+        let result = RvtDocExporter
+            .export_with_diagnostics(&mut rf)
+            .expect("export");
+        let step = write_step(&result.model);
+        let values = constraints(&step);
+        let ents = entities(&step);
+        let unquote = |raw: &str| raw.trim().trim_matches('\'').to_string();
+        let (mut walls, mut walls_with_top, mut curtains, mut curtains_with_top) = (0, 0, 0, 0);
+        for (entity, args) in ents.values() {
+            if entity != "IFCWALL" && entity != "IFCCURTAINWALL" {
+                continue;
+            }
+            let Some(tag) = split_args(args)
+                .get(7)
+                .map(|value| unquote(value))
+                .filter(|tag| !tag.is_empty() && tag != "$")
+            else {
+                continue;
+            };
+            let has_base = values.contains_key(&(tag.clone(), "Base Constraint".into()));
+            let top = values.get(&(tag.clone(), "Top Constraint".into()));
+            if entity == "IFCWALL" {
+                walls += 1;
+                walls_with_top += usize::from(top.is_some());
+            } else {
+                curtains += 1;
+                curtains_with_top += usize::from(top.is_some());
+                assert!(has_base, "{file} curtain wall {tag}: no Base Constraint");
+                let Some((_, expected)) = BASIC_CURTAIN_WALL_TOP_CONSTRAINTS
+                    .iter()
+                    .find(|(known, _)| *known == tag)
+                else {
+                    panic!("{file}: unexpected curtain wall {tag}");
+                };
+                assert_eq!(
+                    top.map(|value| label(value)),
+                    Some(*expected),
+                    "{file} curtain wall {tag}: Top Constraint"
+                );
+            }
+        }
+        assert_eq!(
+            (walls, walls_with_top, curtains, curtains_with_top),
+            (47, 39, 9, 9),
+            "{file}: wall and curtain-wall Top Constraint counts"
+        );
+    }
+}

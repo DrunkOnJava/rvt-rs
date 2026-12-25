@@ -461,6 +461,12 @@ pub(super) fn type_entity_for(
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCSYSTEMFURNITUREELEMENT"
+        | "IFCMEDICALDEVICE"
+        | "IFCAUDIOVISUALAPPLIANCE"
+        | "IFCSWITCHINGDEVICE"
+        | "IFCCONTROLLER"
+        | "IFCBUILDINGELEMENTPART"
         | "IFCCABLECARRIERSEGMENT"
         | "IFCCABLECARRIERFITTING"
         | "IFCVALVE"
@@ -597,11 +603,26 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         ) else {
             continue;
         };
-        let Some((entity_name, tail)) =
+        let Some((entity_name, mut tail)) =
             type_entity_for(&ifc_type.to_ascii_uppercase(), predefined_type.as_deref())
         else {
             continue;
         };
+        // RE-640: the type of a wall left `NOTDEFINED` is `STANDARD` in the exports of Revit 2022
+        // to 2026, but for the type of a wall by face or of a family's wall. The exporters before
+        // and after leave it.
+        let mut predefined = predefined_type.as_deref().and_then(step_enum_token);
+        if entity_name == "IFCWALLTYPE"
+            && tail == ".NOTDEFINED."
+            && matches!(model.global_ids.revit_version, Some(2022..=2026))
+            && matches!(
+                property_text("RevitClass").as_deref(),
+                Some("SWall" | "ArcWall")
+            )
+        {
+            tail = ".STANDARD.".into();
+            predefined = Some("STANDARD".into());
+        }
         // RE-167: Revit writes a type object per original symbol, with
         // that symbol's GlobalId and the instance's symbol's Tag.
         let global_id = type_guid
@@ -698,10 +719,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     type_id: *type_id,
                     tail,
                     userdefined_from_notdefined: false,
-                    predefined: predefined_type
-                        .as_deref()
-                        .and_then(step_enum_token)
-                        .unwrap_or_else(|| "NOTDEFINED".into()),
+                    predefined: predefined.unwrap_or_else(|| "NOTDEFINED".into()),
                     global_id,
                     first_element: element_id,
                 });
@@ -872,6 +890,12 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCDISTRIBUTIONELEMENTTYPE" => "IfcDistributionElementType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCSYSTEMFURNITUREELEMENTTYPE" => "IfcSystemFurnitureElementType",
+        "IFCMEDICALDEVICETYPE" => "IfcMedicalDeviceType",
+        "IFCAUDIOVISUALAPPLIANCETYPE" => "IfcAudioVisualApplianceType",
+        "IFCSWITCHINGDEVICETYPE" => "IfcSwitchingDeviceType",
+        "IFCCONTROLLERTYPE" => "IfcControllerType",
+        "IFCBUILDINGELEMENTPARTTYPE" => "IfcBuildingElementPartType",
         "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
         "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
         "IFCVALVETYPE" => "IfcValveType",
@@ -5940,9 +5964,13 @@ impl StepWriter<'_> {
             for set in axes {
                 let mut ids = Vec::new();
                 for axis in set {
-                    let ends = [axis.start_feet, axis.end_feet].map(|[x, y]| (x, y));
-                    let line = super::entities::CurveSegment::Line([0, 1]);
-                    let curve = self.emit_indexed_poly_curve(&ends, &[line]);
+                    let mut points = vec![axis.start_feet.into(), axis.end_feet.into()];
+                    let mut segment = super::entities::CurveSegment::Line([0, 1]);
+                    if let Some(through) = axis.through_feet {
+                        points.insert(1, through.into());
+                        segment = super::entities::CurveSegment::Arc([0, 1, 2]);
+                    }
+                    let curve = self.emit_indexed_poly_curve(&points, &[segment]);
                     let axis_id = self.id();
                     self.emit_entity(
                         axis_id,

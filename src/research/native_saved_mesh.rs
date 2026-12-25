@@ -1,5 +1,6 @@
 //! Tessellation of bounded saved planar and cylindrical BRep faces. No application or vendor runtime.
 use crate::graph_value::Fv;
+use crate::native_graphics_traversal::Placed;
 use crate::native_parameters::ObjectGraph;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -4348,6 +4349,10 @@ pub struct GraphicsMeshes {
     pub excluded_rendered_assets: usize,
     #[serde(default)]
     pub profile_observations: Vec<String>,
+    /// What placed the primitives, in their order: the first instance on the way to a carrier,
+    /// and how many primitives there are up to that carrier's last (RE-642).
+    #[serde(skip)]
+    pub placed: Vec<(Option<Placed>, usize)>,
 }
 fn is_zero(count: &usize) -> bool {
     *count == 0
@@ -4571,30 +4576,16 @@ pub(crate) fn graphics_impl<'a>(
                     .resolve(oi, &obj.fields["m_pFacetedTopology"])?
                     .context("faceted topology")?;
                 let topology = &g.objects[ti];
-                // FacetedTopology9 derives from FacetedTopology1, which declares
-                // what FacetedTopology0 does (both derive from
-                // FloatFacetedTopology and hold `m_facetsArr`), and adds one
-                // more array, `m_edgeVisFlagsArr`, which is not read (RE-342).
-                // The same fields serve: points, normals and facets. It is read
-                // only in the graphics of a file of Revit 2015 to 2022
-                // (`pre2023`, `graphics_pre2023`: no export reads those), under
-                // normal binding 2 only, and only where every stored normal
-                // follows the winding.
-                // FacetedTopology8 derives from FacetedTopology0 itself and adds
-                // the same `m_edgeVisFlagsArr`, not read either (RE-342): its
-                // stored normals under binding 2 are within 0.1 degree of the
-                // winding on 183,078 of 183,078 facets measured. It is read on
-                // every release, but only for a typed render-library asset's
-                // display mesh (`selected.rendered_asset_mesh`, the
-                // rendered-asset route), so no default export changes; under
-                // binding 2 only and only where every stored normal, one per
-                // facet, follows the winding. Every other class, binding and
-                // release stays refused.
+                // FacetedTopology8 derives from FacetedTopology0, and FacetedTopology9 from
+                // FacetedTopology1, which declares what FacetedTopology0 does. Each of the two
+                // adds an array of its own, `m_edgeVisFlagsArr`, which isn't read (RE-342). A
+                // mesh that binds one normal to each facet (2) is read only where every one of
+                // them follows the winding (RE-629). FacetedTopology9 is met, and read, only in
+                // the graphics of a file of Revit 2015 to 2022.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
-                    topology_class == "FacetedTopology0"
-                        || (pre2023 && topology_class == "FacetedTopology9")
-                        || (selected.rendered_asset_mesh && topology_class == "FacetedTopology8"),
+                    matches!(topology_class, "FacetedTopology0" | "FacetedTopology8")
+                        || (pre2023 && topology_class == "FacetedTopology9"),
                     "unsupported faceted topology"
                 );
                 let f = &topology.fields;
@@ -4610,12 +4601,11 @@ pub(crate) fn graphics_impl<'a>(
                     .iter()
                     .map(point::<3>)
                     .collect::<Result<Vec<_>>>()?;
+                let one_a_facet = f["m_normalsFlag"].as_u64() == Some(2);
                 ensure!(
-                    matches!(
-                        (topology_class, f["m_normalsFlag"].as_u64()),
-                        ("FacetedTopology0", Some(0))
-                            | ("FacetedTopology9" | "FacetedTopology8", Some(2))
-                    ),
+                    one_a_facet
+                        || (topology_class == "FacetedTopology0"
+                            && f["m_normalsFlag"].as_u64() == Some(0)),
                     "unsupported normal binding"
                 );
                 let triangles = f["m_facetsArr"]
@@ -4633,7 +4623,7 @@ pub(crate) fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
-                if matches!(topology_class, "FacetedTopology9" | "FacetedTopology8") {
+                if one_a_facet {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"
@@ -4733,6 +4723,7 @@ pub(crate) fn graphics_impl<'a>(
                         .or_default() |= repaired;
                 }
                 out.primitives.extend(decoded);
+                out.placed.push((selected.placed, out.primitives.len()));
             }
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }

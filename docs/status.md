@@ -1497,20 +1497,15 @@ holds a `HostPanelInfo` is left out and counted as
 `element_record_curtain_host_panel`; the release is the one a file holding
 host panels is measured on.
 
-**#1977 (2026-11-14)** writes the copies of a multistory stair that Revit's export holds on
-each storey its group repeats the stair on. A `MultistoryStairs` record lists its stairs in sets
-of 14 indexes and each set's `StairsElement` names the Levels it spans; where no set covers the
-span between two consecutive Levels of the group's stairs and the span is as high as the stair
-that ends where it begins, that stair is written once more with its flights, landing, stringers
-and railings, one storey up, named `:2` as Revit's export names them (RE-463). It runs on
-Revit 2024 only: Snowdon Towers architectural is the one file with a Revit export of a
-multistory stair, and its 53 missing entities are written, equal to Revit's in name, storey and
-type object and in place within 1 mm; no other export of the 120 compared moves. A copy's
-`GlobalId` is rvt-rs's own, derived from its original's, since no revit-ifc key shape
-reproduces Revit's, and its record set says so (`MultistoryCopyOf`). The span rule is inferred
-from three groups of one building, so a span it does not reach is counted in the export notes
-and not copied
-(`reports/element-framing/RE-463-multistory-stair-copies.md`).
+**RE-642 (2026-12-25)** writes a stair that repeats on every storey it stands
+on, checked on files of Revit 2021 to 2027 and read from 2018 on. The stair's own record lists the Levels, where
+#1977 had inferred them from the gaps between the other stairs of its group
+(RE-463), and only on Revit 2024. A copy has the name, storey, kind, type object
+and GlobalId of Revit's, also of a stair with four copies, or with one below its
+own storey. Its railings are drawn one storey at a time, on each storey that
+their own drawing has them; since 0.24.0 each copy had the railing of all the
+storeys. A sketched stair, the older kind, is one stair with all its storeys
+(`reports/element-framing/RE-642-where-a-stair-repeats.md`).
 
 **RE-461 (2026-11-13)** holds four of the eight rules whose release range was
 wider than the range their report measured (#1945, found by the batch 9 export
@@ -2027,9 +2022,9 @@ Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
 with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
 hand that holds grids all of them match: Core Interior, six BIM4LCA models, and samples of
-Autodesk's (local exports). Curved grid lines are left out and counted, and Revit 2025's
-GlobalIds aren't known
-(`reports/element-framing/RE-539-grids.md`).
+Autodesk's (local exports). Since 2026-12-25 curved lines are written too, with the
+straight ones through their centre, and the grids of Revit 2025 files have Revit's
+GlobalIds (`reports/element-framing/RE-539-grids.md`).
 
 **RE-537 (2026-12-22)** writes each structural beam system and truss as an
 `IfcElementAssembly` holding its beams, from the list in its own record (#1444). On four
@@ -2662,6 +2657,23 @@ for byte main's, and the same-project gates pass (the three `rac_basic` saves
 among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
+
+**RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
+(#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,
+signage and the parts of bridges. A project with one family of each of the 61 that take one was made
+and exported by Revit 2024, 2025, 2026 and 2027 (local only), and all four agree on every class and
+kind. A framing family that wasn't placed as a beam or a brace is an `IfcBuildingElementProxy`, as in
+Revit's exports. No project at hand but that one holds most of these
+(`reports/element-framing/RE-641-families-of-every-category.md`).
+
+**RE-640 (2026-12-25)** writes `NOTDEFINED` as the kind of light fixtures, ducts, pipes, their
+fittings, air terminals, appliances and the like where the project leaves it open, on files of Revit
+2024 to 2026, and `STANDARD` on the type of a basic wall, on files of Revit 2022 to 2026. System
+furniture and slab edges have their types (`reports/element-framing/RE-640-kinds-and-types-left-open.md`).
+
+**RE-629 (2026-12-25)** reads a saved mesh that holds one normal for each facet on every element, not
+only on trees and people. Two toilets of the BIM4LCA office were boxes, 346 mm off, and are within
+7 mm now (`reports/element-framing/RE-629-meshes-with-one-normal-a-facet.md`).
 
 **RE-591 (2026-12-24)** takes an element's class and predefined type from the shared parameters
 `IfcExportAs` and `IfcExportType` (or `IfcType`) on Revit 2015 to 2022, by their names, on the element
