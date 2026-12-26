@@ -107,7 +107,12 @@ fn stairs_carried_by_parts(model: &IfcModel) -> (PartsOf, StairIndexes) {
         .entities
         .iter()
         .filter_map(|entity| match entity {
-            IfcEntity::Aggregate { whole, parts } => Some((*whole, parts.clone())),
+            // A whole with no parts isn't carried by any: a legacy sketch stair's copies
+            // (#2559) are whole entities, and an empty aggregate would make the copy pass
+            // take one for an original that has parts.
+            IfcEntity::Aggregate { whole, parts } if !parts.is_empty() => {
+                Some((*whole, parts.clone()))
+            }
             _ => None,
         })
         .collect();
@@ -616,31 +621,160 @@ pub(super) fn legacy_storey_cells(
     Some(LegacyCells { own, copies })
 }
 
-/// Append the copy of the whole legacy stair at `index` on another storey (#2559): the copy
-/// `number` of the stair with ElementId `original`, moved up by `shift_feet` and standing on
-/// `storey`, its name, GlobalId, property sets and `MultistoryCopyOf` as a multistory copy's.
-/// Returns the new entity's index, or `None` where the original can't be copied.
-pub(super) fn copy_legacy_stair(
-    model: &mut IfcModel,
+/// A copy of a legacy sketch stair, made ready before the model changes (#2559).
+///
+/// Unlike a stair carried by parts, a legacy stair is one whole entity on each storey: its copy
+/// adds no aggregate. Everything that could refuse the copy is checked by
+/// [`prepare_legacy_stair`], so [`write_legacy_stair`] can't leave a half-made copy behind.
+pub(super) struct LegacyCopy {
+    entity: IfcEntity,
+    name: String,
+    global_id: String,
+    property_sets: Vec<PropertySet>,
+}
+
+impl LegacyCopy {
+    /// The copy's name: its original's with `:number` appended.
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The GlobalId the copy takes.
+    pub(super) fn global_id(&self) -> &str {
+        &self.global_id
+    }
+
+    /// Stamp the copy's `BodySource`, as the pass stamps the original's once its body is made.
+    /// The copy was cloned before that stamp, when it still held the record box's source.
+    pub(super) fn set_body_source(&mut self, source: &str) {
+        if let IfcEntity::BuildingElement {
+            property_set: Some(set),
+            ..
+        } = &mut self.entity
+        {
+            for property in &mut set.properties {
+                if property.name == "BodySource" {
+                    property.value = PropertyValue::Text(source.to_string());
+                }
+            }
+        }
+    }
+}
+
+/// Whether `id` is any GlobalId the model already holds: an element's, a storey's, a type's or
+/// the project's, site's or building's.
+fn global_id_taken(model: &IfcModel, id: &str) -> bool {
+    let ids = &model.global_ids;
+    ids.document.as_deref() == Some(id)
+        || ids.project.as_deref() == Some(id)
+        || ids.site.as_deref() == Some(id)
+        || ids.building.as_deref() == Some(id)
+        || ids.elements.values().any(|other| other == id)
+        || ids.storeys.values().any(|other| other == id)
+        || ids.types.values().any(|other| other == id)
+        || ids.element_types.values().any(|other| other == id)
+}
+
+/// Prepare the copy `number` of the whole legacy stair at `index` for another `storey` (#2559),
+/// moved up by `shift_feet`, without adding it to `model`. `original` is the stair's ElementId.
+///
+/// The copy's placement, name, property sets and `MultistoryCopyOf` follow a multistory copy's:
+/// its location rises by `shift_feet`, its name gains `:number`, and its GlobalId is the hash of
+/// the original's and `number`. `reserved` holds the names and GlobalIds of copies already
+/// prepared in this pass; `None` where the original can't be copied as a whole, or where the
+/// copy's name or GlobalId would repeat one the model or an earlier copy already has.
+pub(super) fn prepare_legacy_stair(
+    model: &IfcModel,
     index: usize,
     number: usize,
     shift_feet: f64,
     storey: usize,
     original: u64,
-) -> Option<usize> {
-    let base = model.entities.len();
-    copy_stair(
-        model,
-        index,
-        &[],
-        &Place {
-            number,
-            shift_feet,
-            storey,
-        },
-        original,
-    )
-    .map(|_| base)
+    reserved: &[(String, String)],
+) -> Option<LegacyCopy> {
+    if number < 2 || !shift_feet.is_finite() {
+        return None;
+    }
+    if storey >= model.building_storeys.len() {
+        return None;
+    }
+    let original = i64::try_from(original).ok()?;
+    let original_global_id = legacy_stair_global_id(model, index)?;
+    let mut copy = model.entities.get(index)?.clone();
+    let IfcEntity::BuildingElement {
+        ifc_type,
+        name,
+        storey_index,
+        location_feet,
+        property_set,
+        ..
+    } = &mut copy
+    else {
+        return None;
+    };
+    if ifc_type != "IFCSTAIR" {
+        return None;
+    }
+    let location = location_feet.as_mut()?;
+    location[2] += shift_feet;
+    if !location[2].is_finite() {
+        return None;
+    }
+    *storey_index = Some(storey);
+    let copy_name = format!("{name}:{number}");
+    let taken_name = |other: &str| other == copy_name;
+    let name_taken = model.entities.iter().any(|entity| match entity {
+        IfcEntity::BuildingElement { name, .. } => taken_name(name),
+        _ => false,
+    }) || reserved.iter().any(|(name, _)| taken_name(name));
+    if name_taken {
+        return None;
+    }
+    let global_id = copy_global_id("IFCSTAIR", &original_global_id, number)?;
+    if global_id_taken(model, &global_id) || reserved.iter().any(|(_, id)| *id == global_id) {
+        return None;
+    }
+    let set = property_set.as_mut()?;
+    set.properties.push(Property {
+        name: MULTISTORY_COPY_PROPERTY.to_string(),
+        value: PropertyValue::Integer(original),
+    });
+    *name = copy_name.clone();
+    let property_sets: Vec<PropertySet> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::ElementPropertySet { element, set } if *element == index => {
+                Some(set.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    Some(LegacyCopy {
+        entity: copy,
+        name: copy_name,
+        global_id,
+        property_sets,
+    })
+}
+
+/// Add the legacy stair copy `copy` to `model` and return the new entity's index (#2559). Its
+/// name, GlobalId and property sets were already checked by [`prepare_legacy_stair`].
+pub(super) fn write_legacy_stair(model: &mut IfcModel, copy: LegacyCopy) -> usize {
+    let index = model.entities.len();
+    model.entities.push(copy.entity);
+    model.global_ids.elements.insert(index, copy.global_id);
+    model
+        .entities
+        .extend(
+            copy.property_sets
+                .into_iter()
+                .map(|set| IfcEntity::ElementPropertySet {
+                    element: index,
+                    set,
+                }),
+        );
+    index
 }
 
 /// The GlobalId of the legacy stair at `index`, where it can be copied as a whole: it is an
@@ -660,4 +794,341 @@ pub(super) fn legacy_stair_global_id(model: &IfcModel, index: usize) -> Option<S
         return None;
     }
     model.global_ids.elements.get(&index).cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ifc::Storey;
+
+    /// A stair or flight of a model, with the property set a multistory copy's mark goes in.
+    fn stair(ifc_type: &str, name: &str, tag: Option<&str>, storey: usize, z: f64) -> IfcEntity {
+        IfcEntity::BuildingElement {
+            ifc_type: ifc_type.to_string(),
+            name: name.to_string(),
+            type_guid: tag.map(str::to_string),
+            predefined_type: None,
+            storey_index: Some(storey),
+            material_index: None,
+            property_set: Some(PropertySet {
+                name: "Pset_StairCommon".to_string(),
+                properties: vec![Property {
+                    name: "Reference".to_string(),
+                    value: PropertyValue::Text("x".to_string()),
+                }],
+            }),
+            location_feet: Some([0.0, 0.0, z]),
+            rotation_radians: None,
+            extrusion: None,
+            host_element_index: None,
+            material_layer_set_index: None,
+            material_profile_set_index: None,
+            solid_shape: None,
+            representation_map_index: None,
+        }
+    }
+
+    fn extra_set() -> PropertySet {
+        PropertySet {
+            name: "Pset_StairExtra".to_string(),
+            properties: vec![Property {
+                name: "IsExternal".to_string(),
+                value: PropertyValue::Text("false".to_string()),
+            }],
+        }
+    }
+
+    /// Two storeys, one assembled stair carried by its flight and one whole legacy stair. The
+    /// assembled stair makes `read` find repeated stairs; the legacy stair's own native record
+    /// repeats as well, which is what a mixed model hands to [`attach`].
+    fn mixed_model() -> IfcModel {
+        let mut model = IfcModel {
+            building_storeys: vec![
+                Storey {
+                    name: "Level 1".to_string(),
+                    elevation_feet: 0.0,
+                },
+                Storey {
+                    name: "Level 2".to_string(),
+                    elevation_feet: 10.0,
+                },
+            ],
+            ..IfcModel::default()
+        };
+        model
+            .entities
+            .push(stair("IFCSTAIR", "Stair A", Some("100"), 0, 0.0));
+        model
+            .entities
+            .push(stair("IFCSTAIRFLIGHT", "Flight A", None, 0, 0.0));
+        model.entities.push(IfcEntity::Aggregate {
+            whole: 0,
+            parts: vec![1],
+        });
+        model
+            .entities
+            .push(stair("IFCSTAIR", "Legacy Stair", Some("200"), 0, 0.0));
+        model.entities.push(IfcEntity::ElementPropertySet {
+            element: 3,
+            set: extra_set(),
+        });
+        model.global_ids.elements.insert(0, "G-STAIR-A".to_string());
+        model
+            .global_ids
+            .elements
+            .insert(1, "G-FLIGHT-A".to_string());
+        model
+            .global_ids
+            .elements
+            .insert(3, "G-LEGACY-STAIR".to_string());
+        model
+    }
+
+    /// Both stairs' native records say they repeat on the second storey (Levels 10 and 20).
+    fn mixed_read() -> MultistoryRead {
+        MultistoryRead {
+            stairs: vec![
+                RepeatedStair {
+                    stair: 100,
+                    base_level: 10,
+                    copies_on: BTreeSet::from([20]),
+                },
+                RepeatedStair {
+                    stair: 200,
+                    base_level: 11,
+                    copies_on: BTreeSet::from([21]),
+                },
+            ],
+            levels: BTreeMap::from([
+                (10, (0.0, Some(0))),
+                (20, (10.0, Some(1))),
+                (11, (0.0, Some(0))),
+                (21, (10.0, Some(1))),
+            ]),
+        }
+    }
+
+    fn names(model: &IfcModel) -> Vec<String> {
+        model
+            .entities
+            .iter()
+            .filter_map(|entity| match entity {
+                IfcEntity::BuildingElement { name, .. } => Some(name.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Entities and models don't implement `PartialEq`; their serialized form is the observable
+    /// content a regression cares about (storey, location, name, properties, GlobalIds).
+    fn same<A: serde::Serialize, B: serde::Serialize>(a: &A, b: &B) -> bool {
+        serde_json::to_value(a).unwrap() == serde_json::to_value(b).unwrap()
+    }
+
+    fn has_aggregate_of(model: &IfcModel, index: usize) -> bool {
+        model.entities.iter().any(|entity| match entity {
+            IfcEntity::Aggregate { whole, parts } => *whole == index || parts.contains(&index),
+            _ => false,
+        })
+    }
+
+    #[test]
+    fn assembled_copies_leave_legacy_copies_and_their_storeys_alone() {
+        let mut model = mixed_model();
+        let prepared = prepare_legacy_stair(&model, 3, 2, 10.0, 1, 200, &[])
+            .expect("the legacy stair's copy can be prepared");
+        let copy_name = prepared.name().to_string();
+        let copy_id = prepared.global_id().to_string();
+        assert_eq!(copy_name, "Legacy Stair:2");
+        // Preparing doesn't touch the model; writing adds the copy and its property sets only.
+        assert_eq!(model.entities.len(), 5);
+        let copy_index = write_legacy_stair(&mut model, prepared);
+        assert_eq!(copy_index, 5);
+        assert_eq!(model.entities.len(), 7);
+        assert!(!has_aggregate_of(&model, copy_index));
+        assert!(!has_aggregate_of(&model, 3));
+        assert_eq!(model.global_ids.elements.get(&copy_index), Some(&copy_id));
+        assert!(same(
+            &model.entities[copy_index + 1],
+            &IfcEntity::ElementPropertySet {
+                element: copy_index,
+                set: extra_set(),
+            }
+        ));
+        let IfcEntity::BuildingElement {
+            storey_index,
+            location_feet,
+            property_set,
+            ..
+        } = &model.entities[copy_index]
+        else {
+            panic!("the legacy copy is a building element");
+        };
+        assert_eq!(*storey_index, Some(1));
+        assert_eq!(location_feet.unwrap()[2], 10.0);
+        assert!(
+            property_set
+                .as_ref()
+                .unwrap()
+                .properties
+                .iter()
+                .any(|property| {
+                    property.name == MULTISTORY_COPY_PROPERTY
+                        && matches!(property.value, PropertyValue::Integer(value) if value == 200)
+                })
+        );
+        let original = model.entities[3].clone();
+        let copy_before = model.entities[copy_index].clone();
+        let read = mixed_read();
+        let report = attach(&mut model, &read, &RailingCopies::new());
+        // Only the assembled stair is copied; the legacy record is left out and changes nothing.
+        assert_eq!(report.stairs, 2);
+        assert_eq!(report.copies, 1);
+        assert_eq!(report.left_out.get(reason::STAIR_NOT_EXPORTED), Some(&1));
+        assert!(same(&model.entities[3], &original));
+        assert!(same(&model.entities[copy_index], &copy_before));
+        assert_eq!(model.global_ids.elements.get(&copy_index), Some(&copy_id));
+        assert_eq!(model.entities.len(), 7 + report.entities);
+        assert_eq!(
+            names(&model),
+            vec![
+                "Stair A",
+                "Flight A",
+                "Legacy Stair",
+                "Legacy Stair:2",
+                "Stair A:2",
+                "Flight A:2"
+            ]
+        );
+        let assembled_copy = model
+            .entities
+            .iter()
+            .position(|entity| {
+                matches!(entity, IfcEntity::BuildingElement { name, .. } if name == "Stair A:2")
+            })
+            .unwrap();
+        let mapped = originals(&model);
+        assert_eq!(mapped.get(&assembled_copy), Some(&0));
+        assert!(!mapped.contains_key(&copy_index));
+        assert!(!mapped.values().any(|&original| original == copy_index));
+        assert!(!mapped.values().any(|&original| original == 3));
+    }
+
+    #[test]
+    fn an_empty_aggregate_neither_carries_a_legacy_copy_nor_makes_it_an_original() {
+        let mut model = mixed_model();
+        let prepared = prepare_legacy_stair(&model, 3, 2, 10.0, 1, 200, &[])
+            .expect("the legacy stair's copy can be prepared");
+        let copy_index = write_legacy_stair(&mut model, prepared);
+        // What the old legacy path left behind: a whole copy with no parts. It must not enter
+        // the assembled stairs' bookkeeping.
+        model.entities.push(IfcEntity::Aggregate {
+            whole: copy_index,
+            parts: Vec::new(),
+        });
+        let (parts_of, stairs) = stairs_carried_by_parts(&model);
+        assert!(!parts_of.contains_key(&copy_index));
+        assert!(!stairs.contains_key(&200));
+        assert!(!originals(&model).contains_key(&copy_index));
+        let before = model.entities.clone();
+        let report = attach(&mut model, &mixed_read(), &RailingCopies::new());
+        assert_eq!(report.copies, 1);
+        assert_eq!(report.left_out.get(reason::STAIR_NOT_EXPORTED), Some(&1));
+        for (index, entity) in before.iter().enumerate() {
+            assert!(same(&model.entities[index], entity));
+        }
+        assert!(!has_aggregate_of(&model, 3));
+        let mapped = originals(&model);
+        assert!(!mapped.contains_key(&copy_index));
+        assert!(!mapped.values().any(|&original| original == copy_index));
+        assert_eq!(
+            names(&model),
+            vec![
+                "Stair A",
+                "Flight A",
+                "Legacy Stair",
+                "Legacy Stair:2",
+                "Stair A:2",
+                "Flight A:2"
+            ]
+        );
+    }
+
+    #[test]
+    fn legacy_copy_preparation_refuses_name_or_global_id_collisions_without_touching_the_model() {
+        let model = mixed_model();
+        let before = model.clone();
+        let prepared = prepare_legacy_stair(&model, 3, 2, 10.0, 1, 200, &[])
+            .expect("the legacy stair's copy can be prepared");
+        let copy_name = prepared.name().to_string();
+        let copy_id = prepared.global_id().to_string();
+        assert!(
+            same(&model, &before),
+            "preparing changes nothing in the model"
+        );
+        // A name already in the model.
+        let mut name_taken = model.clone();
+        name_taken
+            .entities
+            .push(stair("IFCSTAIR", &copy_name, None, 1, 10.0));
+        assert!(prepare_legacy_stair(&name_taken, 3, 2, 10.0, 1, 200, &[]).is_none());
+        // A GlobalId already in the model, whether an element's, a storey's or a type's.
+        for place in 0..3 {
+            let mut id_taken = model.clone();
+            match place {
+                0 => {
+                    id_taken.global_ids.elements.insert(99, copy_id.clone());
+                }
+                1 => {
+                    id_taken.global_ids.storeys.insert(0, copy_id.clone());
+                }
+                _ => {
+                    id_taken.global_ids.types.insert(1, copy_id.clone());
+                }
+            }
+            assert!(prepare_legacy_stair(&id_taken, 3, 2, 10.0, 1, 200, &[]).is_none());
+        }
+        // A name or GlobalId an earlier copy of the same pass was given.
+        assert!(
+            prepare_legacy_stair(
+                &model,
+                3,
+                2,
+                10.0,
+                1,
+                200,
+                &[(copy_name.clone(), "another-id".to_string())],
+            )
+            .is_none()
+        );
+        assert!(
+            prepare_legacy_stair(
+                &model,
+                3,
+                2,
+                10.0,
+                1,
+                200,
+                &[("another-name".to_string(), copy_id.clone())],
+            )
+            .is_none()
+        );
+        // Number 3 is free: another name and another GlobalId.
+        let third = prepare_legacy_stair(
+            &model,
+            3,
+            3,
+            20.0,
+            1,
+            200,
+            &[(copy_name.clone(), copy_id.clone())],
+        )
+        .expect("copy 3 doesn't collide with copy 2");
+        assert_eq!(third.name(), "Legacy Stair:3");
+        assert_ne!(third.global_id(), copy_id);
+        // The original, its storey or its ElementId can't make a valid copy.
+        assert!(prepare_legacy_stair(&model, 3, 2, 10.0, 9, 200, &[]).is_none());
+        assert!(prepare_legacy_stair(&model, 3, 1, 10.0, 1, 200, &[]).is_none());
+        assert!(prepare_legacy_stair(&model, 3, 2, f64::NAN, 1, 200, &[]).is_none());
+    }
 }
