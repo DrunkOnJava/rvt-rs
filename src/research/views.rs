@@ -106,6 +106,10 @@ pub struct View {
     pub is_template: Option<bool>,
     /// A sheet's `m_sheetNumber`.
     pub sheet_number: Option<String>,
+    /// `ViewDisplayMgr.m_model.m_surfaces`: the visual style. On the views
+    /// read, it's the Revit API's `DisplayStyle` number (2 hidden line,
+    /// 4 shaded, 7 consistent colors, 8 realistic).
+    pub display_style: Option<i64>,
 }
 
 /// A view plane's origin and axes.
@@ -146,6 +150,17 @@ pub struct Viewer {
     /// view whose viewer stores one (plans, sections and elevations as well
     /// as 3D views), as stored (#2289).
     pub frame: Option<ViewFrame>,
+    /// A 3D view's section box, when it's on. Not the crop region: this box
+    /// cuts the model, the crop region only bounds what the view shows.
+    pub section_box: Option<SectionBox>,
+}
+
+/// A 3D view's section box (`DBView3dCutter.m_pBoundedSpace`): a box with its
+/// own origin and axes in model feet. `extent` is in that frame.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct SectionBox {
+    pub frame: ViewFrame,
+    pub extent: CropBox,
 }
 
 /// A view's frame from its `Viewer`: the origin of the view's own
@@ -380,6 +395,8 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
     let mut records: BTreeMap<u64, (String, Value)> = BTreeMap::new();
     let mut parameters: BTreeMap<u64, BTreeMap<u64, ParameterValue>> = BTreeMap::new();
     let mut annotation_crops: BTreeMap<u64, AnnotationCrop> = BTreeMap::new();
+    let mut section_boxes: BTreeMap<u64, SectionBox> = BTreeMap::new();
+    let mut display_styles: BTreeMap<u64, i64> = BTreeMap::new();
     native_document::extract_graphs(file, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
@@ -393,9 +410,15 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
                 if !values.is_empty() {
                     parameters.insert(record.identity.element_id, values);
                 }
+                if let Some(style) = display_style(graph) {
+                    display_styles.insert(record.identity.element_id, style);
+                }
             }
             if let Some(margins) = annotation_crop(graph) {
                 annotation_crops.insert(record.identity.element_id, margins);
+            }
+            if let Some(section) = section_box(graph) {
+                section_boxes.insert(record.identity.element_id, section);
             }
             records.insert(record.identity.element_id, (class, root.fields.to_json()));
         }
@@ -433,7 +456,13 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
                 );
             }
             _ if is_view_class(class) => {
-                if let Some(view) = view(*id, class, fields, &viewers, &annotation_crops) {
+                if let Some(mut view) = view(*id, class, fields, &viewers, &annotation_crops) {
+                    view.display_style = display_styles.get(id).copied();
+                    if let Some(viewer) = view.viewer.as_mut() {
+                        viewer.section_box = id_of(fields, "m_viewerId")
+                            .and_then(|viewer_id| section_boxes.get(&viewer_id))
+                            .copied();
+                    }
                     if let Some(number) = view.sheet_number.clone() {
                         let values = parameters.remove(id).unwrap_or_default();
                         sheets.push(sheet(*id, &number, fields, values));
@@ -542,6 +571,7 @@ fn view(
         template_id: id_of(fields, "m_viewTemplateId"),
         is_template: fields.get("m_isTemplate").and_then(Value::as_bool),
         sheet_number,
+        display_style: None,
     })
 }
 
@@ -612,6 +642,58 @@ fn sheet_parameters(
     out
 }
 
+/// The visual style a view's graph stores.
+fn display_style(graph: &crate::research::native_parameters::ObjectGraph) -> Option<i64> {
+    graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "ViewDisplayMgr")?
+        .fields
+        .to_json()
+        .get("m_model")?
+        .get("m_surfaces")?
+        .as_i64()
+}
+
+/// The section box of a 3D viewer's graph. The graph can hold another
+/// `BoundedSpace`, the crop region's, so the cutter's own pointer is followed.
+fn section_box(graph: &crate::research::native_parameters::ObjectGraph) -> Option<SectionBox> {
+    let cutter = graph
+        .objects
+        .iter()
+        .position(|object| object.class_name == "DBView3dCutter")?;
+    let bounded = graph
+        .edges
+        .iter()
+        .filter(|edge| edge.source_object_index == cutter)
+        .filter_map(|edge| graph.objects.get(edge.target_object_index))
+        .find(|object| object.class_name == "BoundedSpace")?
+        .fields
+        .to_json();
+    if bounded.get("m_isOn").and_then(Value::as_bool) == Some(false) {
+        return None;
+    }
+    Some(SectionBox {
+        frame: frame(&bounded)?,
+        extent: crop_box(
+            bounded.get("m_boundOffset")?,
+            bounded.get("m_boundActive")?,
+            None,
+        )?,
+    })
+}
+
+/// A `BoundedSpace`'s origin and axes.
+fn frame(bounded: &Value) -> Option<ViewFrame> {
+    let basis = matrix(bounded.get("m_basis"))?;
+    Some(ViewFrame {
+        origin: vector(bounded.get("m_orig"))?,
+        right: basis[0],
+        up: basis[1],
+        look: basis[2],
+    })
+}
+
 /// The margins of a viewer graph's annotation crop.
 fn annotation_crop(
     graph: &crate::research::native_parameters::ObjectGraph,
@@ -662,15 +744,8 @@ fn viewer(
         }),
         reflected: fields.get("m_bReflected").and_then(Value::as_bool),
         camera: Camera::from(fields, view).filter(|_| with_camera),
-        frame: bounded.and_then(|bounded| {
-            let basis = matrix(bounded.get("m_basis"))?;
-            Some(ViewFrame {
-                origin: vector(bounded.get("m_orig"))?,
-                right: basis[0],
-                up: basis[1],
-                look: basis[2],
-            })
-        }),
+        frame: bounded.and_then(frame),
+        section_box: None,
     }
 }
 

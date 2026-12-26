@@ -30,6 +30,15 @@ that is not active does not bound the view, and a section whose far clip is
 off has `z_max` inactive. Where the annotation crop is on, the view carries its
 four margins (`Viewer::annotation_crop`), in feet on the sheet.
 
+A 3D view whose section box is on also carries it (`Viewer::section_box`): the
+`BoundedSpace` its `DBView3dCutter` points to, with its own origin, axes and
+six bounds in model feet. It isn't the crop region, which is the `Viewer`'s own
+bounded space. A view's visual style is `View::display_style`
+(`ViewDisplayMgr.m_model.m_surfaces`). On Autodesk's `rac_advanced` 2018,
+`rac_basic` 2021 and Snowdon Towers it holds 2, 4, 7 and 8, the numbers of the
+Revit API's `DisplayStyle`, and the views named "(Hidden)" and "(Realistic)"
+hold 2 and 8. No value was compared with the API itself.
+
 A sheet is a `DBViewDrafting` record with an `m_sheetNumber`: its number, name,
 date, drawn-by, checked-by, designed-by, approved-by and issue-date fields,
 whether it is scheduled, the ids of the viewports placed on it, the revisions

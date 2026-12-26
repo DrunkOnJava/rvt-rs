@@ -202,3 +202,45 @@ fn the_same_file_gives_the_same_catalog_twice() {
         assert_eq!(a.center, b.center);
     }
 }
+
+/// The 3D views of Autodesk's samples whose section box is on, and their
+/// visual styles. `RVT_AUTODESK_VERSIONS_DIR` holds `racadvanced-2018.rvt`
+/// and `racbasic-2021.rvt`.
+#[test]
+fn section_boxes_and_styles_of_autodesk_samples_are_read() {
+    let Some(dir) = std::env::var_os("RVT_AUTODESK_VERSIONS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_AUTODESK_VERSIONS_DIR is not set");
+        return;
+    };
+    let expected: [(&str, &[u64], &[(u64, i64)]); 2] = [
+        (
+            "racadvanced-2018.rvt",
+            &[168550, 233081, 249634],
+            &[(140084, 4), (177017, 2)],
+        ),
+        (
+            "racbasic-2021.rvt",
+            &[950806, 959071, 960621],
+            &[(699851, 8), (960621, 7)],
+        ),
+    ];
+    for (name, boxed, styles) in expected {
+        let mut file = RevitFile::open(dir.join(name)).expect("open the sample");
+        let catalog = ViewCatalog::read(&mut file).expect("read views");
+        let read: Vec<_> = catalog
+            .views
+            .iter()
+            .filter(|view| {
+                view.viewer
+                    .as_ref()
+                    .is_some_and(|viewer| viewer.section_box.is_some())
+            })
+            .map(|view| view.id)
+            .collect();
+        assert_eq!(read, boxed, "{name}: views with a section box");
+        for (id, style) in styles {
+            let view = catalog.view(*id).expect("the view is read");
+            assert_eq!(view.display_style, Some(*style), "{name}: style of {id}");
+        }
+    }
+}
