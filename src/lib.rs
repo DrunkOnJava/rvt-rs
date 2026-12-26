@@ -180,6 +180,7 @@ pub mod compression;
 pub mod control;
 mod cores;
 pub mod corpus;
+mod difat;
 pub mod elem_table;
 pub mod element_id;
 pub mod elements;

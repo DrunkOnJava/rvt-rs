@@ -76,6 +76,7 @@ hardening fuzz_regressions
 hardening history_hardening
 hardening names_from_id_lists
 hardening one_member_partitions
+hardening open_difat_chain
 hardening opening_cut_limits
 hardening stream_layout
 hardening tagless_segments
