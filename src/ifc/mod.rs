@@ -101,6 +101,7 @@ pub mod from_decoded;
 pub mod gltf;
 mod grids;
 mod left_out;
+mod legacy_stair_flights;
 pub mod link_merge;
 mod mesh_beam_ends;
 mod mesh_outlines;
@@ -313,6 +314,13 @@ pub struct IfcModel {
     /// `Qto_RampFlightBaseQuantities.Width`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
+    /// The flights of legacy sketched stairs (#2559), by index in `entities`:
+    /// the riser and tread counts and the rise and going Revit's export writes
+    /// for each `IfcStairFlight` (its `NumberOfRiser`, `NumberOfTreads`,
+    /// `RiserHeight` and `TreadLength`). A flight is a part of its stair, not
+    /// contained in a storey.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stair_flight_measures: std::collections::BTreeMap<usize, StairFlightMeasures>,
     /// For a body drawn from its saved graphics whose parts name materials, by
     /// index in `entities`: each part's triangles in the order its body holds
     /// them, and its material (#2112, #2426 option 2, RE-589). The IFC and the
@@ -408,6 +416,17 @@ pub struct LayerBand {
     pub name: Option<String>,
     /// 0 opaque to 1 fully transparent.
     pub transparency: f64,
+}
+
+/// The riser and tread counts and the rise and going of one legacy stair
+/// flight (#2559), in the units Revit's export states them: counts as
+/// integers, lengths in feet.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StairFlightMeasures {
+    pub risers: u32,
+    pub treads: u32,
+    pub riser_height_feet: f64,
+    pub tread_length_feet: f64,
 }
 
 /// One saved part's triangles in a body, and the material its render style
@@ -1419,6 +1438,7 @@ impl Exporter for PlaceholderExporter {
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
             ramp_flight_widths: Default::default(),
+            stair_flight_measures: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
             site_footprints: Default::default(),
@@ -2020,6 +2040,7 @@ fn export_rvt_doc_reporting(
         port_joins_left_out,
         container_ramps,
         ramp_flight_widths,
+        stair_flight_measures: Default::default(),
         part_materials: Default::default(),
         site_reference: None,
         site_footprints: Default::default(),

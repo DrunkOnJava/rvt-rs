@@ -846,6 +846,7 @@ fn step_writer_handles_adversarial_model_strings() {
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
             ramp_flight_widths: Default::default(),
+            stair_flight_measures: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
             site_footprints: Default::default(),

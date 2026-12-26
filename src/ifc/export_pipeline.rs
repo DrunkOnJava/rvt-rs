@@ -509,6 +509,17 @@ pub enum ExportNote {
         /// flight's from, or pieces, a layer usage or opening cuts of their own.
         left_out: usize,
     },
+    /// Legacy sketched stairs were given the two flights per storey stair that
+    /// Revit's export writes as their `IfcRelAggregates` parts (#2559).
+    #[non_exhaustive]
+    LegacyStairFlights {
+        /// Stairs given flights.
+        stairs: usize,
+        /// Flights written.
+        flights: usize,
+        /// Stair entities left without flights.
+        left_out: usize,
+    },
     /// The site was asked for (`ExportOptions::site`) and its latitude and
     /// longitude were written on `IfcSite`, whose placement was turned as
     /// Revit's export turns it (RE-505). The note carries no value.
@@ -693,6 +704,14 @@ impl fmt::Display for ExportNote {
             Self::RampFlights { written, left_out } => write!(
                 f,
                 "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none)"
+            ),
+            Self::LegacyStairFlights {
+                stairs,
+                flights,
+                left_out,
+            } => write!(
+                f,
+                "{flights} legacy stair flights written on {stairs} stairs ({left_out} legacy stairs given none)"
             ),
             Self::SiteWritten => write!(
                 f,
@@ -890,6 +909,14 @@ fn run_export_steps(
         super::multistory_stairs::read(rf, &model)
     } else {
         Ok(None)
+    };
+    // #2559: the flights of legacy sketched stairs come from their
+    // symbols' run and tread records, read here for the same reason as the
+    // multistory records above.
+    let legacy_flights = if options.kind == ExportKind::Document {
+        super::legacy_stair_flights::read(rf, &model)
+    } else {
+        None
     };
     let railings = match &multistory {
         Ok(Some(read)) => read.railings(&model),
@@ -1239,6 +1266,21 @@ fn run_export_steps(
                 error: format!("{error:#}"),
             });
         }
+    }
+
+    // #2559: a legacy stair's flights hang off the stair, one pair per storey
+    // stair (the storey-split pass above made the copies), and are not
+    // contained in a storey.
+    if let Some(read) = &legacy_flights {
+        let report = super::legacy_stair_flights::attach(&mut model, read);
+        if report.stairs > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+        notes.push(ExportNote::LegacyStairFlights {
+            stairs: report.stairs,
+            flights: report.written,
+            left_out: report.left_out,
+        });
     }
 
     if options.no_base_quantities {

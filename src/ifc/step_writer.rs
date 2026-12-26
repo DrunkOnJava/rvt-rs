@@ -22,6 +22,7 @@ use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 
 use super::IfcModel;
+use super::StairFlightMeasures;
 use super::body_styles::BodyStyle;
 use super::entities::{Extrusion, OpeningCut, PropertySet, SolidShape};
 
@@ -920,6 +921,7 @@ fn element_attribute_tail(
     predefined: Option<&str>,
     long_name_quoted: &str,
     overall_height_width_feet: Option<(f64, f64)>,
+    flight_measures: Option<StairFlightMeasures>,
 ) -> String {
     let pt = match predefined.and_then(step_enum_token) {
         Some(token) => format!(".{token}."),
@@ -949,7 +951,29 @@ fn element_attribute_tail(
         // (RE-117). The element Name is its room number.
         ElementTail::Space => format!("{long_name_quoted},.ELEMENT.,{pt},$"),
         ElementTail::ReinforcingBar => format!("{tag_quoted},$,$,$,$,{pt},$"),
-        ElementTail::StairFlight => format!("{tag_quoted},$,$,$,$,{pt}"),
+        // A legacy stair's flight carries its counts and dimensions (#2559):
+        // NumberOfRiser, NumberOfTreads, RiserHeight and TreadLength, the two
+        // lengths as IfcPositiveLengthMeasure in metres. A flight without
+        // them keeps Revit's open slots.
+        ElementTail::StairFlight => match flight_measures {
+            Some(m)
+                if m.risers > 0
+                    && m.treads > 0
+                    && m.riser_height_feet.is_finite()
+                    && m.riser_height_feet > 0.0
+                    && m.tread_length_feet.is_finite()
+                    && m.tread_length_feet > 0.0 =>
+            {
+                format!(
+                    "{tag_quoted},{},{},{:.6},{:.6},{pt}",
+                    m.risers,
+                    m.treads,
+                    m.riser_height_feet * 0.3048,
+                    m.tread_length_feet * 0.3048
+                )
+            }
+            _ => format!("{tag_quoted},$,$,$,$,{pt}"),
+        },
         // Revit's exports leave where it is put together open (RE-537).
         ElementTail::Assembly => format!("{tag_quoted},.NOTDEFINED.,{pt}"),
     }
@@ -4009,6 +4033,7 @@ impl StepWriter<'_> {
                     predefined,
                     &long_name_quoted,
                     overall,
+                    model.stair_flight_measures.get(&entity_idx).copied(),
                 );
                 let global_id: &str = element_gids[entity_idx]
                     .as_deref()

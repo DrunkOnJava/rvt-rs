@@ -243,7 +243,9 @@ fn stairs_of(model: &IfcModel) -> (Vec<LegacyStair>, usize) {
 /// Issue #2559: the 2019 RAC advanced sample saves five pre-assembled, sketched
 /// `Stairs` instances with a second storey of copies in `meshes.placed`. Each of
 /// those is one IFCSTAIR body of its own, holding only its storey's primitives.
-/// Flights, landings and stringers are still to come for this kind of stair.
+/// Each storey stair also gets the two `IfcStairFlight` parts of its legacy
+/// symbol's run records (#2559, slice 3). Landings and stringers are still to
+/// come for this kind of stair.
 #[test]
 fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     let Some(model) = model("2019-rac_advanced_sample_project.rvt") else {
@@ -251,8 +253,8 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     };
     let (stairs, flights) = stairs_of(&model);
     assert_eq!(
-        flights, 0,
-        "legacy sketched stairs do not draw flights yet (#2559)"
+        flights, 20,
+        "each of the ten storey stairs gets its two flights (#2559)"
     );
     assert_eq!(
         stairs.len(),
@@ -410,6 +412,74 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     assert_eq!(original_triangles, 4780);
     assert_eq!(copy_triangles, 4780);
     assert_eq!(original_triangles + copy_triangles, 9560);
+
+    // The flights hang off their stair as its parts and carry the counts and
+    // rise/going the legacy stair symbol's run records give. A storey copy is
+    // named after the original stair, as Revit's export names its flights:
+    // both copies of a stair carry the same two flight names, so every name
+    // below occurs twice.
+    let mut flight_names: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut part_counts = 0;
+    for (index, entity) in model.entities.iter().enumerate() {
+        match entity {
+            IfcEntity::BuildingElement {
+                ifc_type,
+                name,
+                type_guid,
+                storey_index,
+                ..
+            } if ifc_type == "IFCSTAIRFLIGHT" => {
+                assert_eq!(
+                    *storey_index, None,
+                    "{name}: a flight hangs off its stair, not off a storey"
+                );
+                let (prefix, suffix) = name.rsplit_once(':').expect("the flight suffix");
+                assert!(
+                    prefix.ends_with(type_guid.as_deref().unwrap_or("")),
+                    "{name}: a flight's name ends in its stair's ElementId"
+                );
+                let measures = model
+                    .stair_flight_measures
+                    .get(&index)
+                    .unwrap_or_else(|| panic!("{name}: no riser and tread measures"));
+                if suffix == "1" {
+                    assert_eq!((measures.risers, measures.treads), (13, 12), "{name}");
+                } else {
+                    assert_eq!(suffix, "2", "{name}");
+                    assert_eq!((measures.risers, measures.treads), (12, 12), "{name}");
+                }
+                *flight_names.entry(name.as_str()).or_default() += 1;
+            }
+            IfcEntity::Aggregate { whole, parts } => {
+                let is_stair = matches!(
+                    model.entities.get(*whole),
+                    Some(IfcEntity::BuildingElement { ifc_type, .. }) if ifc_type == "IFCSTAIR"
+                );
+                if is_stair {
+                    assert_eq!(parts.len(), 2, "a stair's two flights");
+                    for part in parts {
+                        assert!(
+                            matches!(
+                                model.entities.get(*part),
+                                Some(IfcEntity::BuildingElement { ifc_type, .. })
+                                    if ifc_type == "IFCSTAIRFLIGHT"
+                            ),
+                            "only flights hang off a legacy stair in this slice"
+                        );
+                    }
+                    part_counts += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(part_counts, 10, "ten storey stairs with flight parts");
+    assert_eq!(flight_names.len(), 10, "two flights per original stair");
+    for (name, count) in &flight_names {
+        assert_eq!(*count, 2, "{name}: original and storey copy");
+    }
+    assert!(flight_names.contains_key("Stair:150mm max riser 300mm tread:172987:1"));
+    assert!(flight_names.contains_key("Stair:150mm max riser 300mm tread:172987:2"));
 }
 
 /// Issue #2559 only touches pre-2024 sketched stairs. The assembled stairs of
