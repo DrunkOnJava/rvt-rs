@@ -17,6 +17,7 @@
 //! one it stands on, all in one element ([`one_storey`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -54,6 +55,10 @@ pub(crate) type RailingCopies = BTreeMap<u64, Option<BTreeSet<usize>>>;
 
 /// How far two elevations may differ for a Level to be a storey's, feet.
 const ELEVATION_TOLERANCE_FEET: f64 = 1e-6;
+
+/// How far a placed cell's origin may be off its cell, feet: the cell, its symbol and its
+/// origin round to four places in the drawing.
+const SAME_CELL_FEET: f64 = 1e-3;
 
 /// The most entities the copies of a file may add. No building comes near it; a damaged file
 /// could otherwise ask for more than memory holds.
@@ -402,7 +407,7 @@ struct Place {
 /// `RailingExporter.CopyRailingHandle` and `GUIDUtil`, CLEANROOM.md source 5; only the keys'
 /// wording is used). It counts the copies of a stair from 2, of a railing from 1 and of any
 /// other part from 0.
-fn copy_global_id(ifc_type: &str, original: &str, number: usize) -> Option<String> {
+pub(super) fn copy_global_id(ifc_type: &str, original: &str, number: usize) -> Option<String> {
     let key = match ifc_type {
         "IFCSTAIR" => format!("{original}Sub-element:IfcStair Copy: {number}"),
         "IFCSTAIRFLIGHT" => format!("{original}Sub-element:IfcStairFlight: {}", number - 2),
@@ -412,6 +417,19 @@ fn copy_global_id(ifc_type: &str, original: &str, number: usize) -> Option<Strin
         _ => return None,
     };
     Some(crate::revit_global_ids::hashed_global_id(&key))
+}
+
+/// Something the model keeps by entity index, which a copy would not carry: the pieces of a
+/// body, the layers of a wall, the voids of a wall or the fill of an opening.
+fn not_movable(model: &IfcModel, index: usize) -> bool {
+    model.body_pieces.contains_key(&index)
+        || model
+            .body_pieces
+            .values()
+            .any(|pieces| pieces.contains(&index))
+        || model.material_layer_usages.contains_key(&index)
+        || model.opening_cuts.contains_key(&index)
+        || model.filler_sizes.contains_key(&index)
 }
 
 /// Append the copy of the stair at `whole` and its `parts` at `place`, with the
@@ -429,17 +447,7 @@ fn copy_stair(
     let originals: Vec<usize> = std::iter::once(whole)
         .chain(parts.iter().copied())
         .collect();
-    // Something the model keeps by entity index, which a copy would not carry.
-    if originals.iter().any(|index| {
-        model.body_pieces.contains_key(index)
-            || model
-                .body_pieces
-                .values()
-                .any(|pieces| pieces.contains(index))
-            || model.material_layer_usages.contains_key(index)
-            || model.opening_cuts.contains_key(index)
-            || model.filler_sizes.contains_key(index)
-    }) {
+    if originals.iter().any(|&index| not_movable(model, index)) {
         return None;
     }
     let mut moved: Vec<IfcEntity> = Vec::with_capacity(originals.len());
@@ -515,4 +523,141 @@ fn copy_stair(
             .map(|(element, set)| IfcEntity::ElementPropertySet { element, set }),
     );
     Some(added)
+}
+
+/// A legacy sketch stair's own drawing, split into its storey cells (#2559).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct LegacyCells {
+    /// The cell drawn at the element's own placement: the primitives the element keeps.
+    pub own: Range<usize>,
+    /// The other cells, lowest first.
+    pub copies: Vec<LegacyCell>,
+}
+
+/// One placed storey of a legacy sketch stair's drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct LegacyCell {
+    /// Where the cell stands from the element's own placement, feet. Only a rise: the saved
+    /// drawing places the storeys of one legacy stair one above another at the same plan.
+    pub origin: [f64; 3],
+    /// The cell's primitives, by their index in the drawing's.
+    pub primitives: Range<usize>,
+}
+
+/// Split a legacy sketch stair's placed drawing into its storey cells (#2559).
+///
+/// A legacy `Stairs` record has one element for all the storeys it was drawn on: the drawing's
+/// `placed` holds one cell per storey, all instances of the one symbol, the element itself at
+/// offset zero. `None` unless the cells cover every primitive exactly once, every cell is a
+/// symbol instance that stands straight above the element's own placement, and at least one
+/// other storey is drawn. In doubt the element keeps its whole drawing, as before.
+pub(super) fn legacy_storey_cells(
+    placed: &[(Option<Placed>, usize)],
+    primitives: usize,
+) -> Option<LegacyCells> {
+    if primitives == 0 || placed.last()?.1 != primitives {
+        return None;
+    }
+    let mut cells: Vec<(Placed, Range<usize>)> = Vec::new();
+    let mut symbol: Option<u64> = None;
+    let mut before = 0usize;
+    let mut ended = false;
+    for &(one, end) in placed {
+        if end < before || end > primitives {
+            return None;
+        }
+        if end == before {
+            // A placement that draws no face: the drawing is complete.
+            ended = true;
+            continue;
+        }
+        if ended {
+            return None;
+        }
+        let one = one.filter(|one| one.symbol.is_some())?;
+        let cell_symbol = one.symbol?;
+        if *symbol.get_or_insert(cell_symbol) != cell_symbol {
+            return None;
+        }
+        if !one.origin.iter().all(|coordinate| coordinate.is_finite())
+            || one.origin[0].abs() > SAME_CELL_FEET
+            || one.origin[1].abs() > SAME_CELL_FEET
+        {
+            return None;
+        }
+        cells.push((one, before..end));
+        before = end;
+    }
+    if before != primitives || cells.len() < 2 {
+        return None;
+    }
+    // One cell is the element itself; two there, or two at the same height, are not a stair
+    // repeated storey by storey.
+    let own = cells
+        .iter()
+        .position(|(one, _)| one.origin[2].abs() <= SAME_CELL_FEET)?;
+    let mut heights: Vec<i64> = cells
+        .iter()
+        .map(|(one, _)| (one.origin[2] / SAME_CELL_FEET).round() as i64)
+        .collect();
+    heights.sort_unstable();
+    if heights.windows(2).any(|pair| pair[0] == pair[1]) {
+        return None;
+    }
+    let (_, own) = cells.swap_remove(own);
+    let mut copies: Vec<LegacyCell> = cells
+        .into_iter()
+        .map(|(one, primitives)| LegacyCell {
+            origin: one.origin,
+            primitives,
+        })
+        .collect();
+    copies.sort_by(|a, b| a.origin[2].total_cmp(&b.origin[2]));
+    Some(LegacyCells { own, copies })
+}
+
+/// Append the copy of the whole legacy stair at `index` on another storey (#2559): the copy
+/// `number` of the stair with ElementId `original`, moved up by `shift_feet` and standing on
+/// `storey`, its name, GlobalId, property sets and `MultistoryCopyOf` as a multistory copy's.
+/// Returns the new entity's index, or `None` where the original can't be copied.
+pub(super) fn copy_legacy_stair(
+    model: &mut IfcModel,
+    index: usize,
+    number: usize,
+    shift_feet: f64,
+    storey: usize,
+    original: u64,
+) -> Option<usize> {
+    let base = model.entities.len();
+    copy_stair(
+        model,
+        index,
+        &[],
+        &Place {
+            number,
+            shift_feet,
+            storey,
+        },
+        original,
+    )
+    .map(|_| base)
+}
+
+/// The GlobalId of the legacy stair at `index`, where it can be copied as a whole: it is an
+/// `IFCSTAIR` with a placement and a property set, the model keeps none of it by entity index,
+/// and its GlobalId is known to derive its copies' from.
+pub(super) fn legacy_stair_global_id(model: &IfcModel, index: usize) -> Option<String> {
+    let IfcEntity::BuildingElement {
+        ifc_type,
+        location_feet: Some(_),
+        property_set: Some(_),
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    if ifc_type != "IFCSTAIR" || not_movable(model, index) {
+        return None;
+    }
+    model.global_ids.elements.get(&index).cloned()
 }

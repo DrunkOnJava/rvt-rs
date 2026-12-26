@@ -347,6 +347,15 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
+    /// Legacy sketch `Stairs` elements whose one saved drawing held several storeys, written
+    /// once per storey from their own placed cells (#2559).
+    #[non_exhaustive]
+    LegacyStairStoreys {
+        /// Legacy stairs split into one entity per storey.
+        stairs: usize,
+        /// Storey copies those stairs added.
+        copies: usize,
+    },
     /// Revit's own parameter sets, written.
     #[non_exhaustive]
     RevitPropertySets {
@@ -589,6 +598,10 @@ impl fmt::Display for ExportNote {
             Self::SavedMeshesSkipped { error } => {
                 write!(f, "saved graphics not read, bodies unchanged: {error}")
             }
+            Self::LegacyStairStoreys { stairs, copies } => write!(
+                f,
+                "{stairs} legacy sketch stairs written once per storey: {copies} storey copies added from their own placed cells"
+            ),
             Self::RevitPropertySets {
                 elements,
                 types,
@@ -935,6 +948,12 @@ fn run_export_steps(
                         replaced: report.replaced,
                         partial: report.partial,
                         triangles: report.triangles,
+                    });
+                }
+                if report.legacy_stairs_split > 0 {
+                    notes.push(ExportNote::LegacyStairStoreys {
+                        stairs: report.legacy_stairs_split,
+                        copies: report.legacy_stair_copies,
                     });
                 }
                 if report.embed_hosts > 0 {

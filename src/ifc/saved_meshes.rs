@@ -99,6 +99,7 @@ use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
+use std::ops::Range;
 
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
@@ -213,6 +214,11 @@ pub struct SavedMeshReport {
     /// (RE-642).
     #[serde(skip)]
     pub(crate) railing_copies: super::multistory_stairs::RailingCopies,
+    /// Legacy sketch stairs whose one drawing held several storeys, written once per storey
+    /// (#2559).
+    pub legacy_stairs_split: usize,
+    /// Storey copies those stairs added to the model.
+    pub legacy_stair_copies: usize,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -569,6 +575,118 @@ pub(super) fn local_mesh<'a>(
         );
     }
     (vertices, triangles)
+}
+
+/// The storey standing at `z` feet, where exactly one does: the building storeys of a model can
+/// share an elevation, and then a stair cell there isn't placed on either with certainty.
+fn storey_at_elevation(model: &IfcModel, z: f64) -> Option<usize> {
+    const ON_STOREY_FEET: f64 = 1e-3;
+    let mut found = model
+        .building_storeys
+        .iter()
+        .enumerate()
+        .filter(|(_, storey)| (storey.elevation_feet - z).abs() <= ON_STOREY_FEET);
+    let (index, _) = found.next()?;
+    found.next().is_none().then_some(index)
+}
+
+/// One legacy sketch stair's saved drawing split by storey, ready to place (#2559).
+struct LegacyStairSplit {
+    /// The cell at the element's own placement: the primitives the element itself draws.
+    own: Range<usize>,
+    /// The other cells, lowest first, each as its own entity after the element.
+    copies: Vec<LegacyStairCopy>,
+}
+
+/// A copy of a legacy sketch stair, drawn from its own storey cell.
+struct LegacyStairCopy {
+    /// How much higher it stands than the element, feet: its cell's origin.
+    shift_feet: f64,
+    /// Its storey in `IfcModel::building_storeys`.
+    storey: usize,
+    /// Its number among the copies, the element being 1: `:2` is the first copy.
+    number: usize,
+    /// Its vertices and triangles, in its own frame.
+    vertices: Vec<[f64; 3]>,
+    triangles: Vec<BrepTriangle>,
+    /// Its render-style runs, by its own primitives.
+    runs: Option<Vec<super::PartRun>>,
+}
+
+/// Split the legacy sketch stair at `index` by storey, where its drawing says it repeats (#2559).
+///
+/// `None`, and the element keeps its whole drawing as before, unless all of these hold: it is an
+/// `IFCSTAIR` the copy pass can write again; its placed cells are symbol instances that cover
+/// every primitive exactly once (`legacy_storey_cells`); the element stands on the storey at its
+/// own placement; every other cell stands on its own storey; and each copy's GlobalId, body and
+/// render-style runs can be made. Clean-room: the saved drawing and the public IFC/Revit data.
+fn legacy_stair_split(
+    model: &IfcModel,
+    index: usize,
+    meshes: &GraphicsMeshes,
+    styles: &BTreeMap<i64, usize>,
+) -> Option<LegacyStairSplit> {
+    let (origin, rotation_radians, storey_index, original_id) = match model.entities.get(index)? {
+        IfcEntity::BuildingElement {
+            ifc_type,
+            location_feet: Some(origin),
+            rotation_radians,
+            storey_index: Some(storey_index),
+            ..
+        } if ifc_type == "IFCSTAIR" => (
+            *origin,
+            *rotation_radians,
+            *storey_index,
+            super::multistory_stairs::legacy_stair_global_id(model, index)?,
+        ),
+        _ => return None,
+    };
+    let cells =
+        super::multistory_stairs::legacy_storey_cells(&meshes.placed, meshes.primitives.len())?;
+    // The element stands on the storey at its own placement, and each copy on the storey it was
+    // drawn on. An elevation a storey can't be told apart at leaves the whole drawing to the
+    // element.
+    if storey_at_elevation(model, origin[2]) != Some(storey_index) {
+        return None;
+    }
+    // The element keeps its own cell's body. A cell that draws no triangle keeps the whole
+    // drawing with the element, as before, instead of leaving the element without a body.
+    let self_primitives = &meshes.primitives[cells.own.clone()];
+    let (_, self_triangles) = local_mesh(self_primitives, origin, rotation_radians);
+    if self_triangles.is_empty() {
+        return None;
+    }
+    let mut copies = Vec::with_capacity(cells.copies.len());
+    for (offset, cell) in cells.copies.iter().enumerate() {
+        let number = offset + 2;
+        let shift_feet = cell.origin[2];
+        let storey = storey_at_elevation(model, origin[2] + shift_feet)?;
+        if storey == storey_index {
+            return None;
+        }
+        super::multistory_stairs::copy_global_id("IFCSTAIR", &original_id, number)?;
+        let primitives = &meshes.primitives[cell.primitives.clone()];
+        let (vertices, triangles) = local_mesh(
+            primitives,
+            [origin[0], origin[1], origin[2] + shift_feet],
+            rotation_radians,
+        );
+        if triangles.is_empty() {
+            return None;
+        }
+        copies.push(LegacyStairCopy {
+            shift_feet,
+            storey,
+            number,
+            vertices,
+            triangles,
+            runs: part_material_runs(primitives, styles),
+        });
+    }
+    Some(LegacyStairSplit {
+        own: cells.own,
+        copies,
+    })
 }
 
 /// What the Saved mesh pass reads beside the elements' ordinary graphics. The
@@ -1253,6 +1371,10 @@ fn attach_impl(
     // transparency is that material's, as the model read it by name.
     let style_materials = part_style_materials(rf, model);
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
+    // #2559: the legacy sketch stairs whose own drawing holds several storeys, by the entity
+    // index of the element and its ElementId, with the copies each stands for. Written after
+    // the pass, once the element is final.
+    let mut legacy_copies: Vec<(usize, u64, LegacyStairCopy)> = Vec::new();
     // The Planting and Entourage candidates (rendered content: trees, shrubs,
     // people) whose detail-3 graphics draw nothing and decoded whole, read
     // again with the rendered-asset reading on (RE-628): their display mesh
@@ -1617,6 +1739,19 @@ fn attach_impl(
             refusals.push((*index, partial));
             return Ok(());
         }
+        // #2559: a legacy sketch stair draws every storey it repeats on in the one element, as
+        // one placed cell each: the element draws its own cell, and its copies are made for the
+        // others once it is final. Where the drawing doesn't say so with certainty, `legacy` is
+        // `None` and the element keeps all of it, as before. A face that failed to decode leaves
+        // no placed cell of its own, so a partial drawing can't be split by counting primitives.
+        let legacy = partial_refusal(&element.meshes, strict)
+            .is_none()
+            .then(|| legacy_stair_split(model, *index, &element.meshes, &style_materials))
+            .flatten();
+        let primitives: &[Primitive] = match &legacy {
+            Some(split) => &element.meshes.primitives[split.own.clone()],
+            None => &element.meshes.primitives,
+        };
         let IfcEntity::BuildingElement {
             ifc_type,
             location_feet: Some(origin),
@@ -1787,6 +1922,15 @@ fn attach_impl(
         let (vertices, triangles) = split.unwrap_or((vertices, triangles));
         report.replaced += 1;
         report.triangles += triangles.len();
+        if let Some(split) = legacy {
+            report.legacy_stairs_split += 1;
+            legacy_copies.extend(
+                split
+                    .copies
+                    .into_iter()
+                    .map(|copy| (*index, element.identity.element_id, copy)),
+            );
+        }
         *solid_shape = Some(SolidShape::TriangulatedFaceSet {
             vertices_feet: vertices,
             triangles,
@@ -1937,6 +2081,34 @@ fn attach_impl(
     shorten_column_box_lengths(model, &column_heights);
     drop_uneven_column_lengths(model, &uneven_columns);
     model.part_materials.extend(part_runs);
+    // #2559: each other storey of a legacy sketch stair becomes a copy of the element as the
+    // passes left it, with its own cell's body and render-style runs. A copy takes the
+    // element's GlobalId, name and property sets as a multistory stair copy does.
+    for (original, element_id, copy) in legacy_copies {
+        let Some(copy_index) = super::multistory_stairs::copy_legacy_stair(
+            model,
+            original,
+            copy.number,
+            copy.shift_feet,
+            copy.storey,
+            element_id,
+        ) else {
+            continue;
+        };
+        if let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+            model.entities.get_mut(copy_index)
+        {
+            *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet: copy.vertices,
+                triangles: copy.triangles.clone(),
+            });
+        }
+        report.legacy_stair_copies += 1;
+        report.triangles += copy.triangles.len();
+        if let Some(runs) = copy.runs {
+            model.part_materials.insert(copy_index, runs);
+        }
+    }
     let moved = add_mesh_volumes(model, &volumes, &members);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
     mesh_outlines::add_areas(model, &floor_shapes);

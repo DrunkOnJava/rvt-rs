@@ -7,7 +7,7 @@
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
 use rvt::RevitFile;
-use rvt::ifc::entities::IfcEntity;
+use rvt::ifc::entities::{IfcEntity, PropertyValue, SolidShape};
 use rvt::ifc::step_writer::write_step;
 use rvt::ifc::{ExportOptions, IfcModel, run_export};
 use std::collections::BTreeMap;
@@ -137,4 +137,307 @@ fn rac_basic_2023_flights_and_landings_are_on_their_stairs_storey() {
         }
     }
     assert_eq!(held, 4);
+}
+
+/// What a legacy sketched `Stairs` exports as: its body in the element's own frame,
+/// where the element stands in the model (feet), and the properties it carries.
+struct LegacyStair {
+    name: String,
+    global_id: String,
+    storey: Option<usize>,
+    origin: [f64; 3],
+    local_lo: [f64; 3],
+    local_hi: [f64; 3],
+    triangles: usize,
+    properties: Vec<(String, PropertyValue)>,
+}
+
+impl LegacyStair {
+    fn property(&self, name: &str) -> Option<&PropertyValue> {
+        self.properties
+            .iter()
+            .find(|(each, _)| each == name)
+            .map(|(_, value)| value)
+    }
+
+    fn world_z(&self) -> (f64, f64) {
+        (
+            self.local_lo[2] + self.origin[2],
+            self.local_hi[2] + self.origin[2],
+        )
+    }
+}
+
+/// Every stair of `model` that draws a body, and the number of flights. A stair
+/// without a triangulated body fails the test rather than counting as zero.
+fn stairs_of(model: &IfcModel) -> (Vec<LegacyStair>, usize) {
+    let mut stairs = Vec::new();
+    let mut flights = 0;
+    for (index, entity) in model.entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            name,
+            storey_index,
+            property_set,
+            location_feet,
+            solid_shape,
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type == "IFCSTAIRFLIGHT" {
+            flights += 1;
+            continue;
+        }
+        if ifc_type != "IFCSTAIR" {
+            continue;
+        }
+        let Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet,
+            triangles,
+        }) = solid_shape
+        else {
+            panic!("{name}: a stair without its triangulated body");
+        };
+        let Some(origin) = *location_feet else {
+            panic!("{name}: a stair without a placement");
+        };
+        let Some(set) = property_set else {
+            panic!("{name}: a stair without properties");
+        };
+        assert!(
+            !vertices_feet.is_empty(),
+            "{name}: a stair without body vertices"
+        );
+        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        for v in vertices_feet {
+            for axis in 0..3 {
+                lo[axis] = lo[axis].min(v[axis]);
+                hi[axis] = hi[axis].max(v[axis]);
+            }
+        }
+        stairs.push(LegacyStair {
+            name: name.clone(),
+            global_id: model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_default(),
+            storey: *storey_index,
+            origin,
+            local_lo: lo,
+            local_hi: hi,
+            triangles: triangles.len(),
+            properties: set
+                .properties
+                .iter()
+                .map(|property| (property.name.clone(), property.value.clone()))
+                .collect(),
+        });
+    }
+    (stairs, flights)
+}
+
+/// Issue #2559: the 2019 RAC advanced sample saves five pre-assembled, sketched
+/// `Stairs` instances with a second storey of copies in `meshes.placed`. Each of
+/// those is one IFCSTAIR body of its own, holding only its storey's primitives.
+/// Flights, landings and stringers are still to come for this kind of stair.
+#[test]
+fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
+    let Some(model) = model("2019-rac_advanced_sample_project.rvt") else {
+        return;
+    };
+    let (stairs, flights) = stairs_of(&model);
+    assert_eq!(
+        flights, 0,
+        "legacy sketched stairs do not draw flights yet (#2559)"
+    );
+    assert_eq!(
+        stairs.len(),
+        10,
+        "five stairs, each drawn at the ground storey and again at the second"
+    );
+    let storeys: Vec<&str> = model
+        .building_storeys
+        .iter()
+        .map(|storey| storey.name.as_str())
+        .collect();
+    assert_eq!(
+        &storeys[..3],
+        ["01 - Entry Level", "02 - Floor", "03 - Floor"]
+    );
+    let base = model.building_storeys[0].elevation_feet;
+    let second = model.building_storeys[1].elevation_feet;
+    let third = model.building_storeys[2].elevation_feet;
+    // 3.8 m: 12.4672 ft per storey.
+    let height = third - second;
+    assert!((second - base - 12.4671916).abs() < 1e-3);
+    assert!((height - 12.4671916).abs() < 1e-3);
+    let triangles = [
+        (172987_u64, 938_usize),
+        (173290, 968),
+        (180746, 968),
+        (181184, 968),
+        (181700, 938),
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+    let mut originals = 0;
+    let mut copies = 0;
+    let mut original_triangles = 0;
+    let mut copy_triangles = 0;
+    for stair in &stairs {
+        assert!(
+            seen.insert(stair.global_id.clone()),
+            "{}: duplicate GlobalId",
+            stair.name
+        );
+        assert_eq!(stair.global_id.len(), 22, "{}: GlobalId", stair.name);
+        let copy = stair.name.ends_with(":2");
+        let stem = stair.name.strip_suffix(":2").unwrap_or(&stair.name);
+        let (prefix, suffix) = stem.rsplit_once(':').expect("the ElementId suffix");
+        assert_eq!(prefix, "Stair:150mm max riser 300mm tread");
+        let id: u64 = suffix.parse().expect("a numeric ElementId");
+        let expected = triangles
+            .iter()
+            .find(|(each, _)| *each == id)
+            .map(|(_, count)| *count);
+        assert_eq!(Some(stair.triangles), expected, "{}: triangles", stair.name);
+
+        let (storey, bottom, top) = if copy {
+            (1, second, third)
+        } else {
+            (0, base, second)
+        };
+        assert_eq!(stair.storey, Some(storey), "{}: storey", stair.name);
+        assert!(
+            stair.local_lo[2].abs() < 1e-4,
+            "{}: body starts at its own origin",
+            stair.name
+        );
+        assert!(
+            (stair.local_hi[2] - height).abs() < 1e-4,
+            "{}: body is one storey high, not {:.4} ft",
+            stair.name,
+            stair.local_hi[2]
+        );
+        assert!(
+            (stair.origin[2] - bottom).abs() < 1e-3,
+            "{}: base at {:.4} ft, expected {bottom:.4}",
+            stair.name,
+            stair.origin[2]
+        );
+        let (world_lo, world_hi) = stair.world_z();
+        assert!(
+            (world_lo - bottom).abs() < 1e-3 && (world_hi - top).abs() < 1e-3,
+            "{}: body spans {world_lo:.4}..{world_hi:.4} ft world, expected {bottom:.4}..{top:.4}",
+            stair.name
+        );
+        assert!(
+            matches!(
+                stair.property("BodySource"),
+                Some(PropertyValue::Text(source)) if source == "saved_graphics_mesh"
+            ),
+            "{}: BodySource",
+            stair.name
+        );
+        assert!(
+            matches!(
+                stair.property("RevitClass"),
+                Some(PropertyValue::Text(class)) if class == "Stairs"
+            ),
+            "{}: RevitClass",
+            stair.name
+        );
+        assert!(
+            matches!(
+                stair.property("SourceStream"),
+                Some(PropertyValue::Text(stream)) if stream == "Partitions/6"
+            ),
+            "{}: SourceStream",
+            stair.name
+        );
+
+        let copy_of = stair.property("MultistoryCopyOf");
+        if copy {
+            let original = stairs
+                .iter()
+                .find(|each| each.name == stem)
+                .expect("the original of a copy");
+            assert!(
+                matches!(copy_of, Some(PropertyValue::Integer(value)) if *value == id as i64),
+                "{}: MultistoryCopyOf should name {id}",
+                stair.name
+            );
+            // The record's own properties come over whole; the copy marker is
+            // the only addition, as for a stair Revit itself saves copied.
+            assert_eq!(stair.properties.len(), original.properties.len() + 1);
+            for (name, value) in &original.properties {
+                let copied = stair
+                    .property(name)
+                    .unwrap_or_else(|| panic!("{}: lacks property {name}", stair.name));
+                assert_eq!(
+                    serde_json::to_string(value).unwrap(),
+                    serde_json::to_string(copied).unwrap(),
+                    "{}: property {name}",
+                    stair.name
+                );
+            }
+            // The same cell at the next storey: same footprint and placement
+            // in XY, same local body, its own GlobalId.
+            for axis in 0..2 {
+                assert!((stair.origin[axis] - original.origin[axis]).abs() < 1e-6);
+                assert!((stair.local_lo[axis] - original.local_lo[axis]).abs() < 1e-6);
+                assert!((stair.local_hi[axis] - original.local_hi[axis]).abs() < 1e-6);
+            }
+            assert!((stair.origin[2] - original.origin[2] - height).abs() < 1e-3);
+            assert_ne!(stair.global_id, original.global_id);
+            copies += 1;
+            copy_triangles += stair.triangles;
+        } else {
+            assert!(
+                copy_of.is_none(),
+                "{}: an original has no copy marker",
+                stair.name
+            );
+            originals += 1;
+            original_triangles += stair.triangles;
+        }
+    }
+    assert_eq!(originals, 5);
+    assert_eq!(copies, 5);
+    assert_eq!(original_triangles, 4780);
+    assert_eq!(copy_triangles, 4780);
+    assert_eq!(original_triangles + copy_triangles, 9560);
+}
+
+/// Issue #2559 only touches pre-2024 sketched stairs. The assembled stairs of
+/// the 2022 and 2024 RAC advanced saves still contain their flights and keep
+/// their body-less stair elements and railings.
+#[test]
+fn rac_advanced_2022_and_2024_assembled_stairs_are_unchanged() {
+    for file in [
+        "2022-racadvancedsampleproject.rvt",
+        "2024-racadvancedsampleproject.rvt",
+    ] {
+        let Some(model) = model(file) else {
+            continue;
+        };
+        let mut stairs = 0;
+        let mut flights = 0;
+        let mut railings = 0;
+        for entity in &model.entities {
+            let IfcEntity::BuildingElement { ifc_type, .. } = entity else {
+                continue;
+            };
+            match ifc_type.as_str() {
+                "IFCSTAIR" => stairs += 1,
+                "IFCSTAIRFLIGHT" => flights += 1,
+                "IFCRAILING" => railings += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((stairs, flights, railings), (10, 20, 35), "{file}");
+    }
 }
