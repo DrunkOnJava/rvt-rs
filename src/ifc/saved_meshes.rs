@@ -2092,7 +2092,7 @@ fn attach_impl(
             ifc_type,
             location_feet: Some(origin),
             rotation_radians,
-            storey_index: Some(storey),
+            storey_index,
             solid_shape,
             property_set: Some(set),
             ..
@@ -2113,7 +2113,10 @@ fn attach_impl(
                 .iter()
                 .all(|drawing| drawing.index != *index)
         {
-            if let Some(&stair_id) = railing_stairs.get(&element.identity.element_id) {
+            if let (Some(&stair_id), Some(storey)) = (
+                railing_stairs.get(&element.identity.element_id),
+                *storey_index,
+            ) {
                 if let Some(cells) = super::multistory_stairs::legacy_railing_cells(
                     &element.meshes.placed,
                     element.meshes.primitives.len(),
@@ -2140,7 +2143,7 @@ fn attach_impl(
                                 stair_id,
                                 origin: *origin,
                                 rotation_radians: *rotation_radians,
-                                storey: *storey,
+                                storey,
                                 own_primitives,
                                 copies,
                             });
