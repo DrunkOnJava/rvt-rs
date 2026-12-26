@@ -219,6 +219,10 @@ pub struct SavedMeshReport {
     pub legacy_stairs_split: usize,
     /// Storey copies those stairs added to the model.
     pub legacy_stair_copies: usize,
+    /// Legacy stair railings whose one drawing held several storeys, split by storey (#2559).
+    pub legacy_railings_split: usize,
+    /// Storey copies those railings added to the model.
+    pub legacy_railing_copies: usize,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -700,6 +704,273 @@ fn legacy_stair_split(
         own: cells.own,
         copies,
     })
+}
+
+/// The own-storey drawing of one legacy sketch stair railing, with the pieces its copies draw
+/// (#2559). Taken while the railing's full drawing is still its body; applied once every pass
+/// has finished, after the legacy stair it belongs to has been split by storey.
+struct LegacyRailingDrawing {
+    /// The railing's entity index.
+    index: usize,
+    /// The stair's ElementId its record names (`BaseRailing.m_stairsId`).
+    stair_id: u64,
+    /// Where the railing's own cell is placed, feet.
+    origin: [f64; 3],
+    /// The railing's rotation about the vertical.
+    rotation_radians: Option<f64>,
+    /// The railing's own storey index.
+    storey: usize,
+    /// The primitives of the railing's own storey cell.
+    own_primitives: Vec<Primitive>,
+    /// Each other storey: its rise above the element's placement, feet, and its primitives.
+    copies: Vec<(f64, Vec<Primitive>)>,
+}
+
+/// One body made from a legacy railing storey cell.
+struct LegacyRailingBody {
+    vertices: Vec<[f64; 3]>,
+    triangles: Vec<BrepTriangle>,
+    runs: Option<Vec<super::PartRun>>,
+}
+
+/// Make one storey cell's body, in the cell's own frame, from its primitives (#2559).
+fn legacy_railing_body(
+    primitives: &[Primitive],
+    placement: [f64; 3],
+    rotation_radians: Option<f64>,
+    styles: &BTreeMap<i64, usize>,
+) -> Option<LegacyRailingBody> {
+    let runs = part_material_runs(primitives, styles);
+    // As for the stair's own body, faces split into regions of other materials are drawn by
+    // those regions alone when the body has runs.
+    let (vertices, triangles) = match &runs {
+        Some(runs) if primitives.iter().any(|face| !face.regions.is_empty()) => {
+            let (vertices, triangles) = local_mesh(parts(primitives), placement, rotation_radians);
+            let total: usize = runs.iter().map(|run| run.triangles).sum();
+            if triangles.len() != total {
+                return None;
+            }
+            (vertices, triangles)
+        }
+        _ => local_mesh(primitives, placement, rotation_radians),
+    };
+    if triangles.is_empty() {
+        return None;
+    }
+    Some(LegacyRailingBody {
+        vertices,
+        triangles,
+        runs,
+    })
+}
+
+/// The primitives at `ranges` of a railing drawing, where they are non-empty.
+fn legacy_railing_primitives(
+    primitives: &[Primitive],
+    ranges: &[Range<usize>],
+) -> Option<Vec<Primitive>> {
+    let mut out = Vec::new();
+    for range in ranges {
+        let piece = primitives.get(range.clone())?;
+        if piece.is_empty() {
+            return None;
+        }
+        out.extend(piece.iter().cloned());
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The one `IFCSTAIR` on `storey` whose ElementId is `stair_id`, where there is exactly one.
+fn stair_on_storey(model: &IfcModel, stair_id: u64, storey: usize) -> Option<usize> {
+    let tag = stair_id.to_string();
+    let mut found = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid,
+                storey_index,
+                ..
+            } if ifc_type == "IFCSTAIR"
+                && type_guid.as_deref() == Some(tag.as_str())
+                && *storey_index == Some(storey) =>
+            {
+                Some(index)
+            }
+            _ => None,
+        });
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+/// Add `part` to the aggregate of `whole`, making that aggregate where the stair has none yet.
+fn aggregate_stair_part(model: &mut IfcModel, whole: usize, part: usize) {
+    let aggregate = model.entities.iter_mut().find_map(|entity| match entity {
+        IfcEntity::Aggregate {
+            whole: aggregate_whole,
+            parts,
+        } if *aggregate_whole == whole => Some(parts),
+        _ => None,
+    });
+    match aggregate {
+        Some(parts) => {
+            if !parts.contains(&part) {
+                parts.push(part);
+            }
+        }
+        None => model.entities.push(IfcEntity::Aggregate {
+            whole,
+            parts: vec![part],
+        }),
+    }
+}
+
+/// A body and placement for one copy of a legacy railing, ready to write (#2559).
+struct PendingLegacyRailing {
+    stair_index: usize,
+    body: LegacyRailingBody,
+    prepared: super::multistory_stairs::LegacyCopy,
+}
+
+/// Split the legacy stair railings in `drawings` by storey and aggregate each storey's railing
+/// under that storey's `IFCSTAIR` (#2559).
+///
+/// A railing is only split when the legacy stair its record names was split by storey, the
+/// railing's own storey has exactly one such stair, and every other height lands on exactly one
+/// other storey with its own such stair, a body, and a free GlobalId. Otherwise the railing
+/// keeps its whole drawing and stays a plain element of its storey, as before.
+fn split_legacy_railings(
+    model: &mut IfcModel,
+    styles: &BTreeMap<i64, usize>,
+    drawings: Vec<LegacyRailingDrawing>,
+    split_stairs: &BTreeSet<u64>,
+    report: &mut SavedMeshReport,
+) {
+    // Names and GlobalIds of the railing copies already written in this pass, so no two share
+    // one.
+    let mut reserved: Vec<(String, String)> = Vec::new();
+    for drawing in drawings {
+        if !split_stairs.contains(&drawing.stair_id) {
+            continue;
+        }
+        let Some(own_body) = legacy_railing_body(
+            &drawing.own_primitives,
+            drawing.origin,
+            drawing.rotation_radians,
+            styles,
+        ) else {
+            continue;
+        };
+        let Some(base_elevation) = model
+            .building_storeys
+            .get(drawing.storey)
+            .map(|storey| storey.elevation_feet)
+            .filter(|elevation| elevation.is_finite())
+        else {
+            continue;
+        };
+        let Some(own_stair) = stair_on_storey(model, drawing.stair_id, drawing.storey) else {
+            continue;
+        };
+        let mut plan: Vec<PendingLegacyRailing> = Vec::new();
+        let mut storeys = BTreeSet::new();
+        let mut reliable = true;
+        for (offset, (shift, primitives)) in drawing.copies.iter().enumerate() {
+            let number = offset + 2;
+            let Some(storey) = storey_at_elevation(model, base_elevation + shift) else {
+                reliable = false;
+                break;
+            };
+            if storey == drawing.storey || !storeys.insert(storey) {
+                reliable = false;
+                break;
+            }
+            let Some(stair_index) = stair_on_storey(model, drawing.stair_id, storey) else {
+                reliable = false;
+                break;
+            };
+            let shifted = [
+                drawing.origin[0],
+                drawing.origin[1],
+                drawing.origin[2] + shift,
+            ];
+            let Some(body) =
+                legacy_railing_body(primitives, shifted, drawing.rotation_radians, styles)
+            else {
+                reliable = false;
+                break;
+            };
+            let Some(mut prepared) = super::multistory_stairs::prepare_legacy_railing(
+                model,
+                drawing.index,
+                number,
+                *shift,
+                storey,
+                drawing.stair_id,
+                &reserved,
+            ) else {
+                reliable = false;
+                break;
+            };
+            prepared.set_body_source(SAVED_MESH_BODY_SOURCE);
+            plan.push(PendingLegacyRailing {
+                stair_index,
+                body,
+                prepared,
+            });
+        }
+        if !reliable || plan.is_empty() {
+            continue;
+        }
+        // Every check that could refuse a part of this railing has passed; only now change the
+        // original, so a refused copy cannot leave it with half a drawing.
+        let original_triangles = match model.entities.get(drawing.index) {
+            Some(IfcEntity::BuildingElement {
+                solid_shape: Some(SolidShape::TriangulatedFaceSet { triangles, .. }),
+                ..
+            }) => triangles.len(),
+            _ => 0,
+        };
+        let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+            model.entities.get_mut(drawing.index)
+        else {
+            continue;
+        };
+        *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet: own_body.vertices,
+            triangles: own_body.triangles.clone(),
+        });
+        report.legacy_railings_split += 1;
+        report.triangles =
+            report.triangles.saturating_sub(original_triangles) + own_body.triangles.len();
+        model.part_materials.remove(&drawing.index);
+        if let Some(runs) = own_body.runs {
+            model.part_materials.insert(drawing.index, runs);
+        }
+        aggregate_stair_part(model, own_stair, drawing.index);
+        for copy in plan {
+            let name = copy.prepared.name().to_string();
+            let global_id = copy.prepared.global_id().to_string();
+            let copy_index = super::multistory_stairs::write_legacy_stair(model, copy.prepared);
+            if let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+                model.entities.get_mut(copy_index)
+            {
+                *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+                    vertices_feet: copy.body.vertices,
+                    triangles: copy.body.triangles.clone(),
+                });
+            }
+            report.legacy_railing_copies += 1;
+            report.triangles += copy.body.triangles.len();
+            if let Some(runs) = copy.body.runs {
+                model.part_materials.insert(copy_index, runs);
+            }
+            aggregate_stair_part(model, copy.stair_index, copy_index);
+            reserved.push((name, global_id));
+        }
+    }
 }
 
 /// What the Saved mesh pass reads beside the elements' ordinary graphics. The
@@ -1388,6 +1659,38 @@ fn attach_impl(
     // index of the element and its ElementId, with the copies each stands for. Written after
     // the pass, once the element is final.
     let mut legacy_copies: Vec<LegacyStairCopy> = Vec::new();
+    // #2559: a legacy sketch stair's railings draw every storey the stair repeats on in one
+    // element too, and their raw `BaseRailing.m_stairsId` names that stair. The sketch stair is
+    // not carried by product parts, so read the link here from the same raw record the parts
+    // path uses. A railing whose record names one of its stair's components is not aggregated.
+    let railing_ids: BTreeSet<u64> = by_id
+        .iter()
+        .filter_map(|(id, indices)| {
+            indices
+                .iter()
+                .any(|index| {
+                    matches!(
+                        model.entities.get(*index),
+                        Some(IfcEntity::BuildingElement { ifc_type, .. })
+                            if ifc_type == "IFCRAILING"
+                    )
+                })
+                .then_some(*id)
+        })
+        .collect();
+    let railing_stairs: BTreeMap<u64, u64> = if railing_ids.is_empty()
+        || !crate::native_stairs::LEGACY_RAILING_STAIR_REVIT_VERSIONS.contains(&release)
+    {
+        BTreeMap::new()
+    } else {
+        // Only the raw `BaseRailing.m_stairsId` link is read; a refusal leaves the whole
+        // drawing with its own storey, as before.
+        crate::native_stairs::legacy_railing_stairs(rf, &railing_ids).unwrap_or_default()
+    };
+    // Legacy railings whose own storey cell was read, each to be split after the pass.
+    let mut legacy_railings: Vec<LegacyRailingDrawing> = Vec::new();
+    // ElementIds of the legacy stairs this pass split by storey; only their railings split.
+    let mut legacy_stair_ids: BTreeSet<u64> = BTreeSet::new();
     // The Planting and Entourage candidates (rendered content: trees, shrubs,
     // people) whose detail-3 graphics draw nothing and decoded whole, read
     // again with the rendered-asset reading on (RE-628): their display mesh
@@ -1789,6 +2092,7 @@ fn attach_impl(
             ifc_type,
             location_feet: Some(origin),
             rotation_radians,
+            storey_index: Some(storey),
             solid_shape,
             property_set: Some(set),
             ..
@@ -1800,6 +2104,50 @@ fn attach_impl(
         if triangles.is_empty() {
             refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
             return Ok(());
+        }
+        // #2559: a legacy sketch stair railing whose raw record names a legacy sketch stair
+        // draws all its storeys in one element too. Keep its cell ranges now; it is split and
+        // aggregated after the pass, beside the stair's own storey copies.
+        if legacy.is_none()
+            && legacy_railings
+                .iter()
+                .all(|drawing| drawing.index != *index)
+        {
+            if let Some(&stair_id) = railing_stairs.get(&element.identity.element_id) {
+                if let Some(cells) = super::multistory_stairs::legacy_railing_cells(
+                    &element.meshes.placed,
+                    element.meshes.primitives.len(),
+                ) {
+                    if let Some(own_primitives) =
+                        legacy_railing_primitives(&element.meshes.primitives, &cells.own)
+                    {
+                        let copies: Vec<(f64, Vec<Primitive>)> = cells
+                            .copies
+                            .iter()
+                            .filter_map(|cell| {
+                                Some((
+                                    cell.origin[2],
+                                    legacy_railing_primitives(
+                                        &element.meshes.primitives,
+                                        &cell.primitives,
+                                    )?,
+                                ))
+                            })
+                            .collect();
+                        if copies.len() == cells.copies.len() {
+                            legacy_railings.push(LegacyRailingDrawing {
+                                index: *index,
+                                stair_id,
+                                origin: *origin,
+                                rotation_radians: *rotation_radians,
+                                storey: *storey,
+                                own_primitives,
+                                copies,
+                            });
+                        }
+                    }
+                }
+            }
         }
         // #2424: a site element's saved graphics can be a family of
         // annotated model lines. Its sampled curves are turned into the
@@ -1957,6 +2305,7 @@ fn attach_impl(
         report.triangles += triangles.len();
         if let Some(split) = legacy {
             report.legacy_stairs_split += 1;
+            legacy_stair_ids.insert(element.identity.element_id);
             legacy_copies.extend(split.copies);
         }
         *solid_shape = Some(SolidShape::TriangulatedFaceSet {
@@ -2134,6 +2483,13 @@ fn attach_impl(
             model.part_materials.insert(copy_index, runs);
         }
     }
+    split_legacy_railings(
+        model,
+        &style_materials,
+        legacy_railings,
+        &legacy_stair_ids,
+        &mut report,
+    );
     let moved = add_mesh_volumes(model, &volumes, &members);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
     mesh_outlines::add_areas(model, &floor_shapes);
@@ -4863,5 +5219,248 @@ mod tests {
         assert!(partial_refusal(&meshes, false).is_some());
         let clean = two_cells();
         assert!(partial_refusal(&clean, false).is_none());
+    }
+
+    fn railing_entity(tag: &str, storey: usize, location: [f64; 3]) -> IfcEntity {
+        let mut entity = stair(
+            "Railing:900mm Pipe:173057",
+            Some(tag),
+            Some(storey),
+            location,
+        );
+        if let IfcEntity::BuildingElement {
+            ifc_type,
+            solid_shape,
+            ..
+        } = &mut entity
+        {
+            *ifc_type = "IFCRAILING".to_string();
+            // The whole drawing before this slice: both storeys' triangles in one body.
+            *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet: vec![
+                    [0.0, 0.0, 0.5],
+                    [1.0, 0.0, 0.5],
+                    [0.0, 1.0, 1.5],
+                    [0.0, 0.0, 12.5],
+                    [1.0, 0.0, 12.5],
+                    [0.0, 1.0, 13.5],
+                ],
+                triangles: vec![BrepTriangle(0, 1, 2), BrepTriangle(3, 4, 5)],
+            });
+        }
+        entity
+    }
+
+    fn legacy_railing_drawing() -> LegacyRailingDrawing {
+        LegacyRailingDrawing {
+            index: 1,
+            stair_id: 42,
+            origin: [0.0, 0.0, 0.0],
+            rotation_radians: None,
+            storey: 0,
+            own_primitives: vec![triangle(
+                7,
+                STYLE_FINISH,
+                [[0.0, 0.0, 0.5], [1.0, 0.0, 0.5], [0.0, 1.0, 1.5]],
+            )],
+            copies: vec![(
+                12.0,
+                vec![triangle(
+                    7,
+                    STYLE_FINISH,
+                    [[0.0, 0.0, 12.5], [1.0, 0.0, 12.5], [0.0, 1.0, 13.5]],
+                )],
+            )],
+        }
+    }
+
+    fn legacy_railing_model() -> IfcModel {
+        let mut model = IfcModel {
+            building_storeys: storeys(&[0.0, 12.0]),
+            ..IfcModel::default()
+        };
+        model
+            .entities
+            .push(stair("Stair", Some("42"), Some(0), [0.0, 0.0, 0.0]));
+        model
+            .entities
+            .push(railing_entity("173057", 0, [0.0, 0.0, 0.0]));
+        model
+            .entities
+            .push(stair("Stair:2", Some("42"), Some(1), [0.0, 0.0, 12.0]));
+        model.global_ids.elements.insert(0, "G-STAIR".to_string());
+        model.global_ids.elements.insert(1, "G-RAILING".to_string());
+        model.global_ids.elements.insert(
+            2,
+            super::super::multistory_stairs::copy_global_id("IFCSTAIR", "G-STAIR", 2).unwrap(),
+        );
+        model
+    }
+
+    fn aggregates_of_railings(model: &IfcModel) -> Vec<(usize, Vec<usize>)> {
+        model
+            .entities
+            .iter()
+            .filter_map(|entity| match entity {
+                IfcEntity::Aggregate { whole, parts }
+                    if parts.iter().all(|&part| {
+                        matches!(
+                            &model.entities[part],
+                            IfcEntity::BuildingElement { ifc_type, .. } if ifc_type == "IFCRAILING"
+                        )
+                    }) =>
+                {
+                    Some((*whole, parts.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn legacy_stair_railing_splits_by_storey_and_aggregates_under_each_storey_stair() {
+        let mut model = legacy_railing_model();
+        let mut report = SavedMeshReport {
+            // The pass wrote and counted the whole railing drawing before the split.
+            triangles: 2,
+            ..SavedMeshReport::default()
+        };
+        split_legacy_railings(
+            &mut model,
+            &styles(),
+            vec![legacy_railing_drawing()],
+            &BTreeSet::from([42]),
+            &mut report,
+        );
+        assert_eq!(report.legacy_railings_split, 1);
+        assert_eq!(report.legacy_railing_copies, 1);
+        assert_eq!(
+            report.triangles, 2,
+            "one own triangle plus one copy triangle"
+        );
+        // The original keeps its index, name and storey and draws only its own cell's body.
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            name,
+            type_guid,
+            storey_index,
+            solid_shape,
+            ..
+        } = &model.entities[1]
+        else {
+            panic!("the original is a building element");
+        };
+        assert_eq!(ifc_type, "IFCRAILING");
+        assert_eq!(name, "Railing:900mm Pipe:173057");
+        assert_eq!(type_guid.as_deref(), Some("173057"));
+        assert_eq!(*storey_index, Some(0));
+        let Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet,
+            triangles,
+        }) = solid_shape
+        else {
+            panic!("the original's own cell is its body");
+        };
+        assert_eq!(triangles.len(), 1);
+        assert_eq!(
+            vertices_feet,
+            &vec![[0.0, 0.0, 0.5], [1.0, 0.0, 0.5], [0.0, 1.0, 1.5]]
+        );
+        // The copy rises by the cell height, keeps the name and Tag, and names its stair.
+        // Each stair's aggregate and each storey's railing copy is one more entity.
+        let copy_index = model
+            .entities
+            .iter()
+            .position(|entity| {
+                matches!(entity, IfcEntity::BuildingElement { name, storey_index: Some(1), .. }
+                    if name == "Railing:900mm Pipe:173057")
+            })
+            .expect("the upper storey has a railing copy");
+        assert_eq!(model.entities.len(), 6);
+        let copy_id =
+            super::super::multistory_stairs::copy_global_id("IFCRAILING", "G-RAILING", 2).unwrap();
+        assert_eq!(model.global_ids.elements.get(&copy_index), Some(&copy_id));
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            name,
+            type_guid,
+            storey_index,
+            location_feet,
+            property_set,
+            solid_shape,
+            ..
+        } = &model.entities[copy_index]
+        else {
+            panic!("the copy is a building element");
+        };
+        assert_eq!(ifc_type, "IFCRAILING");
+        assert_eq!(name, "Railing:900mm Pipe:173057");
+        assert_eq!(type_guid.as_deref(), Some("173057"));
+        assert_eq!(*storey_index, Some(1));
+        assert_eq!(location_feet.unwrap(), [0.0, 0.0, 12.0]);
+        assert!(
+            property_set
+                .as_ref()
+                .unwrap()
+                .properties
+                .iter()
+                .any(|property| {
+                    property.name == super::super::multistory_stairs::MULTISTORY_COPY_PROPERTY
+                        && matches!(property.value, PropertyValue::Integer(value) if value == 42)
+                })
+        );
+        let Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet,
+            triangles,
+        }) = solid_shape
+        else {
+            panic!("the copy's own cell is its body");
+        };
+        assert_eq!(triangles.len(), 1);
+        assert_eq!(
+            vertices_feet,
+            &vec![[0.0, 0.0, 0.5], [1.0, 0.0, 0.5], [0.0, 1.0, 1.5]]
+        );
+        // Each railing is aggregated under its own storey's stair, which carries the same Tag.
+        assert_eq!(
+            aggregates_of_railings(&model),
+            vec![(0, vec![1]), (2, vec![copy_index])]
+        );
+    }
+
+    #[test]
+    fn legacy_railing_stays_whole_when_its_storeys_stair_is_not_split() {
+        let mut model = legacy_railing_model();
+        let before = json(&model.entities);
+        let mut report = SavedMeshReport {
+            triangles: 2,
+            ..SavedMeshReport::default()
+        };
+        // The stair was not split by storey (e.g. the pass refused it): the railing stays put.
+        split_legacy_railings(
+            &mut model,
+            &styles(),
+            vec![legacy_railing_drawing()],
+            &BTreeSet::new(),
+            &mut report,
+        );
+        assert_eq!(json(&model.entities), before);
+        assert_eq!(report.legacy_railings_split, 0);
+        assert_eq!(report.legacy_railing_copies, 0);
+        assert_eq!(report.triangles, 2);
+        // A split stair, but no stair on the railing's copy storey: nothing changes either.
+        let mut no_target = legacy_railing_model();
+        no_target.entities.remove(2);
+        let before = json(&no_target.entities);
+        split_legacy_railings(
+            &mut no_target,
+            &styles(),
+            vec![legacy_railing_drawing()],
+            &BTreeSet::from([42]),
+            &mut report,
+        );
+        assert_eq!(json(&no_target.entities), before);
+        assert_eq!(report.legacy_railings_split, 0);
+        assert_eq!(report.legacy_railing_copies, 0);
     }
 }

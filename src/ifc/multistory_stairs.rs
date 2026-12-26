@@ -621,6 +621,98 @@ pub(super) fn legacy_storey_cells(
     Some(LegacyCells { own, copies })
 }
 
+/// A legacy sketch stair railing's own drawing, split by storey height (#2559).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct LegacyRailingCells {
+    /// The primitives drawn at the element's own placement.
+    pub own: Vec<Range<usize>>,
+    /// The other heights, lowest first.
+    pub copies: Vec<LegacyRailingCell>,
+}
+
+/// One other storey height of a legacy stair railing's drawing.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct LegacyRailingCell {
+    /// Where the cell stands from the element's own placement, feet: only a rise.
+    pub origin: [f64; 3],
+    /// The cell's primitives, by their index in the drawing's.
+    pub primitives: Vec<Range<usize>>,
+}
+
+/// Split a legacy sketch stair railing's placed drawing by storey height (#2559).
+///
+/// Unlike a legacy stair, the railing's `placed` interleaves empty placements between the
+/// placements that draw its faces, and ends in one. Those empty placements are skipped, the
+/// rest must cover every primitive exactly once in order, every cell must be a symbol instance
+/// straight above the element's own placement, and the cells must fall at two or more distinct
+/// heights with exactly one at the element's own height. `None` in doubt: the railing keeps its
+/// whole drawing, as before.
+pub(super) fn legacy_railing_cells(
+    placed: &[(Option<Placed>, usize)],
+    primitives: usize,
+) -> Option<LegacyRailingCells> {
+    if primitives == 0 {
+        return None;
+    }
+    let mut cells: Vec<(Placed, Range<usize>)> = Vec::new();
+    let mut symbol: Option<u64> = None;
+    let mut before = 0usize;
+    for &(one, end) in placed {
+        if end < before || end > primitives {
+            return None;
+        }
+        if end == before {
+            // A placement that draws no face, between or after the drawn ones.
+            continue;
+        }
+        let one = one.filter(|one| one.symbol.is_some())?;
+        let symbol_now = one.symbol?;
+        if symbol.is_some_and(|first| first != symbol_now) {
+            return None;
+        }
+        symbol = Some(symbol_now);
+        if !one.origin.iter().all(|coordinate| coordinate.is_finite())
+            || one.origin[0].abs() > SAME_CELL_FEET
+            || one.origin[1].abs() > SAME_CELL_FEET
+        {
+            return None;
+        }
+        cells.push((one, before..end));
+        before = end;
+    }
+    if before != primitives || cells.len() < 2 {
+        return None;
+    }
+    // Group the cells by height. The saved drawing repeats the railing storey by storey at the
+    // same plan; cells at the same height are pieces of one storey's drawing.
+    cells.sort_by(|a, b| a.0.origin[2].total_cmp(&b.0.origin[2]));
+    let mut groups: Vec<(f64, Vec<(Placed, Range<usize>)>)> = Vec::new();
+    for (one, range) in cells {
+        match groups.last_mut() {
+            Some((height, group)) if (one.origin[2] - *height).abs() <= SAME_CELL_FEET => {
+                group.push((one, range));
+            }
+            _ => groups.push((one.origin[2], vec![(one, range)])),
+        }
+    }
+    let own_at = groups
+        .iter()
+        .position(|(height, _)| height.abs() <= SAME_CELL_FEET)?;
+    if groups.len() < 2 {
+        return None;
+    }
+    let own = groups.remove(own_at).1;
+    let own = own.into_iter().map(|(_, range)| range).collect();
+    let copies = groups
+        .into_iter()
+        .map(|(height, group)| LegacyRailingCell {
+            origin: [group[0].0.origin[0], group[0].0.origin[1], height],
+            primitives: group.into_iter().map(|(_, range)| range).collect(),
+        })
+        .collect();
+    Some(LegacyRailingCells { own, copies })
+}
+
 /// A copy of a legacy sketch stair, made ready before the model changes (#2559).
 ///
 /// Unlike a stair carried by parts, a legacy stair is one whole entity on each storey: its copy
@@ -791,6 +883,102 @@ pub(super) fn legacy_stair_global_id(model: &IfcModel, index: usize) -> Option<S
         return None;
     };
     if ifc_type != "IFCSTAIR" || not_movable(model, index) {
+        return None;
+    }
+    model.global_ids.elements.get(&index).cloned()
+}
+
+/// Prepare the copy `number` of the legacy stair railing at `index` for another `storey` (#2559),
+/// moved up by `shift_feet`, without adding it to `model`. `original_stair` is the stair's
+/// ElementId its record names.
+///
+/// A railing copy keeps its original's name (Revit repeats it on every storey) and property
+/// sets, gains `MultistoryCopyOf` naming the stair, rises in place, and takes a deterministic
+/// GlobalId from the original's and `number`. (Revit's 2019 legacy-stair export gives its
+/// storey-specific railing children GlobalIds that no known hash key reproduces; these copies
+/// are therefore stable and unique but not byte-identical to the oracle in GlobalId.) `reserved`
+/// holds the names and GlobalIds of copies already prepared in this pass; only the GlobalIds
+/// matter here because Revit repeats a railing's name on every storey. `None` where the original
+/// can't be copied as a whole, or where the copy's GlobalId would repeat one the model or an
+/// earlier copy already has.
+pub(super) fn prepare_legacy_railing(
+    model: &IfcModel,
+    index: usize,
+    number: usize,
+    shift_feet: f64,
+    storey: usize,
+    original_stair: u64,
+    reserved: &[(String, String)],
+) -> Option<LegacyCopy> {
+    if number < 2 || !shift_feet.is_finite() {
+        return None;
+    }
+    if storey >= model.building_storeys.len() {
+        return None;
+    }
+    let original_stair = i64::try_from(original_stair).ok()?;
+    let original_global_id = legacy_railing_global_id(model, index)?;
+    let mut copy = model.entities.get(index)?.clone();
+    let IfcEntity::BuildingElement {
+        ifc_type,
+        name,
+        storey_index,
+        location_feet,
+        property_set,
+        ..
+    } = &mut copy
+    else {
+        return None;
+    };
+    if ifc_type != "IFCRAILING" {
+        return None;
+    }
+    let location = location_feet.as_mut()?;
+    location[2] += shift_feet;
+    if !location[2].is_finite() {
+        return None;
+    }
+    *storey_index = Some(storey);
+    let global_id = copy_global_id("IFCRAILING", &original_global_id, number)?;
+    if global_id_taken(model, &global_id) || reserved.iter().any(|(_, id)| *id == global_id) {
+        return None;
+    }
+    let set = property_set.as_mut()?;
+    set.properties.push(Property {
+        name: MULTISTORY_COPY_PROPERTY.to_string(),
+        value: PropertyValue::Integer(original_stair),
+    });
+    let copy_name = name.clone();
+    let property_sets: Vec<PropertySet> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::ElementPropertySet { element, set } if *element == index => {
+                Some(set.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    Some(LegacyCopy {
+        entity: copy,
+        name: copy_name,
+        global_id,
+        property_sets,
+    })
+}
+
+/// The GlobalId of the legacy stair railing at `index`, where it can be copied as a whole.
+pub(super) fn legacy_railing_global_id(model: &IfcModel, index: usize) -> Option<String> {
+    let IfcEntity::BuildingElement {
+        ifc_type,
+        location_feet: Some(_),
+        property_set: Some(_),
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    if ifc_type != "IFCRAILING" || not_movable(model, index) {
         return None;
     }
     model.global_ids.elements.get(&index).cloned()
@@ -1130,5 +1318,166 @@ mod tests {
         assert!(prepare_legacy_stair(&model, 3, 2, 10.0, 9, 200, &[]).is_none());
         assert!(prepare_legacy_stair(&model, 3, 1, 10.0, 1, 200, &[]).is_none());
         assert!(prepare_legacy_stair(&model, 3, 2, f64::NAN, 1, 200, &[]).is_none());
+    }
+
+    #[test]
+    fn legacy_railing_cells_skip_empty_placements_and_group_cells_by_height() {
+        let upper = Placed {
+            symbol: Some(7),
+            origin: [0.0, 0.0, 12.0],
+        };
+        let own = Placed {
+            symbol: Some(7),
+            origin: [0.0, 0.0, 0.0],
+        };
+        // The railing's placed list interleaves empty placements between the drawn cells.
+        let placed = vec![
+            (Some(upper), 3),
+            (None, 3),
+            (Some(upper), 5),
+            (Some(own), 8),
+            (None, 8),
+            (Some(own), 10),
+            (None, 10),
+        ];
+        let cells = legacy_railing_cells(&placed, 10).expect("two storey heights are a split");
+        assert_eq!(cells.own, vec![5..8, 8..10]);
+        assert_eq!(cells.copies.len(), 1);
+        assert_eq!(cells.copies[0].origin, [0.0, 0.0, 12.0]);
+        assert_eq!(cells.copies[0].primitives, vec![0..3, 3..5]);
+        assert!(
+            legacy_railing_cells(&placed, 11).is_none(),
+            "primitives left undrawn"
+        );
+        assert!(legacy_railing_cells(&placed, 0).is_none());
+    }
+
+    #[test]
+    fn legacy_railing_cells_refuse_a_plan_offset_or_a_single_height() {
+        let own = Placed {
+            symbol: Some(7),
+            origin: [0.0, 0.0, 0.0],
+        };
+        let upper = Placed {
+            symbol: Some(7),
+            origin: [0.0, 0.0, 12.0],
+        };
+        let aside = Placed {
+            symbol: Some(7),
+            origin: [1.0, 0.0, 12.0],
+        };
+        assert!(legacy_railing_cells(&[(Some(own), 2), (Some(aside), 4)], 4).is_none());
+        assert!(legacy_railing_cells(&[(Some(own), 2), (Some(own), 4)], 4).is_none());
+        assert!(legacy_railing_cells(&[(Some(upper), 2), (Some(upper), 4)], 4).is_none());
+        assert!(
+            legacy_railing_cells(&[(Some(own), 2), (None, 4)], 4).is_none(),
+            "a drawn cell must name its symbol instance"
+        );
+    }
+
+    #[test]
+    fn legacy_railing_copy_keeps_its_name_and_moves_up_under_its_stair() {
+        let mut model = IfcModel {
+            building_storeys: vec![
+                Storey {
+                    name: "01 - Entry Level".to_string(),
+                    elevation_feet: 0.0,
+                },
+                Storey {
+                    name: "02 - Floor".to_string(),
+                    elevation_feet: 12.0,
+                },
+            ],
+            ..IfcModel::default()
+        };
+        let mut railing = stair(
+            "IFCRAILING",
+            "Railing:900mm Pipe:173057",
+            Some("173057"),
+            0,
+            0.5,
+        );
+        if let IfcEntity::BuildingElement {
+            location_feet,
+            rotation_radians,
+            ..
+        } = &mut railing
+        {
+            *location_feet = Some([1.5, -2.0, 0.5]);
+            *rotation_radians = Some(0.25);
+        }
+        model.entities.push(railing);
+        model.entities.push(IfcEntity::ElementPropertySet {
+            element: 0,
+            set: extra_set(),
+        });
+        model.global_ids.elements.insert(0, "G-RAILING".to_string());
+        let before = model.clone();
+        let prepared = prepare_legacy_railing(&model, 0, 2, 12.0, 1, 172987, &[])
+            .expect("the railing's copy can be prepared");
+        assert!(
+            same(&model, &before),
+            "preparing changes nothing in the model"
+        );
+        assert_eq!(prepared.name(), "Railing:900mm Pipe:173057");
+        assert_eq!(
+            prepared.global_id(),
+            crate::revit_global_ids::hashed_global_id("IfcRailing:1:G-RAILING")
+        );
+        let copy_id = prepared.global_id().to_string();
+        let copy_index = write_legacy_stair(&mut model, prepared);
+        let IfcEntity::BuildingElement {
+            storey_index,
+            location_feet,
+            rotation_radians,
+            property_set,
+            ..
+        } = &model.entities[copy_index]
+        else {
+            panic!("the railing's copy is a building element");
+        };
+        assert_eq!(*storey_index, Some(1));
+        assert_eq!(*location_feet, Some([1.5, -2.0, 12.5]));
+        assert_eq!(*rotation_radians, Some(0.25));
+        assert!(property_set.as_ref().unwrap().properties.iter().any(|property| {
+            property.name == MULTISTORY_COPY_PROPERTY
+                && matches!(property.value, PropertyValue::Integer(value) if value == 172987)
+        }));
+        assert_eq!(model.global_ids.elements.get(&copy_index), Some(&copy_id));
+        // A GlobalId another railing copy already took is refused; a name isn't, because Revit
+        // repeats a railing's name on every storey.
+        assert!(
+            prepare_legacy_railing(
+                &model,
+                0,
+                2,
+                12.0,
+                1,
+                172987,
+                &[(String::new(), copy_id.clone())]
+            )
+            .is_none()
+        );
+        assert!(prepare_legacy_railing(&model, 0, 1, 12.0, 1, 172987, &[]).is_none());
+        assert!(prepare_legacy_railing(&model, 0, 2, f64::NAN, 1, 172987, &[]).is_none());
+        assert!(prepare_legacy_railing(&model, 0, 2, 12.0, 9, 172987, &[]).is_none());
+        // The copy just written took that GlobalId, so preparing it a second time is refused.
+        assert!(prepare_legacy_railing(&model, 0, 2, 12.0, 1, 172987, &[]).is_none());
+    }
+
+    #[test]
+    fn legacy_railing_copy_global_id_is_stable_and_differs_from_the_revit_2019_oracle() {
+        // Revit 2019's legacy-stair railing children (e.g. railing 173057's copy
+        // 1759Pqdjb98hCM14jcmYHW) do not come from the revit-ifc `IfcRailing:<n - 1>:<GlobalId>`
+        // key: that key gives 1A75TAvj1CQIuRrf0t5nCI. The prototype keeps the deterministic,
+        // unique key derivation and records the oracle mismatch as a caveat.
+        assert_eq!(
+            copy_global_id("IFCRAILING", "0pdA10JIjC5PyNOAg5efkn", 2).as_deref(),
+            Some("1A75TAvj1CQIuRrf0t5nCI")
+        );
+        assert_ne!(
+            copy_global_id("IFCRAILING", "0pdA10JIjC5PyNOAg5efkn", 2).as_deref(),
+            Some("1759Pqdjb98hCM14jcmYHW")
+        );
     }
 }
