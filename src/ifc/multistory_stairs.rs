@@ -654,7 +654,9 @@ pub(super) fn legacy_railing_cells(
     if primitives == 0 {
         return None;
     }
-    let mut cells: Vec<(Placed, Range<usize>)> = Vec::new();
+    type Cell = (Placed, Range<usize>);
+    type HeightGroup = (f64, Vec<Cell>);
+    let mut cells: Vec<Cell> = Vec::new();
     let mut symbol: Option<u64> = None;
     let mut before = 0usize;
     for &(one, end) in placed {
@@ -686,7 +688,7 @@ pub(super) fn legacy_railing_cells(
     // Group the cells by height. The saved drawing repeats the railing storey by storey at the
     // same plan; cells at the same height are pieces of one storey's drawing.
     cells.sort_by(|a, b| a.0.origin[2].total_cmp(&b.0.origin[2]));
-    let mut groups: Vec<(f64, Vec<(Placed, Range<usize>)>)> = Vec::new();
+    let mut groups: Vec<HeightGroup> = Vec::new();
     for (one, range) in cells {
         match groups.last_mut() {
             Some((height, group)) if (one.origin[2] - *height).abs() <= SAME_CELL_FEET => {

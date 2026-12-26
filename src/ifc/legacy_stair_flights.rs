@@ -436,7 +436,8 @@ fn flight_global_id(stair_global_id: &str, number: usize) -> String {
 /// Give every legacy stair of `model` its flights from `read`, as its
 /// `IfcRelAggregates` parts. Called after the storey-split pass, so a stair
 /// copied onto another storey (same Tag) gets the same two flights at its own
-/// placement, shifted with it.
+/// placement, shifted with it. A stair that already owns an aggregate joins
+/// it, so the legacy railing split's parts stay in the same decomposition.
 pub(super) fn attach(model: &mut IfcModel, read: &LegacyStairFlights) -> Report {
     let mut report = Report::default();
     if read.flights.is_empty() {
@@ -469,13 +470,6 @@ pub(super) fn attach(model: &mut IfcModel, read: &LegacyStairFlights) -> Report 
             _ => false,
         });
         if carried_by_other {
-            report.left_out += 1;
-            continue;
-        }
-        let has_parts = model.entities.iter().any(|entity| {
-            matches!(entity, IfcEntity::Aggregate { whole, parts } if *whole == stair && !parts.is_empty())
-        });
-        if has_parts {
             report.left_out += 1;
             continue;
         }
@@ -615,10 +609,20 @@ fn attach_one(model: &mut IfcModel, stair: usize, tag: u64, flights: &[Flight]) 
         return 0;
     }
     let written = added.len();
-    model.entities.push(IfcEntity::Aggregate {
-        whole: stair,
-        parts: added,
-    });
+    // A stair may already own an aggregate from an earlier pass: the legacy
+    // railing split adds the stair's storey railings before this runs. Join
+    // that aggregate instead of adding a second one for the same whole.
+    if let Some(parts) = model.entities.iter_mut().find_map(|entity| match entity {
+        IfcEntity::Aggregate { whole, parts } if *whole == stair => Some(parts),
+        _ => None,
+    }) {
+        parts.extend(added);
+    } else {
+        model.entities.push(IfcEntity::Aggregate {
+            whole: stair,
+            parts: added,
+        });
+    }
     written
 }
 

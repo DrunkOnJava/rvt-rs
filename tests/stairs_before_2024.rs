@@ -244,7 +244,8 @@ fn stairs_of(model: &IfcModel) -> (Vec<LegacyStair>, usize) {
 /// `Stairs` instances with a second storey of copies in `meshes.placed`. Each of
 /// those is one IFCSTAIR body of its own, holding only its storey's primitives.
 /// Each storey stair also gets the two `IfcStairFlight` parts of its legacy
-/// symbol's run records (#2559, slice 3). Landings and stringers are still to
+/// symbol's run records (#2559, slice 3) and the legacy stair's `IfcRailing`
+/// children from that storey (slice 4). Landings and stringers are still to
 /// come for this kind of stair.
 #[test]
 fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
@@ -419,7 +420,8 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     // both copies of a stair carry the same two flight names, so every name
     // below occurs twice.
     let mut flight_names: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut part_counts = 0;
+    let (mut part_counts, mut railing_parts) = (0, 0);
+    let mut aggregated = vec![false; model.entities.len()];
     for (index, entity) in model.entities.iter().enumerate() {
         match entity {
             IfcEntity::BuildingElement {
@@ -451,29 +453,100 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
                 *flight_names.entry(name.as_str()).or_default() += 1;
             }
             IfcEntity::Aggregate { whole, parts } => {
-                let is_stair = matches!(
-                    model.entities.get(*whole),
-                    Some(IfcEntity::BuildingElement { ifc_type, .. }) if ifc_type == "IFCSTAIR"
-                );
-                if is_stair {
-                    assert_eq!(parts.len(), 2, "a stair's two flights");
-                    for part in parts {
-                        assert!(
-                            matches!(
-                                model.entities.get(*part),
-                                Some(IfcEntity::BuildingElement { ifc_type, .. })
-                                    if ifc_type == "IFCSTAIRFLIGHT"
-                            ),
-                            "only flights hang off a legacy stair in this slice"
-                        );
-                    }
-                    part_counts += 1;
+                let Some(IfcEntity::BuildingElement {
+                    ifc_type,
+                    type_guid,
+                    ..
+                }) = model.entities.get(*whole)
+                else {
+                    continue;
+                };
+                if ifc_type != "IFCSTAIR" {
+                    continue;
                 }
+                let stair_guid = type_guid.as_deref().unwrap_or("");
+                let (mut flights, mut railings) = (0, 0);
+                for part in parts {
+                    let Some(IfcEntity::BuildingElement {
+                        ifc_type,
+                        name,
+                        storey_index,
+                        ..
+                    }) = model.entities.get(*part)
+                    else {
+                        panic!("a stair part is not a building element: {part}");
+                    };
+                    match ifc_type.as_str() {
+                        "IFCSTAIRFLIGHT" => {
+                            assert_eq!(
+                                *storey_index, None,
+                                "{name}: a flight hangs off its stair, not off a storey"
+                            );
+                            flights += 1;
+                        }
+                        "IFCRAILING" => railings += 1,
+                        other => panic!("unexpected stair part {other}: {name}"),
+                    }
+                    aggregated[*part] = true;
+                }
+                assert_eq!(flights, 2, "{stair_guid}: a stair's two flights");
+                // Two railings on the first and fifth stairs, three on the other three.
+                let expected_railings = if matches!(stair_guid, "172987" | "181700") {
+                    2
+                } else {
+                    3
+                };
+                assert_eq!(railings, expected_railings, "{stair_guid}: railings");
+                railing_parts += railings;
+                part_counts += 1;
             }
             _ => {}
         }
     }
     assert_eq!(part_counts, 10, "ten storey stairs with flight parts");
+    assert_eq!(
+        railing_parts, 26,
+        "thirteen legacy railings on both storeys"
+    );
+    assert_eq!(
+        model
+            .entities
+            .iter()
+            .filter(|entity| matches!(
+                entity,
+                IfcEntity::BuildingElement { ifc_type, .. } if ifc_type == "IFCRAILING"
+            ))
+            .count(),
+        35,
+        "twenty-six aggregated and nine standalone railings"
+    );
+    let standalone: Vec<_> = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter(|(index, entity)| {
+            !aggregated[*index]
+                && matches!(
+                    entity,
+                    IfcEntity::BuildingElement { ifc_type, .. } if ifc_type == "IFCRAILING"
+                )
+        })
+        .collect();
+    assert_eq!(
+        standalone.len(),
+        9,
+        "railings without a stair parent stay directly in their storey"
+    );
+    assert!(
+        standalone.iter().all(|(_, entity)| matches!(
+            entity,
+            IfcEntity::BuildingElement {
+                storey_index: Some(_),
+                ..
+            }
+        )),
+        "a standalone railing keeps its storey"
+    );
     assert_eq!(flight_names.len(), 10, "two flights per original stair");
     for (name, count) in &flight_names {
         assert_eq!(*count, 2, "{name}: original and storey copy");
