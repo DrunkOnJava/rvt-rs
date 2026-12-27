@@ -106,6 +106,7 @@
 //! - [`native_schedules`]: The schedules saved in a project, their definitions and their tables as Revit last drew them (RE-652)
 //! - [`native_solid_materials`]: What each solid of an element's saved body is drawn in (RE-550)
 //! - [`native_segments`]: Forward-only physical partition markers and continuation groups
+//! - [`native_symbol_sizes`]: The Width and Height a door's or window's own parameters give it, from the symbol that draws it (RE-638)
 //! - [`native_symbol_cuts`]: The outline a door or window cuts in its host, from the native record of the symbol that draws it (RE-215)
 //! - [`native_stair_materials`]: The materials a stair's runs, landings and supports are drawn in (RE-548)
 //! - [`native_stairs`]: A Revit 2025 stair run's sketch and type, read by member name from its native records (#357)
@@ -190,6 +191,7 @@ pub mod native_solid_materials;
 pub mod native_stair_materials;
 pub mod native_stairs;
 pub mod native_symbol_cuts;
+pub mod native_symbol_sizes;
 pub mod native_type_materials;
 pub mod native_wall_cuts;
 pub mod native_wall_types;
