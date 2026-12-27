@@ -252,10 +252,12 @@ pub fn record_marker(rf: &mut RevitFile) -> Option<([u8; 8], u16)> {
 /// count (RE-315).
 pub const RECORD_HEADER_LEN: usize = 12;
 
-/// Length of the trailer that closes a 32-bit partition record: a `u32`, a
-/// flag word and the record size again (RE-315). The flag word is `0`,
-/// `0x0100_0000` or, on a record that holds more, another value
-/// (`0x0100_11cc` on one record of a Revit 2018 project), so it is not read.
+/// Length of the trailer that closes a 32-bit partition record: 8 bytes that
+/// end the record's `ElementParents`, and the record size again (RE-315,
+/// RE-636). The `u32` before the size is `0`, `0x0100_0000` or, where the
+/// object's last lists hold something, another value (`0x0100_11cc` on one
+/// record of a Revit 2018 project): its last byte is the object's
+/// `m_hasNonDetermRegenChildren`. It is not read.
 pub const RECORD_TRAILER_LEN: usize = 12;
 
 /// One record of a 32-bit partition: where it starts, where its body ends

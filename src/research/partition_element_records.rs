@@ -1215,9 +1215,11 @@ fn is_instance_frame(buf: &[u8], offset: usize) -> bool {
 /// ([`record_prologue_constant`]) and a `u16` count (RE-35).
 pub const PARTITION_RECORD_HEADER_LEN: usize = 16;
 
-/// Length of the trailer that closes every partition record: an unread
-/// `u64`, a `u32` flag word (`0` or `0x0100_0000`) and the record size
-/// again (RE-35).
+/// Length of the trailer that closes every partition record: 12 bytes that
+/// end the record's `ElementParents`, and the record size again (RE-35,
+/// RE-636). The `u32` before the size is `0` or `0x0100_0000`: its last byte
+/// is the object's `m_hasNonDetermRegenChildren`, and the bytes before it
+/// belong to its last lists.
 pub const PARTITION_RECORD_TRAILER_LEN: usize = 16;
 
 /// The `u16` at `+0x0c` of every partition record header: the release
