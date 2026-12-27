@@ -319,7 +319,9 @@ fn main() -> anyhow::Result<()> {
             entry.0 += 1;
         }
     }
-    for (class, (set, total)) in bit7.iter().filter(|(_, (set, _))| *set > 0) {
+    // A class with no bit 7 in this file is printed too, so that totals over
+    // several files count all of its records.
+    for (class, (set, total)) in &bit7 {
         println!("bit7 {class} {set} of {total}");
     }
 

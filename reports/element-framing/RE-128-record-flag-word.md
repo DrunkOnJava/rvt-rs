@@ -29,6 +29,7 @@ Floors and one foundation also carry `0x1928`, and one generic model `0x400928`.
 
 - **Bit 7 (`0x80`): an element type.** It is set on every record of the type classes (FamilySymbol and the curtain panel and mullion types) and on no instance: 123 records on Core Interior and 11 on RE1, none in Revit's export. Bit 21 (`0x200000`) occurs only with it.
 - **Bits 1, 6 and 15 set, bit 11 clear: a room.** Exactly the RoomElem records (399 and 13).
+  - **Later (2026-12-28):** this holds only among the categories read here. Over every record of 26 files the three bits are on many other classes, such as detail lines, sketch lines and detail groups, and mean other things on each: see RE-633, and RE-634 for bit 1. They don't tell a room.
 - **Bit 0: an element drawn along a curve.** It is set on exactly the wall, pipe and duct records: 1,487 walls on Core Interior, 8 on RE1 Architecture, 6 pipes and 25 ducts on RE1 Mechanical, and 63 pipes on RE1 Plumbing. No other record sets it.
 
 These restate what `+0x4a` already says (RE-76) in a form that needs no schema, so nothing in rvt-rs changes.

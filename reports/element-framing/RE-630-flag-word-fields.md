@@ -74,13 +74,15 @@ RE-128 and RE-261 read bit 7 as "a type record". These files say it is narrower:
 | `BaseRailingSym` | 413 of 413 |
 | `ContinuousRailSymbol` | 315 of 315 |
 | `StairsTriserSymbol` | 154 of 154 |
-| `NestedFamSymRefElem` | 84 of 102 |
+| `NestedFamSymRefElem` | 84 of 108 |
 | `StairsSym` | 64 of 64 |
 | `LegendComponentGRepHolder` | 61 of 61 |
 | `WallSweep` | 41 of 379 |
-| `RvtLinkSymbol` | 30 of 30 |
-| `MasterImportSymbol`, `SlaveImportSymbol` | 16 of 16, 8 of 8 |
+| `RvtLinkSymbol` | 30 of 34 |
+| `MasterImportSymbol`, `SlaveImportSymbol` | 16 of 18, 8 of 14 |
 | `RampSym`, `DirectShapeType` | 2 of 2, 1 of 1 |
+
+**Corrected 2026-12-28:** the table first had 102, 30, 16 and 8 as the totals of the nested, link and import symbols. It left out the files where no record of the class has bit 7, as the probe printed no line for them. It prints one now.
 
 No other class has it: 18,646 records with bit 7, out of 536,461. That leaves out the system types: wall, floor, roof, duct, pipe and view types, and the sweep and reveal types (`CorniceAttr`, `RevealAttr`).
 
