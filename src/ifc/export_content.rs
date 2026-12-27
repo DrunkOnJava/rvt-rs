@@ -3678,8 +3678,8 @@ fn add_shaped_floor_pitch(sets: &mut Vec<PropertySet>, decoded: &DecodedElement)
     }
 }
 
-/// Add a stair railing's `Qto_RailingBaseQuantities.Length` to `sets`, its
-/// path along its stair (RE-254).
+/// Add a railing's `Qto_RailingBaseQuantities.Length` to `sets`, its path's
+/// length in 3D as its symbol stores it (RE-637).
 fn add_railing_length(sets: &mut Vec<PropertySet>, ifc_type: &str, decoded: &DecodedElement) {
     if ifc_type != "IFCRAILING" {
         return;

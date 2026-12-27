@@ -6,6 +6,8 @@
 **Runs:** Measure [40455977588](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40455977588) and [40456875725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40456875725) for §4; Measure [40446445002](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40446445002), [40447406827](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40447406827), [40448457476](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40448457476) and [40449134993](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40449134993) (`examples/probe_re254_railing_paths.rs` with `tools/re/railing_length_vs_ifc.py`)
 **Result:** positive for where the path is, negative for the `Length`: a railing's path is the lines and arcs of the sketch its native record names, and their lengths add up to Revit's `Qto_RailingBaseQuantities.Length` only where the railing is level; on stairs and sloped floors Revit's is the path's length in 3D. Narrowed (added 2026-10-27, §4): on a stair railing whose path is one line along its stair's runs, that length follows from the stair's risers and treads, and is written; every other railing's is not yet.
 
+**Superseded (added 2026-12-27):** the length is stored on the railing's symbol, and RE-637 reads it from there on every railing. The rule of §4 is gone from the code.
+
 ## 1. Which length Revit writes
 
 revit-ifc's `LengthCalculator` (CLEANROOM.md source 5) takes a railing's `Length` from its `CURVE_ELEM_LENGTH` parameter. Revit's export gives one to each of the office's 41 railings and to both of R2025 13's.

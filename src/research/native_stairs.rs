@@ -985,25 +985,22 @@ pub fn railing_type_heights(
     Ok(out)
 }
 
-/// A sketch `GLine`'s plan direction (`m_dirVec`) and length, the span of
-/// its `m_endParams`, feet.
-fn sketch_line(fields: &Fv) -> Option<([f64; 2], f64)> {
-    let ends = fields.get("m_endParams")?.as_array()?;
-    let dir = fields.get("m_dirVec")?.as_array()?;
-    let span = (ends.get(1)?.as_f64()? - ends.first()?.as_f64()?).abs();
-    let dir = [dir.first()?.as_f64()?, dir.get(1)?.as_f64()?];
-    (span.is_finite() && dir.iter().all(|c| c.is_finite())).then_some((dir, span))
-}
+/// Releases a railing's `Length` is read on (RE-637): Revit's export holds the
+/// same value on 2024 and 2025, and each project of Autodesk's samples holds
+/// the same lengths on every save of it, 2015 to 2027.
+pub const RAILING_LENGTH_REVIT_VERSIONS: &[u32] = &[
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
-/// Releases a stair railing's `Length` is read on (RE-254). 2026 and 2027
-/// (RE-346) as Autodesk's samples saved by 2025 read them.
-pub const RAILING_LENGTH_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// Releases a stair's railings are aggregated under it on (#1624). 2026 and
+/// 2027 (RE-346) as Autodesk's samples saved by 2025 read them.
+pub const STAIR_RAILING_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 
 /// Releases a ramp's railings are aggregated under it on (#1988): 2024, the
 /// release of the BIM4LCA files that measure it.
 pub const RAMP_RAILING_REVIT_VERSIONS: &[u32] = &[2024];
 
-/// What the native records of stair railings say (RE-254, #1624).
+/// What the native records of railings say (RE-254, RE-637, #1624).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RailingRecords {
     /// The stair each railing in the selection belongs to
@@ -1025,8 +1022,8 @@ pub struct RailingRecords {
     /// container ([`RailingRecords::container_ramps`], #2007), which gives the
     /// same railings on every one measured.
     pub on_levels: BTreeSet<u64>,
-    /// The `Length` Revit's export writes on each railing whose path is one
-    /// straight line along its stair's runs, feet; see [`railing_records`].
+    /// The `Length` Revit's export writes on each railing, feet: its symbol's
+    /// `m_approxLength` (RE-637); see [`railing_records`].
     pub lengths: BTreeMap<u64, f64>,
     /// The ramps among those asked for that Revit's export writes as a
     /// container, an `IfcRamp` whose one `IfcRampFlight` carries its body
@@ -1077,16 +1074,13 @@ pub const RAMP_MATERIAL_PARAMETER: i64 = -1008308;
 
 /// The stair of each railing in `railings` that belongs to one
 /// (`BaseRailing.m_stairsId`), the railings among them that sit on a component
-/// of it (`m_stairsComponentId`), and the `Length` Revit's export writes on each
-/// whose path, the sketch its record names (`m_sketchId`), is one straight
-/// line along one or more of that stair's runs, feet (RE-254). The line
-/// climbs at the stair's riser height over its tread depth (its
-/// `StairsElement`'s actual counts) for as long as the longest of those runs
-/// climbs, its risers less one times the tread depth (`m_topRiserIndex` less
-/// `m_baseRiserIndex`, less one), and runs level for the rest: Revit's
-/// `Length` on every such railing of the BIM4LCA office and the R2025 stair
-/// models. A railing whose path has more lines, or an arc, is left out of the
-/// lengths: over a stair well with landings the climb is not read yet.
+/// of it (`m_stairsComponentId`), and each railing's `Length`, feet (RE-637):
+/// the `m_approxLength` of the `BaseRailingSym` its record names
+/// (`m_baseRailingSymbolId`), where that symbol names the railing back
+/// (`m_baseRailingId`). It is the path's length in 3D, whatever the path: Revit's
+/// `Length` on every railing measured, level, on a stair or on a slope, of
+/// lines, arcs or helices. A railing whose symbol is not read, names another
+/// railing or has no positive length gets none.
 pub fn railing_records(
     rf: &mut RevitFile,
     railings: &BTreeSet<u64>,
@@ -1096,17 +1090,23 @@ pub fn railing_records(
     if railings.is_empty() && ramps.is_empty() {
         return Ok(records);
     }
-    let mut held: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
+    let mut symbols: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut symbol_lengths: BTreeMap<u64, (u64, f64)> = BTreeMap::new();
     let mut ramp_types: BTreeMap<u64, u64> = BTreeMap::new();
     let mut type_materials: BTreeMap<u64, i64> = BTreeMap::new();
     let options = Options {
         selected_ids: railings.union(ramps).copied().collect(),
-        // The ramps' types, read in the same pass (their ids are not known yet).
-        selected_classes: if ramps.is_empty() {
-            BTreeSet::new()
-        } else {
-            ["RampAttributes".to_string()].into()
-        },
+        // The railings' symbols and the ramps' types, read in the same pass
+        // (their ids are not known yet).
+        selected_classes: [
+            (!railings.is_empty()).then_some("BaseRailingSym"),
+            (!ramps.is_empty()).then_some("RampAttributes"),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::to_string)
+        .collect(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
@@ -1131,6 +1131,23 @@ pub fn railing_records(
                 });
             if let Some(material) = material {
                 type_materials.insert(id, material);
+            }
+            return Ok(());
+        }
+        if record.class_name.as_deref() == Some("BaseRailingSym") {
+            let symbol = record.graph.as_ref().and_then(|graph| {
+                graph
+                    .objects
+                    .iter()
+                    .find(|o| o.class_name == "BaseRailingSym")
+            });
+            if let Some((railing, length)) = symbol.and_then(|symbol| {
+                Some((
+                    element_id(&symbol.fields, "m_baseRailingId")?,
+                    number(&symbol.fields, "m_approxLength").filter(|length| *length > 0.0)?,
+                ))
+            }) {
+                symbol_lengths.insert(id, (railing, length));
             }
             return Ok(());
         }
@@ -1191,9 +1208,10 @@ pub fn railing_records(
         if root.is_some_and(|root| element_id(&root.fields, "m_assocLevelId").is_some()) {
             records.on_levels.insert(id);
         }
-        let sketch = root.and_then(|root| element_id(&root.fields, "m_sketchId"));
-        if let (Some(sketch), Some(stair)) = (sketch, stair) {
-            held.insert(id, (sketch, stair));
+        if let Some(symbol) =
+            root.and_then(|root| element_id(&root.fields, "m_baseRailingSymbolId"))
+        {
+            symbols.insert(id, symbol);
         }
         Ok(())
     })?;
@@ -1204,134 +1222,9 @@ pub fn railing_records(
                 .insert(*ramp, u64::try_from(*material).ok().filter(|id| *id > 0));
         }
     }
-    if held.is_empty() {
-        return Ok(records);
-    }
-    let sketches: BTreeSet<u64> = held.values().map(|(sketch, _)| *sketch).collect();
-    let stairs: BTreeSet<u64> = held.values().map(|(_, stair)| *stair).collect();
-    type Line = ([f64; 2], f64);
-    let mut paths: BTreeMap<u64, Option<Vec<Line>>> = BTreeMap::new();
-    let mut slopes: BTreeMap<u64, (f64, f64)> = BTreeMap::new();
-    let mut runs: Vec<(u64, i64, [f64; 2])> = Vec::new();
-    let options = Options {
-        selected_ids: sketches.union(&stairs).copied().collect(),
-        selected_classes: ["StairsRun".to_string()].into(),
-        ..Options::default()
-    };
-    extract_graphs(rf, &options, |record| {
-        let Some(graph) = record.graph.as_ref() else {
-            return Ok(());
-        };
-        let id = record.identity.element_id;
-        match record.class_name.as_deref() {
-            Some("StairsElement") if stairs.contains(&id) => {
-                if let Some(fields) = graph.objects.first().map(|o| &o.fields) {
-                    if let (Some(riser), Some(tread)) = (
-                        number(fields, "m_actualRiserHeight").filter(|h| *h > 0.0),
-                        number(fields, "m_actualTreadDepth").filter(|d| *d > 0.0),
-                    ) {
-                        slopes.insert(id, (riser, tread));
-                    }
-                }
-            }
-            Some("StairsRun") => {
-                let Some(fields) = graph.objects.first().map(|o| &o.fields) else {
-                    return Ok(());
-                };
-                let index = |name: &str| fields.get(name).and_then(Fv::as_i64);
-                let counted = (
-                    element_id(fields, "m_stairsId"),
-                    index("m_topRiserIndex"),
-                    index("m_baseRiserIndex"),
-                    number(fields, "m_topElevation"),
-                    number(fields, "m_bottomElevation"),
-                    flag(fields, "m_beginWithRiser"),
-                    flag(fields, "m_endWithRiser"),
-                );
-                let (
-                    Some(stair),
-                    Some(top),
-                    Some(base),
-                    Some(top_z),
-                    Some(bottom_z),
-                    Some(_),
-                    Some(_),
-                ) = counted
-                else {
-                    return Ok(());
-                };
-                let Some(risers) = top.checked_sub(base).filter(|&risers| risers > 0) else {
-                    return Ok(());
-                };
-                if !stairs.contains(&stair) || top_z - bottom_z <= 0.0 {
-                    return Ok(());
-                }
-                let treads: Vec<&Fv> = graph
-                    .objects
-                    .iter()
-                    .filter(|o| o.class_name == "StairsTreadInfo")
-                    .map(|o| &o.fields)
-                    .collect();
-                let kinds: BTreeSet<Option<i64>> = treads
-                    .iter()
-                    .map(|t| t.get("m_runType").and_then(Fv::as_i64))
-                    .collect();
-                if kinds.len() != 1 || kinds.contains(&None) {
-                    return Ok(());
-                }
-                if let Some(direction) = treads
-                    .first()
-                    .and_then(|t| point(t, "m_runDirProj"))
-                    .and_then(unit_plan)
-                {
-                    runs.push((stair, risers, direction));
-                }
-            }
-            _ if sketches.contains(&id) => {
-                let mut lines = Some(Vec::new());
-                for object in &graph.objects {
-                    let name = object.class_name.as_str();
-                    if !name.starts_with('G')
-                        || !(name.contains("Line")
-                            || name.contains("Arc")
-                            || name.contains("Curve"))
-                    {
-                        continue;
-                    }
-                    let line = if name == "GLine" {
-                        sketch_line(&object.fields)
-                    } else {
-                        None
-                    };
-                    match (line, lines.as_mut()) {
-                        (Some(line), Some(found)) => found.push(line),
-                        _ => lines = None,
-                    }
-                }
-                paths.insert(id, lines);
-            }
-            _ => {}
-        }
-        Ok(())
-    })?;
-    for (railing, (sketch, stair)) in held {
-        let (Some(Some(path)), Some(&(riser, tread))) = (paths.get(&sketch), slopes.get(&stair))
-        else {
-            continue;
-        };
-        let [(dir, span)] = path.as_slice() else {
-            continue;
-        };
-        let longest = runs
-            .iter()
-            .filter(|(of, _, d)| *of == stair && (dir[0] * d[1] - dir[1] * d[0]).abs() < 1e-6)
-            .map(|(_, risers, _)| (risers - 1).max(0) as f64 * tread)
-            .fold(0.0_f64, f64::max);
-        if longest > 0.0 && *span > 0.0 {
-            let climb = span.min(longest);
-            records
-                .lengths
-                .insert(railing, span + climb * ((riser / tread).hypot(1.0) - 1.0));
+    for (railing, symbol) in symbols {
+        if let Some((_, length)) = symbol_lengths.get(&symbol).filter(|(of, _)| *of == railing) {
+            records.lengths.insert(railing, *length);
         }
     }
     Ok(records)
