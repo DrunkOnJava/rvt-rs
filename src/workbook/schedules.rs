@@ -297,6 +297,10 @@ enum Of {
 enum Value {
     Unread,
     Empty,
+    /// A text that was filled in once and is empty now. Elements that share a
+    /// row share this, too: Revit gives them a row apart from those that never
+    /// had a text.
+    Emptied,
     Text(String),
     Integer(i64),
     Flag(bool),
@@ -316,9 +320,10 @@ impl Value {
         };
         let rank = |value: &Self| match value {
             Self::Unread | Self::Empty => 0,
-            Self::Level(..) => 1,
-            Self::Text(_) => 3,
-            _ => 2,
+            Self::Emptied => 1,
+            Self::Level(..) => 2,
+            Self::Text(_) => 4,
+            _ => 3,
         };
         match (self, other) {
             (Self::Text(a), Self::Text(b)) => natural(a, b),
@@ -332,6 +337,19 @@ impl Value {
         }
     }
 
+    /// [`Value::cmp`], and then the texts letter by letter, so that values
+    /// which aren't the same never come out equal.
+    fn cmp_exactly(&self, other: &Self) -> Ordering {
+        self.cmp(other).then_with(|| match (self, other) {
+            (Self::Text(a), Self::Text(b)) | (Self::Level(a, _), Self::Level(b, _)) => a.cmp(b),
+            _ => Ordering::Equal,
+        })
+    }
+
+    fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty | Self::Emptied)
+    }
+
     /// Whether the text that Revit showed says the same, or `None` where that
     /// can't be told.
     fn says(&self, shown: &str) -> Option<bool> {
@@ -342,7 +360,7 @@ impl Value {
             Self::Empty if Shown::read(shown).is_some_and(|zero| zero.certain() == Some(0.0)) => {
                 None
             }
-            Self::Empty => Some(shown.is_empty()),
+            Self::Empty | Self::Emptied => Some(shown.is_empty()),
             Self::Text(text) | Self::Level(text, _) => Some(text == shown),
             Self::Integer(value) => number_says(*value as f64, Of::Plain, shown),
             Self::Number(value, of) => number_says(*value, *of, shown),
@@ -563,7 +581,10 @@ impl Table<'_> {
         }
         let mut members = self.members()?;
         let keys = self.keys(&members)?;
-        members.sort_by(|a, b| self.compare(&keys, *a, *b).then_with(|| a.cmp(b)));
+        members.sort_by(|a, b| {
+            let order = self.compare(&keys, *a, *b, Value::cmp_exactly);
+            order.then_with(|| a.cmp(b))
+        });
         let mut rows = Vec::new();
         self.group(&members, 0, &keys, &mut rows);
         if schedule.grand_total.is_some() {
@@ -705,7 +726,7 @@ impl Table<'_> {
         }
         if let Some(text) = value.as_str() {
             return if text.is_empty() {
-                Value::Empty
+                Value::Emptied
             } else {
                 Value::Text(text.into())
             };
@@ -768,12 +789,12 @@ impl Table<'_> {
         Ok(keys)
     }
 
-    fn compare(&self, keys: &Keys, a: u64, b: u64) -> Ordering {
+    fn compare(&self, keys: &Keys, a: u64, b: u64, by: fn(&Value, &Value) -> Ordering) -> Ordering {
         let sorts = self.schedule.sorts.iter();
         let pairs = keys[&a].iter().zip(&keys[&b]).zip(sorts);
         pairs
             .map(|((a, b), sort)| {
-                let order = a.cmp(b);
+                let order = by(a, b);
                 if sort.descending {
                     order.reverse()
                 } else {
@@ -794,7 +815,7 @@ impl Table<'_> {
             }
             return;
         };
-        let alike = |a: &u64, b: &u64| keys[a][depth].cmp(&keys[b][depth]) == Ordering::Equal;
+        let alike = |a: &u64, b: &u64| keys[a][depth] == keys[b][depth];
         let mut groups = members.chunk_by(alike).peekable();
         while let Some(group) = groups.next() {
             let name = || keys[&group[0]][depth].clone();
@@ -830,7 +851,7 @@ impl Table<'_> {
             let mut sum = None;
             for value in &values {
                 match (value, &mut sum) {
-                    (Value::Empty, _) => {}
+                    (Value::Empty | Value::Emptied, _) => {}
                     (Value::Number(value, of), None) => sum = Some((*value, *of)),
                     (Value::Number(value, of), Some((sum, all))) if of == all => *sum += value,
                     _ => return Some(Value::Unread),
@@ -929,7 +950,7 @@ impl Table<'_> {
             }
             _ if of_elements => None,
             Row::Elements(_) => None,
-            Row::Blank | Row::Header(Value::Empty) => {
+            Row::Blank | Row::Header(Value::Empty | Value::Emptied) => {
                 texts.iter().all(|text| text.is_empty()).then_some(0)
             }
             Row::Header(name) => one(name.says(first)),
@@ -1008,15 +1029,13 @@ impl Table<'_> {
         }
     }
 
-    /// Which rows are their element's for certain: those of a key that no
-    /// other has. Elements of one key can be told apart by the values that
-    /// Revit saved of them, where these are read and are no two alike.
+    /// Which rows are their elements' for certain: those of a key that comes
+    /// before or after every other one in Revit's order. Rows whose keys don't
+    /// can be told apart by the values that Revit saved of them, where these
+    /// are read and are no two alike.
     fn alone(&self, rows: &[(&[u64], &[Drawn])], keys: &Keys) -> Vec<bool> {
-        if !self.schedule.itemized {
-            return vec![true; rows.len()];
-        }
         let one_key = |a: &(&[u64], &[Drawn]), b: &(&[u64], &[Drawn])| {
-            self.compare(keys, a.0[0], b.0[0]) == Ordering::Equal
+            self.compare(keys, a.0[0], b.0[0], Value::cmp) == Ordering::Equal
         };
         let mut alone = Vec::with_capacity(rows.len());
         for tied in rows.chunk_by(one_key) {
@@ -1032,7 +1051,8 @@ impl Table<'_> {
                         let Some(Drawn::Computed(text)) = drawn.get(at) else {
                             return None;
                         };
-                        let agrees = self.value(members[0], field).says(text) == Some(true);
+                        let value = self.shared(members, field)?;
+                        let agrees = value.says(text) == Some(true);
                         (agrees && !text.is_empty()).then_some(text.as_str())
                     })
                     .collect();
@@ -1228,7 +1248,7 @@ impl Table<'_> {
                 Some(Value::Number(value, _)) => {
                     number(value * unit.map_or(1.0, |shown| shown.unit.in_si))
                 }
-                Some(Value::Empty) => Cell::Empty,
+                Some(Value::Empty | Value::Emptied) => Cell::Empty,
                 Some(Value::Text(text) | Value::Level(text, _)) => Cell::Text(text),
                 Some(Value::Integer(value)) => Cell::Integer(value),
                 Some(Value::Flag(value)) => Cell::Flag(value),
@@ -1243,7 +1263,7 @@ fn passes(raw: Option<&ElementParameter>, value: &Value, filter: &Filter) -> Opt
     if *value == Value::Unread && !matches!(filter.value, FilterValue::Element(_)) {
         return None;
     }
-    let empty = *value == Value::Empty;
+    let empty = value.is_empty();
     let order = |other: f64| match value {
         Value::Integer(value) => Some((*value as f64).total_cmp(&other)),
         Value::Flag(value) => Some(f64::from(u8::from(*value)).total_cmp(&other)),
@@ -1287,7 +1307,7 @@ fn passes(raw: Option<&ElementParameter>, value: &Value, filter: &Filter) -> Opt
         FilterValue::Text(text) => {
             let own = match value {
                 Value::Text(own) | Value::Level(own, _) => own.to_lowercase(),
-                Value::Empty => String::new(),
+                Value::Empty | Value::Emptied => String::new(),
                 _ => return None,
             };
             let text = text.to_lowercase();
