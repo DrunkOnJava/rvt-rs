@@ -1011,7 +1011,7 @@ pub const RAMP_RAILING_REVIT_VERSIONS: &[u32] = &[2024];
 pub const LEGACY_RAILING_STAIR_REVIT_VERSIONS: &[u32] = &[2019];
 
 /// The stair each railing in `railings` belongs to, read from the
-/// `BaseRailing.m_stairsId` field of its own native record ([`element_id`]),
+/// `BaseRailing.m_stairsId` field of its own native record (`element_id`),
 /// for legacy saved-graphics files (Revit 2019, RE-642). Railings that name a
 /// stair component (`m_stairsComponentId`) are left out, as in
 /// [`railing_records`]. Unlike [`railing_records`] this reads no sketch, run or
