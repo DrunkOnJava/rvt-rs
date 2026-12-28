@@ -313,6 +313,16 @@ pub fn recover_partition_schema_mvp(
         // --- Walls', floors' and roofs' layers, for their material layer
         // sets (RE-114) ---
         attach_wall_layers(rf, revit_version, &mut out.walls, &mut wall_reads);
+        // --- Each door's and window's placement axes, from the transform
+        // its `InstanceInfo` holds (RE-450) and the flips `attach_cut_loop_openings_32`
+        // read (RE-343), along its host wall (RE-347, RE-474), as on 2024
+        // to 2027. The walls' native direction is read above. ---
+        attach_opening_placement_axes(
+            rf,
+            revit_version,
+            &out.walls,
+            [&mut out.doors, &mut out.windows],
+        );
         attach_slab_layers(
             rf,
             revit_version,

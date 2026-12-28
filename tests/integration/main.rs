@@ -179,6 +179,8 @@ mod one_member_partitions;
 mod open_difat_chain;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
+#[path = "../opening_placement_axes_before_2024.rs"]
+mod opening_placement_axes_before_2024;
 #[path = "../opening_solids.rs"]
 mod opening_solids;
 #[path = "../parameter_diagnostics.rs"]
