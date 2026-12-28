@@ -1079,9 +1079,10 @@ impl PyRevitFile {
     }
 
     /// The decoded model as an Excel workbook (`.xlsx`): an overview sheet
-    /// first, then a sheet for each kind of element the IFC export writes,
-    /// with every element's quantities and the parameters saved on it and on
-    /// its type (`rvt::workbook`). Only what the file holds is written: a
+    /// first, then the schedules saved in the project whose rows are those of
+    /// Revit's own table, then a sheet for each kind of element the IFC export
+    /// writes, with every element's quantities and the parameters saved on it
+    /// and on its type (`rvt::workbook`). Only what the file holds is written: a
     /// value that was not read is an empty cell.
     ///
     /// `metric=None` takes feet where the project shows lengths in feet or
