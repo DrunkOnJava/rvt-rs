@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27. **Status:** positive.
 
-**Result:** a project holds every schedule twice: as its definition, and as the table that Revit last drew. rvt-rs works the rows out again from the definition and the elements, and writes a schedule only where they are the rows of Revit's own table. RESULTLINE
+**Result:** a project holds the definition of every schedule, and on most the table that Revit last drew as well. rvt-rs works the rows out again from the definition and the elements, and writes a schedule only where they are the rows of Revit's own table. RESULTLINE
 
 ## 1. The record
 
@@ -15,7 +15,7 @@ A schedule is a `DBViewSchedule` record. It decodes whole on Revit 2015 to 2027.
 - `m_filterArr` and `m_sortFieldArr`, what the rows are filtered and sorted by, and which lines are drawn around a group;
 - the lines at the end (`m_showGrandTotal`).
 
-**Sheets.** A sheet is a `DBViewDrafting` record with a sheet number (`m_sheetNumber`), its name (`m_viewName`), who drew and who checked it, and a flag for the sheet lists (`m_bScheduled`). One that belongs to a definition that isn't placed (`m_unplacedOwnerId`) has no row. On the five Snowdon Towers files, that gives 48, 26, 17, 27 and 12 sheets, as many as the rows of their `Sheet Index`.
+**Sheets.** A sheet is a `DBViewDrafting` record with a sheet number (`m_sheetNumber`), its name (`m_viewName`), who drew and who checked it, and a flag for the sheet lists (`m_bScheduled`). One that belongs to a definition that isn't placed (`m_unplacedOwnerId`) has no row. On the five Snowdon Towers files, that gives 48, 26, 17, 27 and 12 sheets, as many as the rows of their `Sheet Index`. The number and the name of the sheet that a view is on are saved as text in two view lists: all 127 pairs are among these sheets. Who drew and who checked a sheet has no such text and is as the record has it.
 
 The view's phase and phase filter are among its own parameters (-1012102, -1012103). What a phase filter shows is `PhaseFilterElem.m_phaseStatusPresentation`, seven numbers in the order of `ElementOnPhaseStatus`.
 
@@ -45,10 +45,16 @@ A schedule is written where all of this holds, and named on the overview with th
 1. It is a plain list of the file's elements: no key schedule, no material takeoff, nothing of linked files, no schedule in it, and not limited to a sheet.
 2. The elements of its category are read, and so is every field that it is filtered or sorted by. A value that isn't read is never taken for an empty one.
 3. Revit saved a table with rows.
-4. The rows that come out are those of the table: as many, of the same kinds, in the same order.
+4. The rows that come out are as many as those of the table and of the same kinds, in the same order.
 5. No saved text says something else: no name of a group, no count, no total and no value.
 
-All values of a row come from its own element. A saved text fills a cell only where the element's value isn't read and no other element has the same sort values, so that the row can't be another one's.
+Where a table has no text at all, as most sheet lists, it rests on the number and the kinds of its rows alone. The sheet says so.
+
+**Elements added since.** Revit draws the table again only when someone opens the schedule. Three wall schedules of Snowdon Towers' architecture count 181 walls of one type where the file has 186. The five are the newest walls of the file, and all were made in one session, the 1,142nd of 1,148. The last session that made any of the other 181 is the 968th. So a table is accepted, too, where the rows agree without the newest elements, provided that these were made in other sessions than all the rest, and that every remaining row has a text that says the same. The sheet has all elements, and says how many aren't in the table.
+
+**What a value rests on.** All values of a row come from its own element. A built-in parameter is written only where its saved value is known to be the one that Revit shows, or where a text in the same column says the same: a wall's saved Top Offset isn't always the one shown (RE-515). An element without a saved level has one in Revit all the same, so that is a value not read. A saved text fills a cell only where the element's value isn't read and no other row could stand in its place.
+
+**Alike.** Elements share a row only where their values are the same letter by letter. A text that was filled in once and emptied counts as another value than one never filled in: the room schedule of Snowdon Towers has two rows for its storage rooms, which differ in nothing else.
 
 ## 4. Measured
 

@@ -736,8 +736,10 @@ impl Table<'_> {
             let Some(target) = value.as_i64() else {
                 return Value::Unread;
             };
+            // Revit shows something here, such as `<By Category>` for a
+            // material or the level that an element's host is on.
             if target == -1 {
-                return Value::Empty;
+                return Value::Unread;
             }
             let Some(name) = own.target_name.clone() else {
                 return Value::Unread;
