@@ -171,6 +171,8 @@ mod old_add_in_data;
 mod old_save_revit_class;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
+#[path = "../older_area_is_external.rs"]
+mod older_area_is_external;
 #[path = "../older_walls.rs"]
 mod older_walls;
 #[path = "../one_member_partitions.rs"]
@@ -253,6 +255,8 @@ mod saved_hermite_recovery;
 mod saved_mesh_face_regions;
 #[path = "../saved_mesh_limits.rs"]
 mod saved_mesh_limits;
+#[path = "../saved_schedules.rs"]
+mod saved_schedules;
 #[path = "../saved_shared_plane_boundary.rs"]
 mod saved_shared_plane_boundary;
 #[path = "../schema_bbox_marker.rs"]
@@ -330,3 +334,5 @@ mod wall_profile_openings;
 mod witness_registry;
 #[path = "../witness_verdict.rs"]
 mod witness_verdict;
+#[path = "../workbook.rs"]
+mod workbook;

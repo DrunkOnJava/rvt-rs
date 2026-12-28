@@ -204,6 +204,104 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
             }
         }
     }
+    // The level of a room, an area or a space (RE-652).
+    if root.class_name == "RoomElem" {
+        append_fields(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[("m_levelId", -1006916, "ElementId")],
+        )?;
+    }
+    // What a wall stands on and goes up to (RE-653). One that goes up to no level is unconnected.
+    if matches!(root.class_name.as_str(), "SWall" | "ArcWall") {
+        append_levels(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[("m_assocLevelId", -1001107), ("m_upToLevelId", -1001103)],
+        )?;
+    }
+    // The levels between which a column stands, and how far off them (RE-653).
+    if root.class_name == "FamilyInstance" {
+        let of_class = |class: &str| -> Vec<usize> {
+            let objects = graph.objects.iter().enumerate();
+            objects
+                .filter(|(_, object)| object.class_name == class)
+                .map(|(at, _)| at)
+                .collect()
+        };
+        if let [base, top] = of_class("FamilyLevelRef")[..] {
+            for (at, level, offset) in [(base, -1002063, -1002065), (top, -1002064, -1002066)] {
+                let has_level = graph.objects[at]
+                    .fields
+                    .get("m_elemId")
+                    .map(identifier)
+                    .transpose()?
+                    .is_some_and(|id| id >= 0);
+                if has_level {
+                    append_fields(
+                        &mut result,
+                        graph,
+                        at,
+                        "FamilyLevelRef.",
+                        &[
+                            ("m_elemId", level, "ElementId"),
+                            ("m_offset", offset, "Double"),
+                        ],
+                    )?;
+                }
+            }
+        }
+        if let [driver] = of_class("FamInstCurveDriver")[..] {
+            append_levels(
+                &mut result,
+                graph,
+                driver,
+                "FamInstCurveDriver.",
+                &[("m_refLevelId", -1001383)],
+            )?;
+        }
+    }
+    // A sheet is a drafting view with a sheet number (RE-652).
+    let number = root.fields.get("m_sheetNumber").and_then(Fv::as_str);
+    if root.class_name == "DBViewDrafting" && number.is_some_and(|number| !number.is_empty()) {
+        append_fields(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[
+                ("m_sheetNumber", -1007401, "String"),
+                ("m_viewName", -1007400, "String"),
+                ("m_drawnBy", -1007404, "String"),
+                ("m_checkedBy", -1007405, "String"),
+            ],
+        )?;
+    }
+    // A door's number is its Mark, and is held in a part of its own (RE-651).
+    // A door hosted by a curtain wall holds its Mark in its parameters.
+    if root.class_name == "FamilyInstance" {
+        let mut doors = graph
+            .objects
+            .iter()
+            .enumerate()
+            .filter(|(_, object)| object.class_name == "FamInstDoor");
+        if let (Some((door, object)), None) = (doors.next(), doors.next()) {
+            let number = object.fields.get("m_doorNumber").and_then(Fv::as_str);
+            if number.is_some_and(|number| !number.is_empty()) {
+                append_fields(
+                    &mut result,
+                    graph,
+                    door,
+                    "FamInstDoor.",
+                    &[("m_doorNumber", -1001203, "String")],
+                )?;
+            }
+        }
+    }
     if root.class_name == "RbsPipeCurve" {
         append_fields(
             &mut result,
@@ -503,6 +601,28 @@ fn append_fields(
                 raw_value,
                 value_semantics: "serialized_not_evaluated",
             });
+        }
+    }
+    Ok(())
+}
+
+/// [`append_fields`] for fields that name a level, where they name one.
+fn append_levels(
+    result: &mut SavedMetadata,
+    graph: &ObjectGraph,
+    source_object: usize,
+    prefix: &str,
+    fields: &[(&str, i64)],
+) -> Result<()> {
+    for &(field, parameter_id) in fields {
+        let level = graph.objects[source_object].fields.get(field);
+        if level
+            .map(identifier)
+            .transpose()?
+            .is_some_and(|level| level >= 0)
+        {
+            let level = [(field, parameter_id, "ElementId")];
+            append_fields(result, graph, source_object, prefix, &level)?;
         }
     }
     Ok(())

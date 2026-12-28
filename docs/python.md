@@ -292,6 +292,30 @@ the schedule is of the model the document exporter builds at that phase. Any
 other `kind` raises `ValueError`.
 
 ```text
+workbook_xlsx(self, metric: bool | None = None, phase: str | int | None = None) -> bytes
+```
+The model as an Excel workbook (`.xlsx`): an overview sheet first, then the
+schedules saved in the project whose rows are those of Revit's own table, then
+a sheet for each kind of element the IFC export writes. Each of these has one
+row per element: its Revit ElementId, family, type, level and material, its
+quantities, the Revit parameters saved on it and on its type, and last the
+standard properties of the IFC export. Only what the file holds is written: a
+value that was not read is an empty cell. `metric=None` takes
+feet where the project shows lengths in feet or inches, and metres otherwise
+or where that isn't read (Revit 2020 and earlier). `True` writes metres and
+`False` feet.
+`phase` is `write_ifc`'s. The call releases the GIL while it reads the
+model. A `RuntimeWarning` names a room phase fallback, as `write_ifc`'s
+does, and a `UserWarning` says when the file's saved parameters could not be
+read.
+
+```python
+f = rvt.RevitFile("model.rvt")
+with open("model.xlsx", "wb") as out:
+    out.write(f.workbook_xlsx())
+```
+
+```text
 schema_summary(self) -> dict[str, int]
 ```
 Decoded schema counts. Cheap. Keys: `classes`, `fields`,
@@ -475,16 +499,18 @@ name, matched exactly first, or its ElementId, as a `str` or an `int`; `None`,
 the default, is the last phase, so a call without it writes the bytes it
 always wrote, with one exception (#1359): a project whose last phase holds no
 room (Autodesk's `rac_basic_sample_project`) writes the rooms of the latest phase
-that holds any, and `write_ifc`, `rvt_to_ifc`, `schedule_csv`, `export_diagnostics`
-and `rvt_to_ifc_diagnostics` raise a `RuntimeWarning` naming the phase and
-saying to pass `phase=`; `decoded_elements()` and `element_counts()`, which take
+that holds any, and `write_ifc`, `rvt_to_ifc`, `schedule_csv`, `workbook_xlsx`,
+`export_diagnostics` and `rvt_to_ifc_diagnostics` raise a `RuntimeWarning`
+naming the phase and saying to pass `phase=`; `decoded_elements()` and
+`element_counts()`, which take
 no `phase`, warn the same way when their result holds rooms, and say to export
 with `phase=`, since the handle keeps it. The diagnostics' `room_phase_fallback`
 names the phase and counts the rooms. A phase passed is exact: naming the last
 phase writes no room. A phase the file does not have raises `ValueError` listing the
 phases it does, and so does a file whose phases are not read (a family, or
-Revit 2015 and earlier). `write_ifc`, `schedule_csv`, `export_diagnostics`,
-`export_diagnostics_json`, `rvt_to_ifc` and `rvt_to_ifc_diagnostics` take it,
+Revit 2015 and earlier). `write_ifc`, `schedule_csv`, `workbook_xlsx`,
+`export_diagnostics`, `export_diagnostics_json`, `rvt_to_ifc` and
+`rvt_to_ifc_diagnostics` take it,
 and one `RevitFile` can export different phases in turn:
 
 ```text
@@ -557,8 +583,9 @@ if `BasicFileInfo` can't be parsed.
 
 The calls that do the Rust work release the GIL while they run (#1884): opening
 a file (`RevitFile(path)`, `rvt_to_ifc`, `rvt_to_ifc_diagnostics`), `write_ifc`,
-`schedule_csv`, `export_diagnostics_json`, `export_diagnostics`,
-`decoded_elements` and `element_counts`. Another Python thread runs meanwhile,
+`schedule_csv`, `workbook_xlsx`, `export_diagnostics_json`,
+`export_diagnostics`, `decoded_elements` and `element_counts`. Another Python
+thread runs meanwhile,
 so a service can export several files at once, or keep answering while a large
 model decodes. The result is built into Python objects, and a warning raised,
 after the GIL is taken again.
@@ -574,7 +601,7 @@ thread, or a lock.
 | Exception | Raised when |
 |---|---|
 | `IOError` | File missing, non-CFB input, file-size over `max_file_bytes`, unknown stream name, read error |
-| `ValueError` | File parsed as CFB but could not be decoded further: the IFC export cannot build a model, `mode` is not one of the four or is not met, a resource limit left part of the file unread and `allow_partial` is false, a strict variant fails, the schema or `Global/ElemTable` does not parse, `read_adocument` finds no `ADocument` class, or `schedule_csv` gets another `kind` |
+| `ValueError` | File parsed as CFB but could not be decoded further: the IFC export cannot build a model, `mode` is not one of the four or is not met, a resource limit left part of the file unread and `allow_partial` is false, a strict variant fails, the schema or `Global/ElemTable` does not parse, `read_adocument` finds no `ADocument` class, `schedule_csv` gets another `kind`, or `workbook_xlsx` gets a phase the file lacks |
 | `RuntimeWarning` (a warning, not an exception) | A reader stopped at its work budget: the export is still written, without what that reader would have read, and the warning names the reader (since 0.20.0, #1855) |
 
 `IOError` is the Python alias of `OSError` — both are caught by

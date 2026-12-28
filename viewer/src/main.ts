@@ -19,6 +19,7 @@ import supportMatrix from '../../docs/support-matrix.json';
 import * as wasmGlue from '../pkg/rvt.js';
 import DecoderWorker from './worker.ts?worker&inline';
 import ParametersWorker from './parameters-worker.ts?worker&inline';
+import WorkbookWorker from './workbook-worker.ts?worker&inline';
 import {
   elementIdOf,
   parameterIsNumeric,
@@ -55,6 +56,7 @@ const scheduleGroupsEl = $('schedule-groups');
 const statusPanelEl = $('status-panel');
 const diagnosticsJsonEl = $('diagnostics-json');
 const downloadDiagnosticsBtn = $('download-diagnostics') as HTMLButtonElement;
+const downloadWorkbookBtn = $('download-workbook') as HTMLButtonElement;
 const downloadScheduleBtn = $('download-schedule') as HTMLButtonElement;
 const downloadRoomsBtn = $('download-rooms') as HTMLButtonElement;
 const exportGlbBtn = $('export-glb') as HTMLButtonElement;
@@ -1307,11 +1309,14 @@ async function loadBytes(file: File, limits?: OpenLimitsOptions): Promise<void> 
   // The last file's worker holds its wasm memory, and a large file's read, which
   // is next, must not have to fit beside it.
   stopWorker();
+  // A workbook being written belongs to the file that was open, not the next.
+  stopWorkbookExport();
   exportGlbBtn.disabled = true;
   exportIfcBtn.disabled = true;
   exportSvgBtn.disabled = true;
   setExportHint('Exports unlock when the file is read');
   downloadDiagnosticsBtn.disabled = true;
+  downloadWorkbookBtn.disabled = true;
   downloadScheduleBtn.disabled = true;
   downloadRoomsBtn.disabled = true;
   exportQualityEl.textContent = 'Quality pending';
@@ -1492,8 +1497,9 @@ async function loadBytes(file: File, limits?: OpenLimitsOptions): Promise<void> 
     exportSvgBtn.disabled = false;
     setExportHint(null);
     downloadDiagnosticsBtn.disabled = false;
-    // The schedules follow the model: an element schedule whenever any
-    // building element decoded, a room schedule only when rooms did.
+    // The schedules follow the model: an element schedule and the workbook
+    // whenever any building element decoded, a room schedule only when rooms did.
+    downloadWorkbookBtn.disabled = !scheduleHasType(msg.schedule, null);
     downloadScheduleBtn.disabled = !scheduleHasType(msg.schedule, null);
     downloadRoomsBtn.disabled = !scheduleHasType(msg.schedule, 'IFCSPACE');
     // What this open cost, for tests/saved-meshes-measure.spec.ts; cleared when
@@ -4709,6 +4715,147 @@ function downloadSchedule(kind: 'elements' | 'rooms'): void {
   })();
 }
 
+/** The label of the workbook button when no workbook is being written. */
+const WORKBOOK_LABEL = 'Download Excel workbook';
+/** What the button and the status line say while the worker writes it. */
+const WORKBOOK_WRITING = 'Writing the workbook…';
+/** How long the workbook's worker may take to say it has started before it is taken to have died. */
+const WORKBOOK_STARTUP_MS = 20_000;
+
+/** What a workbook write's end was: the file's bytes, or why it failed. */
+type WorkbookOutcome =
+  | { type: 'result'; bytes: Uint8Array }
+  | { type: 'error'; message: string; outOfMemory: boolean; stopped?: boolean };
+
+let workbookWorker: Worker | null = null;
+let workbookStartup: number | undefined;
+/** Ends the lock request that tells the page its worker has gone. */
+let workbookWatch: AbortController | null = null;
+let workbookExports = 0;
+
+/** Ends a workbook being written and puts its button back to its first state. */
+function stopWorkbookExport(): void {
+  window.clearTimeout(workbookStartup);
+  workbookStartup = undefined;
+  workbookWatch?.abort();
+  workbookWatch = null;
+  workbookWorker?.terminate();
+  workbookWorker = null;
+  downloadWorkbookBtn.textContent = WORKBOOK_LABEL;
+  downloadWorkbookBtn.disabled = true;
+}
+
+/** What the status line and a toast say when the workbook could not be built. */
+function failWorkbook(message: string): void {
+  setStatus(`Could not build the workbook: ${message}`);
+  toast(`Could not build the workbook. ${message}`, 'bad');
+}
+
+/** A workbook write's end: the download, or the error in the status line and a toast. */
+function finishWorkbook(outcome: WorkbookOutcome): void {
+  const canExport = model !== null && lastSchedule !== null && scheduleHasType(lastSchedule, null);
+  downloadWorkbookBtn.disabled = !canExport;
+  if (outcome.type === 'result') {
+    download(
+      `${lastFileStem}.xlsx`,
+      new Blob([outcome.bytes.buffer as ArrayBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    );
+    setStatus(`Exported ${lastFileStem}.xlsx`);
+    toast(`Exported ${lastFileStem}.xlsx`, 'ok');
+    return;
+  }
+  const message = outcome.stopped
+    ? 'the worker stopped without answering'
+    : outcome.outOfMemory
+      ? `the tab ran out of memory (${outcome.message})`
+      : outcome.message;
+  failWorkbook(message);
+}
+
+/**
+ * Writes the open model as an Excel workbook (`rvt::workbook::workbook_lossy`
+ * via the wasm `workbookXlsx` binding) in a worker of its own, which ends with
+ * its answer. The file is read again from the `File` the page holds, under the
+ * limits it was opened with; the model is the one the open handed over.
+ */
+function downloadWorkbook(): void {
+  if (!model || workbookWorker) return;
+  const file = currentFile;
+  const module = decoderWasm;
+  if (!file || !module) {
+    failWorkbook(file ? 'the open did not hand over the decoder' : 'the file is no longer open');
+    return;
+  }
+  const limits: OpenLimitsOptions = {};
+  if (currentOpenLimits?.largeModel !== undefined) limits.largeModel = currentOpenLimits.largeModel;
+  if (currentOpenLimits?.maxStreamBytes !== undefined) {
+    limits.maxStreamBytes = currentOpenLimits.maxStreamBytes;
+  }
+  if (currentOpenLimits?.maxInflateBytes !== undefined) {
+    limits.maxInflateBytes = currentOpenLimits.maxInflateBytes;
+  }
+  downloadWorkbookBtn.disabled = true;
+  downloadWorkbookBtn.textContent = WORKBOOK_WRITING;
+  setStatus(WORKBOOK_WRITING);
+  const lock =
+    typeof navigator !== 'undefined' && navigator.locks
+      ? `rvt-workbook-${++workbookExports}-${Math.random().toString(36).slice(2)}`
+      : null;
+  const w = new WorkbookWorker({ name: 'excel-workbook' });
+  workbookWorker = w;
+  const settle = (outcome: WorkbookOutcome): void => {
+    if (workbookWorker !== w) return;
+    stopWorkbookExport();
+    finishWorkbook(outcome);
+  };
+  const stopped = (): void =>
+    settle({
+      type: 'error',
+      message: 'the worker stopped without answering',
+      outOfMemory: true,
+      stopped: true,
+    });
+  workbookStartup = window.setTimeout(stopped, WORKBOOK_STARTUP_MS);
+  w.addEventListener('message', (ev: MessageEvent<WorkbookOutcome | { type: 'started' }>) => {
+    const msg = ev.data;
+    if (workbookWorker !== w) return;
+    if (msg.type !== 'started') {
+      settle(msg);
+      return;
+    }
+    window.clearTimeout(workbookStartup);
+    workbookStartup = undefined;
+    if (lock === null) return;
+    // The worker holds the lock until it ends, for whatever reason: being given
+    // it is the worker having gone, and ending the write first cancels the wait.
+    const watch = new AbortController();
+    workbookWatch = watch;
+    navigator.locks.request(lock, { signal: watch.signal }, stopped).catch(() => undefined);
+  });
+  w.addEventListener('error', (ev: ErrorEvent) =>
+    settle({
+      type: 'error',
+      message: ev.message ? ev.message : 'the worker that writes the workbook stopped',
+      outOfMemory: false,
+    }),
+  );
+  w.addEventListener('messageerror', () =>
+    settle({ type: 'error', message: 'the answer could not be received', outOfMemory: false }),
+  );
+  w.postMessage({
+    type: 'workbook',
+    file,
+    model,
+    options: { title: file.name },
+    module,
+    lock,
+    limits,
+  });
+}
+
+downloadWorkbookBtn.addEventListener('click', () => downloadWorkbook());
 downloadScheduleBtn.addEventListener('click', () => downloadSchedule('elements'));
 downloadRoomsBtn.addEventListener('click', () => downloadSchedule('rooms'));
 

@@ -30,6 +30,7 @@
 use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
+use super::export_content::{SAVED_MESH_BEAM_NOT_WHOLE, SAVED_MESH_BEAM_SLANTED};
 use super::mesh_volume::all_faces_flat;
 use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
 use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
@@ -157,6 +158,10 @@ pub(super) enum BeamMesh {
     Ends([f64; 2]),
     /// Another body: another section, or ends that are not square to the line.
     Other,
+    /// The beam as it's drawn already.
+    Same,
+    /// A mesh that the beam isn't drawn from, and why.
+    Kept(&'static str),
 }
 
 /// A beam's saved mesh beside the beam as it's drawn along its line, both from where
@@ -313,14 +318,14 @@ fn same(a: f64, b: f64) -> bool {
 }
 
 /// Read the saved mesh `primitives` of `entity`, a beam drawn along its line
-/// (see the module's documentation). `None` where the mesh fills the body's own
-/// box, or is neither one closed piece nor the whole beam.
+/// (see the module's documentation). `None` for a body of another form, or an
+/// upright one, which it can't be compared with.
 pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
     let pair = Compared::of(entity, primitives)?;
     let shifts = [pair.first, pair.last - pair.length]
         .map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
     if pair.same_section && shifts == [0.0; 2] {
-        return None;
+        return Some(BeamMesh::Same);
     }
     // The closed piece is asked last: it is the test that costs the most.
     if !pair.closed() {
@@ -329,7 +334,7 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
             || ends[0].min(ends[1]).min(sides) < WHOLE
             || ends[0].max(ends[1]) > NO_MORE_THAN_WHOLE
         {
-            return None;
+            return Some(BeamMesh::Kept(SAVED_MESH_BEAM_NOT_WHOLE));
         }
     }
     let square = pair.square();
@@ -339,8 +344,13 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
     // A cut at a slant across a curved face is drawn by the release that saved
     // the file (see `saved_meshes::box_holds_hollow_mesh`), so a sloped beam is
     // drawn from its mesh only where that cannot be.
-    (pair.direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives))
-        .then_some(BeamMesh::Other)
+    Some(
+        if pair.direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives) {
+            BeamMesh::Other
+        } else {
+            BeamMesh::Kept(SAVED_MESH_BEAM_SLANTED)
+        },
+    )
 }
 
 /// Whether the saved mesh `primitives` of `entity`, a beam drawn along its line, is cut

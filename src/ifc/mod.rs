@@ -125,6 +125,7 @@ pub mod saved_meshes;
 pub mod scene_graph;
 pub mod schedule_csv;
 pub mod share;
+mod shared_corners;
 pub mod sheet;
 pub mod site_footprints;
 mod site_ground;
