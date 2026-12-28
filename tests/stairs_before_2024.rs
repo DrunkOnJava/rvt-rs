@@ -297,8 +297,8 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
             stair.name
         );
         assert_eq!(stair.global_id.len(), 22, "{}: GlobalId", stair.name);
-        let copy = stair.name.ends_with(":2");
-        let stem = stair.name.strip_suffix(":2").unwrap_or(&stair.name);
+        let copy = stair.property("MultistoryCopyOf").is_some();
+        let stem = stair.name.as_str();
         let (prefix, suffix) = stem.rsplit_once(':').expect("the ElementId suffix");
         assert_eq!(prefix, "Stair:150mm max riser 300mm tread");
         let id: u64 = suffix.parse().expect("a numeric ElementId");
@@ -366,8 +366,12 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
         if copy {
             let original = stairs
                 .iter()
-                .find(|each| each.name == stem)
+                .find(|each| each.name == stem && each.property("MultistoryCopyOf").is_none())
                 .expect("the original of a copy");
+            assert_eq!(
+                stair.name, original.name,
+                "a legacy storey copy keeps its stair's name without a :2 suffix"
+            );
             assert!(
                 matches!(copy_of, Some(PropertyValue::Integer(value)) if *value == id as i64),
                 "{}: MultistoryCopyOf should name {id}",
@@ -420,7 +424,7 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     // both copies of a stair carry the same two flight names, so every name
     // below occurs twice.
     let mut flight_names: BTreeMap<&str, usize> = BTreeMap::new();
-    let (mut part_counts, mut railing_parts) = (0, 0);
+    let (mut part_counts, mut railing_parts, mut framed_parts) = (0, 0, 0);
     let mut aggregated = vec![false; model.entities.len()];
     for (index, entity) in model.entities.iter().enumerate() {
         match entity {
@@ -437,9 +441,10 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
                 );
                 let (prefix, suffix) = name.rsplit_once(':').expect("the flight suffix");
                 assert!(
-                    prefix.ends_with(type_guid.as_deref().unwrap_or("")),
-                    "{name}: a flight's name ends in its stair's ElementId"
+                    prefix.starts_with("Stair:150mm max riser 300mm tread:"),
+                    "{name}: a flight's name starts with its stair's name"
                 );
+                assert!(type_guid.is_some(), "{name}: a flight's type object");
                 let measures = model
                     .stair_flight_measures
                     .get(&index)
@@ -456,6 +461,7 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
                 let Some(IfcEntity::BuildingElement {
                     ifc_type,
                     type_guid,
+                    solid_shape: stair_shape,
                     ..
                 }) = model.entities.get(*whole)
                 else {
@@ -465,12 +471,27 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
                     continue;
                 }
                 let stair_guid = type_guid.as_deref().unwrap_or("");
+                let Some(SolidShape::TriangulatedFaceSet {
+                    vertices_feet: body_vertices,
+                    ..
+                }) = stair_shape
+                else {
+                    panic!("{stair_guid}: a stair without its triangulated body");
+                };
+                let (mut body_lo, mut body_hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+                for vertex in body_vertices {
+                    for axis in 0..3 {
+                        body_lo[axis] = body_lo[axis].min(vertex[axis]);
+                        body_hi[axis] = body_hi[axis].max(vertex[axis]);
+                    }
+                }
                 let (mut flights, mut railings) = (0, 0);
                 for part in parts {
                     let Some(IfcEntity::BuildingElement {
                         ifc_type,
                         name,
                         storey_index,
+                        solid_shape: part_shape,
                         ..
                     }) = model.entities.get(*part)
                     else {
@@ -483,6 +504,32 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
                                 "{name}: a flight hangs off its stair, not off a storey"
                             );
                             flights += 1;
+                            // Flights use the same rvt-rs local frame as the
+                            // stair body, not Revit's stair-symbol origin.
+                            let Some(SolidShape::TriangulatedFaceSet {
+                                vertices_feet: part_vertices,
+                                ..
+                            }) = part_shape
+                            else {
+                                panic!("{name}: a flight without its triangulated body");
+                            };
+                            assert!(
+                                !part_vertices.is_empty(),
+                                "{name}: a flight without vertices"
+                            );
+                            for vertex in part_vertices {
+                                for axis in 0..3 {
+                                    assert!(
+                                        vertex[axis] >= body_lo[axis] - 1e-4
+                                            && vertex[axis] <= body_hi[axis] + 1e-4,
+                                        "{name}: vertex[{axis}] = {:.5} ft lies outside its stair body's local frame {:.5}..{:.5} ft",
+                                        vertex[axis],
+                                        body_lo[axis],
+                                        body_hi[axis]
+                                    );
+                                }
+                            }
+                            framed_parts += 1;
                         }
                         "IFCRAILING" => railings += 1,
                         other => panic!("unexpected stair part {other}: {name}"),
@@ -507,6 +554,10 @@ fn rac_advanced_2019_sketched_stairs_are_split_by_storey() {
     assert_eq!(
         railing_parts, 26,
         "thirteen legacy railings on both storeys"
+    );
+    assert_eq!(
+        framed_parts, 20,
+        "twenty flights checked in their parent's local frame"
     );
     assert_eq!(
         model

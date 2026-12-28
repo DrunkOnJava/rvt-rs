@@ -60,4 +60,5 @@ Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five st
 ## 6. What's left
 
 - **Sketched stairs**, the older kind, stay one `IfcStair` whose body has all its storeys, as on `rac_advanced` up to its 2020 save. Revit's export splits those five into flights, landings and stringers, storey by storey. The eight of `rme_advanced` stand once each, and Revit splits four of them into two flights and a landing. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, and their drawing holds an instance for each storey, as a railing's does. Revit 2021 gave the copies' parts GlobalIds of no pattern.
+- **Legacy sketched stair storeys and children** are implemented separately in [RE-649](RE-649-legacy-sketched-stair-children.md); the modern stair copy rule above is unchanged.
 - **Files from before Revit 2018** have no cell. A stair of theirs names the last Level in `m_multistoryUpToLevelId`. None at hand has one, so no copies are written there.

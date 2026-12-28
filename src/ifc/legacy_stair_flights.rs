@@ -24,9 +24,13 @@
 //!   per tread plus the one up to the landing; every later flight one per
 //!   tread, which is also the count Revit's export states.
 //!
-//! Flights are placed in the stair's own frame (`location_feet` and
-//! `rotation_radians` copied from the stair, vertices in the symbol's local
-//! feet) and are *not* contained in a storey: they hang off the stair through
+//! Flights are written in the stair's rvt-rs local frame: their raw `StairsSym`
+//! vertices are translated by `-location_feet` and turned by
+//! `-rotation_radians`, the same convention
+//! [`super::saved_meshes::local_mesh`] uses for the stair body. That conversion
+//! is taken from the original stair before the storey split, so the original
+//! and its storey copies carry the same local geometry at their own placements.
+//! They are *not* contained in a storey: they hang off the stair through
 //! `IfcRelAggregates`, as Revit's export writes them. Names are the stair's
 //! name with `:1`, `:2`, … The properties are the stair's own record set plus
 //! `Pset_StairFlightCommon` with `Reference`, `NumberOfRiser`, `NumberOfTreads`,
@@ -42,6 +46,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::IfcModel;
 use super::StairFlightMeasures;
 use super::entities::{BrepTriangle, IfcEntity, Property, PropertySet, PropertyValue, SolidShape};
+use super::saved_meshes::local_points;
 use crate::RevitFile;
 use crate::native_document::{self, NATIVE_RELEASES, Options};
 
@@ -64,7 +69,8 @@ pub(super) struct LegacyStairFlights {
     flights: BTreeMap<u64, Vec<Flight>>,
 }
 
-/// One legacy stair flight, in the stair placement's local frame.
+/// One legacy stair flight, in the stair's rvt-rs local frame (not raw
+/// `StairsSym` coordinates).
 #[derive(Debug, Clone)]
 struct Flight {
     risers: u32,
@@ -103,6 +109,25 @@ fn stair_tags(model: &IfcModel) -> BTreeSet<u64> {
         }
     }
     tags
+}
+
+/// The placement of the original stair carrying `tag`, in the model before the
+/// storey-split pass adds its copies.
+fn stair_frame(model: &IfcModel, tag: u64) -> Option<([f64; 3], Option<f64>)> {
+    model.entities.iter().find_map(|entity| {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(stair_tag),
+            location_feet: Some(location),
+            rotation_radians,
+            ..
+        } = entity
+        else {
+            return None;
+        };
+        (ifc_type == "IFCSTAIR" && stair_tag.parse::<u64>().ok() == Some(tag))
+            .then_some((*location, *rotation_radians))
+    })
 }
 
 /// Read the flights of the model's legacy stairs from their `StairsSym`
@@ -181,7 +206,20 @@ pub(super) fn read(rf: &mut RevitFile, model: &IfcModel) -> Option<LegacyStairFl
         }
         if let Some(found) = found {
             for stair in stairs {
-                flights.insert(stair, found.clone());
+                // Raw symbol vertices belong at the original stair's placement;
+                // convert them once to its rvt-rs local frame. Storey copies are
+                // made later from the original element and inherit that frame.
+                let Some((origin, rotation)) = stair_frame(model, stair) else {
+                    continue;
+                };
+                let local_flights = found
+                    .iter()
+                    .map(|flight| Flight {
+                        vertices_feet: local_points(&flight.vertices_feet, origin, rotation),
+                        ..flight.clone()
+                    })
+                    .collect();
+                flights.insert(stair, local_flights);
             }
         }
     }
@@ -513,23 +551,9 @@ fn attach_one(model: &mut IfcModel, stair: usize, tag: u64, flights: &[Flight]) 
     let Some(location) = location_feet else {
         return 0;
     };
-    // Revit names a storey copy's flights after the original stair's name (its
-    // own name with the storey-split suffix taken off). Find that base name:
-    // this stair's name without its last `:<number>` if another stair with the
-    // same Tag carries the rest.
-    let base_name = match name.rsplit_once(':') {
-        Some((base, tail))
-            if !tail.is_empty()
-                && tail.chars().all(|c| c.is_ascii_digit())
-                && model.entities.iter().any(|entity| {
-                    matches!(entity, IfcEntity::BuildingElement { ifc_type, name: other, type_guid: Some(other_tag), .. }
-                        if ifc_type == "IFCSTAIR" && Some(other_tag.as_str()) == type_guid.as_deref() && other == base)
-                }) =>
-        {
-            base.to_string()
-        }
-        _ => name.clone(),
-    };
+    // Revit gives a storey copy the original stair's name; its flights are
+    // named after that same stair name with their own ordinal.
+    let base_name = name.clone();
     let reference = stair_reference(model, stair);
     let mut added = Vec::new();
     for (slot, flight) in flights.iter().enumerate() {
