@@ -210,8 +210,9 @@ pub struct IfcModel {
     #[serde(default)]
     pub element_type_ids: std::collections::BTreeMap<u32, u32>,
     /// The ElementIds of the framing elements written as `IfcMember`
-    /// (#2283): the saved-mesh pass gives them a beam's quantities, in the
-    /// member's set, where it would give a mullion its own.
+    /// (#2283) and of the stairs' stringers (RE-656): the saved-mesh pass
+    /// gives them a beam's quantities, in the member's set, where it would
+    /// give a mullion its own.
     #[serde(default)]
     pub framing_members: std::collections::BTreeSet<u32>,
     /// The ElementIds of the stair runs whose native graph holds a sketched

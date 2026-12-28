@@ -1039,6 +1039,13 @@ pub fn append_typed_production_elements(
         {
             out.framing_members.insert(id);
         }
+        // RE-656: a stair's stringer is a prism as a beam is, and has its quantities.
+        if let Some(id) = decoded
+            .id
+            .filter(|_| ifc_type == "IFCMEMBER" && decoded.class == "StairsStringer")
+        {
+            out.framing_members.insert(id);
+        }
         if let Some(id) = decoded.id.filter(|_| {
             decoded
                 .fields
@@ -3951,8 +3958,9 @@ fn add_body_quantities(
 /// its 22 framing members the six common properties it gives a beam, and seven
 /// base quantities, the names it writes on its beams (all seven on 51 of 375),
 /// and Revit 2026's of `rst_basic` 2024, made with base quantities off, gives
-/// its 102 framing members the same six common properties. Only a member of the Structural Framing class is one: mullions
-/// and stringers are members of other classes. Every element written as
+/// its 102 framing members the same six common properties. Only a member of the Structural Framing class takes both: a
+/// mullion takes neither, and a stair's stringer the quantities alone (RE-656).
+/// Every element written as
 /// `IfcBeam` keeps the sets it had before members were read.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct FramingSets {
