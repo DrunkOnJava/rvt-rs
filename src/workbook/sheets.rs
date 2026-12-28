@@ -4,6 +4,7 @@
 //! So a row keeps its values by the number of their column, in the order the
 //! columns were first met, and the sheet puts the columns in order at the end.
 
+use super::schedules::{self, Outcome};
 use super::{Book, Cell, Column, Format, Sheet, WorkbookOptions};
 use crate::RevitFile;
 use crate::builtin_parameter_names::{self, Kind as BuiltIn};
@@ -160,7 +161,7 @@ pub(super) fn book(
     diagnostics: &mut Diagnostics,
 ) -> Book {
     let unit = options.unit.unwrap_or_else(|| project_unit(file));
-    let ids: BTreeSet<u64> = model
+    let mut ids: BTreeSet<u64> = model
         .entities
         .iter()
         .filter_map(|entity| match entity {
@@ -168,6 +169,15 @@ pub(super) fn book(
             _ => None,
         })
         .collect();
+    let schedules = schedules::Saved::read(file).unwrap_or_else(|error| {
+        diagnostics.warn(Warning::new(
+            "saved-schedules-unread",
+            format!("saved schedules not read: {error:#}"),
+        ));
+        schedules::Saved::default()
+    });
+    // One read of the file for the elements of both.
+    ids.extend(schedules.ids());
     let saved = match native_element_parameters::read(file, &ids) {
         Ok(read) => Some(read),
         Err(error) => {
@@ -179,16 +189,33 @@ pub(super) fn book(
         }
     };
     let nothing = ElementParameters::default();
+    let values = saved.as_ref().unwrap_or(&nothing);
     let mut unnamed = BTreeSet::new();
-    let kinds = kinds(
-        model,
-        saved.as_ref().unwrap_or(&nothing),
-        unit,
-        &mut unnamed,
-    );
+    let kinds = kinds(model, values, unit, &mut unnamed);
 
     let mut sheets = vec![Sheet::default()];
     let mut overview = Vec::new();
+    let mut left_out = Vec::new();
+    for outcome in schedules.outcomes(values, unit) {
+        match outcome {
+            Outcome::Written(sheet) => {
+                overview.push(vec![
+                    Cell::Link {
+                        text: sheet.name.clone(),
+                        sheet: sheets.len(),
+                    },
+                    count(sheet.rows.len()),
+                    Cell::Text("Schedule".into()),
+                ]);
+                sheets.push(sheet);
+            }
+            Outcome::LeftOut { name, why } => left_out.push(vec![
+                Cell::Text(name),
+                Cell::Empty,
+                Cell::Text(format!("Schedule, left out: {why}")),
+            ]),
+        }
+    }
     for (class, name, mut kind) in in_order(kinds) {
         kind.rows.sort_by(|a, b| {
             a.elevation
@@ -210,6 +237,7 @@ pub(super) fn book(
             sheets.push(sheet(&name, &kind.columns, rows, unit));
         }
     }
+    overview.append(&mut left_out);
     if let Some(first) = sheets.first_mut() {
         *first = Sheet {
             name: "Overview".into(),
@@ -217,8 +245,8 @@ pub(super) fn book(
             notes: notes(model, unit, saved.as_ref(), unnamed.len()),
             columns: vec![
                 column("Sheet", Format::General),
-                column("Elements", Format::Id),
-                column("IFC class", Format::General),
+                column("Rows", Format::Id),
+                column("What it is", Format::General),
             ],
             frozen_columns: 0,
             rows: overview,
@@ -638,7 +666,8 @@ fn notes(
             "Written by rvt-rs {} from {release}. An empty cell is a value that was not read.",
             env!("CARGO_PKG_VERSION")
         ),
-        "Each sheet has the elements of one kind: what they are, their quantities, their Revit \
+        "First come the schedules saved in the project, each as Revit last showed it. Then each \
+         sheet has the elements of one kind: what they are, their quantities, their Revit \
          parameters, those of their types, and last the standard properties of the IFC export."
             .into(),
         match unit {

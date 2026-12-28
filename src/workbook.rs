@@ -14,6 +14,7 @@
 //!
 //! The same file gives the same bytes every time.
 
+mod schedules;
 mod sheets;
 mod xlsx;
 
