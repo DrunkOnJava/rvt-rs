@@ -552,7 +552,7 @@ pub fn recover_partition_schema_mvp(
             ],
         );
         // --- A family type's Manufacturer from its built-in parameter slot
-        // (RE-207 §7, RE-646), as 2024's type-table scan gives it (RE-354) ---
+        // (RE-207 §7, RE-647), as 2024's type-table scan gives it (RE-354) ---
         let type_parameters = saved_type_manufacturers(
             rf,
             revit_version,

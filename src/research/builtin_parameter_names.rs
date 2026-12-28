@@ -33,7 +33,7 @@
 //! 2022 saves hold the -1010108 family parameter slot on the types that
 //! Revit's 2024 export of the same sample names `Manufacturer` in
 //! `Pset_ManufacturerTypeInformation`, with the text in the slot's string
-//! field and the other three fields empty (RE-646).
+//! field and the other three fields empty (RE-647).
 //!
 //! Each row also gives the set Revit writes the parameter in (its group's
 //! label), the kind of value that matched, which says how its value is

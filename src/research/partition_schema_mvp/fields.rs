@@ -486,24 +486,26 @@ pub const FIRE_RATING_CAPTION: &str = "Fire Rating";
 pub const SAVED_FIRE_RATING_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
 
 /// Releases whose family types take their Manufacturer from the type's saved
-/// built-in parameter slot (#1158, RE-646): Revit 2015 to 2023, where the
+/// built-in parameter slot (#1158, RE-647): Revit 2015 to 2023, where the
 /// type-table scan (RE-354) does not reach and a type's -1010108 value sits
 /// in its family parameter slot. Held to the releases whose elements' saved
 /// parameters are read (as [`NATIVE_NAMED_PARAMETER_REVIT_VERSIONS`]).
 pub const SAVED_TYPE_MANUFACTURER_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
 
 /// Releases whose doors and windows take a Fire Rating from their type's saved
-/// built-in parameter slot (#1158): Revit 2015 to 2023, where a type's
+/// built-in parameter slot (#1158): Revit 2015 to 2020, where a type's
 /// parameters sit in its family parameter slots and not in the 2024 type
 /// table. The slot is `BuiltInParameter.FIRE_RATING` (-1001206), whose built-in
-/// row in [`crate::builtin_parameter_names`] names its string field `m_str`. On
-/// a locally authored Revit 2020 save a door type whose slot holds
-/// `WP17-SYMBOL-EI90` has that value in the save's family parameter slots, and
-/// Revit 2020's own IFC export writes it as `Pset_DoorCommon.FireRating` on
-/// both doors of that type. `rvt-ifc` writes it from the attached type text
-/// field as it does for the 2024 to 2027 saves in
-/// [`SAVED_FIRE_RATING_REVIT_VERSIONS`].
-pub const SAVED_TYPE_FIRE_RATING_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
+/// row in [`crate::builtin_parameter_names`] names its string field `m_str`.
+/// Held to two oracles: a locally authored Revit 2020 save, whose door type
+/// holds `WP17-SYMBOL-EI90` in the slot and whose own IFC export writes
+/// `Pset_DoorCommon.FireRating` on both doors and their type; and Revit 2019's
+/// own default IFC export of `rac_advanced`, which writes `20 Minute` on ten
+/// door instances in `Pset_DoorCommon` only, with no type-level FireRating.
+/// The attach writes the type text field on 2020 and an element-only named
+/// `Pset_DoorCommon.FireRating` property on 2015 to 2019 to follow those two
+/// placements. Releases after 2020 are deliberately not read here.
+pub const SAVED_TYPE_FIRE_RATING_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2020;
 
 /// Give each element the text parameters of its type ([`TYPE_ID_FIELD`],
 /// RE-38 and #322), as Revit shows a type's parameters on its instances.

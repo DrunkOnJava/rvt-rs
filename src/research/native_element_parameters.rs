@@ -211,7 +211,7 @@ pub fn read_property_values(
 /// a type's value. Unlike [`read_property_values`], the file need not itself
 /// define the parameter: on a Revit 2015 to 2023 save a type's built-in text
 /// sits in its family parameter slot and has no definition (RE-207 §7,
-/// RE-646). A read includes the types `ids` name, as `inherits` asks, and
+/// RE-647). A read includes the types `ids` name, as `inherits` asks, and
 /// the types' own records are read for a type id. An element may list
 /// parameters of other captions too.
 pub fn read_builtin_property_values(

@@ -83,7 +83,7 @@ pub(super) fn attach_saved_fire_ratings(
 /// later saves keep it in the type's value block, which
 /// [`attach_type_text_parameters`] reads from the type-table scan (RE-354);
 /// earlier saves keep it in the type's family parameter slot, where no
-/// definition captions it (RE-207 §7, RE-646). The slot's string field holds
+/// definition captions it (RE-207 §7, RE-647). The slot's string field holds
 /// the text on the 2019 and 2022 rac_basic saves, and each value is the
 /// Manufacturer Revit's 2024 export of the same sample writes for that type.
 pub(super) fn saved_type_manufacturers(
@@ -148,7 +148,7 @@ pub(super) fn saved_type_manufacturers(
 pub(super) const MANUFACTURER_CAPTION: &str = "Manufacturer";
 
 /// `BuiltInParameter.MANUFACTURER`, the id of the saved type parameter
-/// [`MANUFACTURER_CAPTION`] names (RE-646).
+/// [`MANUFACTURER_CAPTION`] names (RE-647).
 pub(super) const MANUFACTURER_PARAMETER_ID: i64 = -1010108;
 
 /// Give each door and window of `groups` that has no Fire Rating from the type
@@ -159,10 +159,16 @@ pub(super) const MANUFACTURER_PARAMETER_ID: i64 = -1010108;
 /// the value to be inherited from the element's type, so an instance record
 /// without the slot takes its family symbol's. Only the type-level built-in
 /// string is taken; an instance-level value of another caption is the 2024+
-/// read's job ([`attach_saved_fire_ratings`]). On a locally authored Revit 2020
-/// save this gives both doors of a type holding `WP17-SYMBOL-EI90` in their
-/// type's `-1001206` slot the value Revit 2020's own IFC export writes as
-/// `Pset_DoorCommon.FireRating`.
+/// read's job ([`attach_saved_fire_ratings`]).
+///
+/// Revit 2020's own IFC export of a locally authored save writes the value on
+/// both doors and their type (`Pset_DoorCommon.FireRating`), so on that
+/// release the value is attached as the type text field the export already
+/// copies to both. Revit 2019's own IFC export of `rac_advanced` writes the
+/// value only on the doors (ten instances, no type), so on 2015 to 2019 the
+/// value is attached as the element's own named `Pset_DoorCommon.FireRating`
+/// property instead; the type text field is not set and no type set is
+/// emitted.
 pub(super) fn attach_saved_builtin_fire_ratings(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -171,7 +177,11 @@ pub(super) fn attach_saved_builtin_fire_ratings(
     if !SAVED_TYPE_FIRE_RATING_REVIT_VERSIONS.contains(&revit_version) {
         return;
     }
-    let field = format!("{TYPE_PARAMETER_FIELD_PREFIX}{FIRE_RATING_CAPTION}");
+    let field = if revit_version <= 2019 {
+        format!("{NAMED_PARAMETER_FIELD_PREFIX}Pset_DoorCommon.FireRating")
+    } else {
+        format!("{TYPE_PARAMETER_FIELD_PREFIX}{FIRE_RATING_CAPTION}")
+    };
     let ids: BTreeSet<u64> = groups
         .iter()
         .flat_map(|elements| elements.iter())
