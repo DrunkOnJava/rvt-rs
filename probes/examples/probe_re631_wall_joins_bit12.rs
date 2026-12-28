@@ -9,9 +9,10 @@
 //! - the wall's end joins: `VWallDriver.m_controlJoinsSet`, one entry per
 //!   joined end (`m_index`), listing the elements at that join and the end of
 //!   each that meets it (`m_joinedEnd`);
-//! - whether the graph holds a `WallEmbedWallGStep` (the wall is embedded in
-//!   another), a `StructVWallUserData` (a structural wall), a `HostPanelInfo`
-//!   (a wall that is a curtain wall's panel), and its `m_designOptionId`.
+//! - whether the graph holds a `WallEmbedWallGStep` (another wall is embedded
+//!   in this one, and `m_instId` names it, RE-335), a `StructVWallUserData` (a
+//!   structural wall), a `HostPanelInfo` (a wall that is a curtain wall's
+//!   panel), and its `m_designOptionId`.
 //!
 //! It also lists, from every wall's join set, the walls another wall names
 //! with an end code other than 0 or 1, the walls that only meet another
@@ -62,7 +63,8 @@ struct Wall {
     id: u64,
     word: u32,
     joined: bool,
-    embedded: bool,
+    /// Another wall is embedded in it.
+    holds_wall: bool,
     structural: bool,
     panel: bool,
     in_option: bool,
@@ -112,9 +114,12 @@ fn main() -> anyhow::Result<()> {
     let mut walls: Vec<Wall> = Vec::new();
     // Walls another wall's join names with an end code other than 0 or 1.
     let mut met_along: BTreeSet<i64> = BTreeSet::new();
+    // Walls whose word or graph isn't read: no reading below says anything of them.
+    let mut unread = 0usize;
     native_document::extract_graphs(&mut rf, &options, |record| {
         let id = record.identity.element_id;
         let (Some(&word), Some(graph)) = (words.get(&id), record.graph.as_ref()) else {
+            unread += 1;
             return Ok(());
         };
         let has = |class: &str| graph.objects.iter().any(|o| o.class_name == class);
@@ -159,21 +164,23 @@ fn main() -> anyhow::Result<()> {
             id,
             word,
             joined,
-            embedded: has("WallEmbedWallGStep"),
+            holds_wall: has("WallEmbedWallGStep"),
             structural: has("StructVWallUserData"),
             panel: has("HostPanelInfo"),
             in_option,
         });
         Ok(())
     })?;
-    println!("walls {}", walls.len());
+    println!("walls {} unread {unread}", walls.len());
 
     type Reading = fn(&Wall) -> bool;
     let readings: [(&str, Reading); 3] = [
         ("an end joined", |w| w.joined),
-        ("an end joined or embedded", |w| w.joined || w.embedded),
-        ("an end joined, embedded or structural", |w| {
-            w.joined || w.embedded || w.structural
+        ("an end joined or holds a wall", |w| {
+            w.joined || w.holds_wall
+        }),
+        ("an end joined, holds a wall or structural", |w| {
+            w.joined || w.holds_wall || w.structural
         }),
     ];
     for (name, reading) in readings {
@@ -189,11 +196,11 @@ fn main() -> anyhow::Result<()> {
             }] += 1;
             if truth != set && breaks.len() < 10 {
                 breaks.push(format!(
-                    "{} {:#x} joined {} embedded {} structural {}",
+                    "{} {:#x} joined {} holds a wall {} structural {}",
                     wall.id,
                     wall.word,
                     wall.joined as u8,
-                    wall.embedded as u8,
+                    wall.holds_wall as u8,
                     wall.structural as u8
                 ));
             }
@@ -209,12 +216,12 @@ fn main() -> anyhow::Result<()> {
     let clear: Vec<&Wall> = walls.iter().filter(|w| w.word & BIT == 0).collect();
     let count = |list: &[&Wall], test: fn(&Wall) -> bool| list.iter().filter(|w| test(w)).count();
     println!(
-        "set {} joined {} embedded-only {} structural-only {} none {}",
+        "set {} joined {} holds-a-wall-only {} structural-only {} none {}",
         set.len(),
         count(&set, |w| w.joined),
-        count(&set, |w| !w.joined && w.embedded),
-        count(&set, |w| !w.joined && !w.embedded && w.structural),
-        count(&set, |w| !w.joined && !w.embedded && !w.structural),
+        count(&set, |w| !w.joined && w.holds_wall),
+        count(&set, |w| !w.joined && !w.holds_wall && w.structural),
+        count(&set, |w| !w.joined && !w.holds_wall && !w.structural),
     );
     println!(
         "clear {} panel {} design-option {} other {}",
@@ -225,7 +232,9 @@ fn main() -> anyhow::Result<()> {
     );
     let along: Vec<&Wall> = walls
         .iter()
-        .filter(|w| !w.joined && !w.embedded && !w.structural && met_along.contains(&(w.id as i64)))
+        .filter(|w| {
+            !w.joined && !w.holds_wall && !w.structural && met_along.contains(&(w.id as i64))
+        })
         .collect();
     println!(
         "met along their length only {} set {} clear {}",
