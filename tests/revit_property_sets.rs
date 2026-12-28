@@ -106,20 +106,42 @@ fn re1_mep_flows_pressures_powers_and_voltages_are_in_si_units() {
             .filter_map(|unit| ents.get(&unit))
             .filter_map(|(_, args)| Some(split_args(args).get(1)?.trim_matches('.').to_string()))
             .collect();
+        // Count how many property sets reference each property entity, since shared
+        // properties are written once and referenced by every set that holds them.
+        let mut refs: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
+        for (entity, args) in ents.values() {
+            if entity == "IFCPROPERTYSET" {
+                if let Some(held) = split_args(args).get(4) {
+                    for id in list(held) {
+                        *refs.entry(id).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
         for (measure, unit) in measures {
-            let values: Vec<f64> = step
-                .split(&format!("{measure}("))
-                .skip(1)
-                .filter_map(|rest| rest.split(')').next()?.parse().ok())
-                .collect();
+            let needle = format!("{measure}(");
+            let mut values: Vec<f64> = Vec::new();
+            let mut count = 0usize;
+            for (id, (entity, args)) in &ents {
+                if entity != "IFCPROPERTYSINGLEVALUE" {
+                    continue;
+                }
+                let Some((_, rest)) = args.split_once(&needle) else {
+                    continue;
+                };
+                let Some(value) = rest.split(')').next().and_then(|s| s.parse::<f64>().ok()) else {
+                    continue;
+                };
+                values.push(value);
+                count += refs.get(id).copied().unwrap_or(0);
+            }
             if values.is_empty() {
                 continue;
             }
-            written += values.len();
+            written += count;
             assert!(
                 declared.iter().any(|declared| declared == unit),
-                "{model}: {} values of {measure}, no {unit} declared",
-                values.len()
+                "{model}: {count} values of {measure}, no {unit} declared",
             );
             if measure == "IFCELECTRICVOLTAGEMEASURE" {
                 let odd: Vec<&f64> = values
