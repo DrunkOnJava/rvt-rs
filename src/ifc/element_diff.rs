@@ -179,7 +179,6 @@ pub struct ElementDiff {
 /// Every element `model`'s IFC export writes, in the model's order. A piece
 /// the writer folds into its owner's body is part of the owner, and a surface
 /// in the body of the `IfcSite` part of the site, neither an element of its own.
-
 pub fn element_states(model: &IfcModel) -> Vec<ElementState> {
     let global_ids = element_global_ids(model);
     let placements = placements(model);
