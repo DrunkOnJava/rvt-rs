@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27. **Status:** positive.
 
-**Result:** the Mark of a door placed in a wall is `m_doorNumber`, a field of the `FamInstDoor` object in the door's own record. rvt-rs read a Mark only where a record holds it among its text parameters, as a window does, so it had none for these doors. It has them now, on Revit 2015 to 2027.
+**Result:** the Mark of a door placed in a wall is `m_doorNumber`, a field of the `FamInstDoor` object in the door's own record. rvt-rs read a Mark only where a record holds it among its text parameters, as a window does, so it had none for these doors. It has them now. Measured on saves of Revit 2015 to 2027.
 
 ## 1. How it was found
 
@@ -43,7 +43,7 @@ NUMBERSTABLE
 
 ## 4. Not covered
 
-- The number of a door in a file from before Revit 2015 was not looked at.
+- Parameters are read from Revit 2008 on, and so is the number. On files from before Revit 2015 it was not looked at.
 - The marks of ducts, pipes and other elements that Revit numbers by itself were not looked at.
 
 ## 5. Reproduce
