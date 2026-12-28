@@ -101,7 +101,10 @@ pub mod from_decoded;
 pub mod gltf;
 mod grids;
 mod left_out;
+mod legacy_stair_flights;
+pub mod link_merge;
 mod mesh_beam_ends;
+mod mesh_outlines;
 mod mesh_volume;
 mod mesh_wall_arcs;
 mod mesh_wall_ends;
@@ -128,6 +131,7 @@ pub mod site_footprints;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
+mod wall_axes;
 pub mod wall_columns;
 mod wall_cut_openings;
 
@@ -310,6 +314,13 @@ pub struct IfcModel {
     /// `Qto_RampFlightBaseQuantities.Width`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
+    /// The flights of legacy sketched stairs (#2559), by index in `entities`:
+    /// the riser and tread counts and the rise and going Revit's export writes
+    /// for each `IfcStairFlight` (its `NumberOfRiser`, `NumberOfTreads`,
+    /// `RiserHeight` and `TreadLength`). A flight is a part of its stair, not
+    /// contained in a storey.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stair_flight_measures: std::collections::BTreeMap<usize, StairFlightMeasures>,
     /// For a body drawn from its saved graphics whose parts name materials, by
     /// index in `entities`: each part's triangles in the order its body holds
     /// them, and its material (#2112, #2426 option 2, RE-589). The IFC and the
@@ -405,6 +416,17 @@ pub struct LayerBand {
     pub name: Option<String>,
     /// 0 opaque to 1 fully transparent.
     pub transparency: f64,
+}
+
+/// The riser and tread counts and the rise and going of one legacy stair
+/// flight (#2559), in the units Revit's export states them: counts as
+/// integers, lengths in feet.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StairFlightMeasures {
+    pub risers: u32,
+    pub treads: u32,
+    pub riser_height_feet: f64,
+    pub tread_length_feet: f64,
 }
 
 /// One saved part's triangles in a body, and the material its render style
@@ -1119,6 +1141,8 @@ pub struct ExportedModelDiagnostics {
     /// opening, a fire hose cabinet, a door in a second wall or a curtain
     /// wall and write no opening for it, by why (RE-321, RE-338):
     /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`, `curtain_wall_in_a_wall_drawn_from_its_mesh`,
+    /// `embedded_wall_box_not_read`, `embedded_wall_line_not_read`,
+    /// `embedded_wall_outline_not_a_rectangle`, `embedded_wall_joined_to_another_wall`,
     /// `door_second_wall_parallel_to_door_wall` and the others of
     /// `docs/export-diagnostics.md`. Empty when every step is written or the
     /// export has no geometry.
@@ -1414,6 +1438,7 @@ impl Exporter for PlaceholderExporter {
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
             ramp_flight_widths: Default::default(),
+            stair_flight_measures: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
             site_footprints: Default::default(),
@@ -2015,6 +2040,7 @@ fn export_rvt_doc_reporting(
         port_joins_left_out,
         container_ramps,
         ramp_flight_widths,
+        stair_flight_measures: Default::default(),
         part_materials: Default::default(),
         site_reference: None,
         site_footprints: Default::default(),
@@ -5036,9 +5062,9 @@ pub(crate) fn build_export_diagnostics_and_decisions(
     // #309: placed instances with no 3D body are left out by design, as
     // Revit's own export leaves them out. They are not missing, so they
     // do not count toward `unexported_element_records`.
-    let volumeless = layout
+    let not_written = layout
         .and_then(|version| {
-            crate::partition_element_records::scan_volumeless_instances(rf, version).ok()
+            crate::partition_element_records::scan_instances_not_written(rf, version).ok()
         })
         .unwrap_or_default();
     record_left_out(
@@ -5046,7 +5072,17 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         &mut decisions,
         "element_record_without_volume",
         None,
-        volumeless,
+        not_written.volumeless,
+        ClassesBy::Class,
+    );
+    // #2547: elements of kinds that aren't read. A file from before Revit 2024 notes its own as
+    // its records are read.
+    record_left_out(
+        &mut skipped,
+        &mut decisions,
+        crate::partition_element_records::CATEGORY_NOT_READ_REASON,
+        None,
+        not_written.unread,
         ClassesBy::Class,
     );
     // RE-345: a shaft opening is cut from the floors, ceilings and roofs it
@@ -5266,6 +5302,12 @@ pub(crate) fn build_export_diagnostics_and_decisions(
             "{checked} curtain panel(s) could not be checked for being the host panel of another \
              curtain wall ({error}); they are written, though Revit's export leaves a host panel \
              out (#1975)."
+        ));
+    }
+    if let Some((checked, error)) = rf.mullion_host_error() {
+        warnings.push(format!(
+            "{checked} curtain mullion(s) could not be checked against their host and type \
+             ({error}); they are written without the plain-host classification (#1158)."
         ));
     }
     for (reason, elements) in rf.left_out() {
@@ -5820,6 +5862,27 @@ pub(crate) fn record_work_budget_stops(
 pub fn recount_exported(diagnostics: &mut ExportDiagnostics, model: &IfcModel) {
     diagnostics.exported = exported_model_diagnostics(model);
     diagnostics.decoded.parameter_value_count = pset_property_value_count(model);
+    if let Some(coverage) = &mut diagnostics.source_coverage {
+        // The third share, of the elements read, doesn't change after the model is built.
+        let exported = &diagnostics.exported;
+        if coverage.exported_element_fraction.is_some() {
+            coverage.exported_element_fraction = share(
+                exported.building_elements,
+                diagnostics.decoded.production_walker_elements,
+            );
+        }
+        if coverage.geometry_element_fraction.is_some() {
+            coverage.geometry_element_fraction = share(
+                exported.building_elements_with_geometry,
+                exported.building_elements,
+            );
+        }
+    }
+}
+
+/// `part` as a share of `whole`, where there is any.
+fn share(part: usize, whole: usize) -> Option<f32> {
+    (whole > 0).then_some(part as f32 / whole as f32)
 }
 
 /// Leave every base quantity out of `model`: each [`entities::PropertySet`]
@@ -6045,7 +6108,12 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
 
     const MATERIAL_NAME_SAMPLE_CAP: usize = 12;
     ExportedModelDiagnostics {
-        total_entities: model.entities.len(),
+        // What was taken out after the model was built keeps its place, and isn't written.
+        total_entities: model
+            .entities
+            .iter()
+            .filter(|entity| !matches!(entity, entities::IfcEntity::LeftOut { .. }))
+            .count(),
         building_elements,
         building_elements_with_geometry,
         building_elements_carried_by_parts,

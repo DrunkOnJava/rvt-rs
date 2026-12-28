@@ -60,6 +60,7 @@ use super::IfcModel;
 use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
+    WallReach, drawn_as_wall,
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
@@ -79,10 +80,11 @@ use super::export_content::{
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 #[cfg(feature = "unstable-research")]
 pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
+use super::mesh_outlines::{self, Compared};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
-    beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along,
+    beam_quantities, box_plan_width, closed_mesh_volume, closes, column_quantities,
+    mullion_surface_area, partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -92,10 +94,12 @@ use super::mesh_wall_quantities::{
 };
 use super::mesh_wall_tops;
 use super::opening_voids::OpeningCutter;
+use super::wall_axes;
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
+use std::ops::Range;
 
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
@@ -117,6 +121,13 @@ pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 /// Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn from their outline
 /// than from their mesh, and so do the 2 drawn as their box (#1158).
 const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+
+/// The releases before [`MESH_ROOM_REVIT_VERSIONS`] whose uneven rooms read
+/// `Qto_SpaceBaseQuantities.NetVolume` from their saved mesh while keeping the
+/// outline body (RE-529): it is the volume of Revit's own room body, to 0.003 %,
+/// on Autodesk's `rac_advanced` of 2015 to 2020 and `rac_basic` of 2016 to 2023
+/// (RE-615, #1158).
+const ROOM_MESH_VOLUME_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2022;
 
 /// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its
 /// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
@@ -149,6 +160,8 @@ pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 /// RE-443: only duct fittings meet the measured native-reference body bound.
 const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
     "collapsed ruled profile outside the measured duct fittings";
+/// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
 
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
@@ -197,6 +210,19 @@ pub struct SavedMeshReport {
     /// no surface and hold no rendered content (RE-557).
     #[serde(skip)]
     pub(crate) draw_nothing: BTreeSet<usize>,
+    /// Which copies of a stair that repeats have each of its railings, as their drawings say
+    /// (RE-642).
+    #[serde(skip)]
+    pub(crate) railing_copies: super::multistory_stairs::RailingCopies,
+    /// Legacy sketch stairs whose one drawing held several storeys, written once per storey
+    /// (#2559).
+    pub legacy_stairs_split: usize,
+    /// Storey copies those stairs added to the model.
+    pub legacy_stair_copies: usize,
+    /// Legacy stair railings whose one drawing held several storeys, split by storey (#2559).
+    pub legacy_railings_split: usize,
+    /// Storey copies those railings added to the model.
+    pub legacy_railing_copies: usize,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -528,22 +554,55 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
     });
 }
 
+/// The inverse yaw and origin subtraction that put saved drawing points into
+/// the local frame of an element at `origin` turned `rotation_radians`.
+struct LocalFrame {
+    origin: [f64; 3],
+    sin: f64,
+    cos: f64,
+}
+
+impl LocalFrame {
+    fn new(origin: [f64; 3], rotation_radians: Option<f64>) -> Self {
+        let (sin, cos) = (-rotation_radians.unwrap_or(0.0)).sin_cos();
+        Self { origin, sin, cos }
+    }
+
+    /// A drawing point in the element's local frame, feet.
+    fn point(&self, p: [f64; 3]) -> [f64; 3] {
+        let (dx, dy) = (p[0] - self.origin[0], p[1] - self.origin[1]);
+        [
+            dx * self.cos - dy * self.sin,
+            dx * self.sin + dy * self.cos,
+            p[2] - self.origin[2],
+        ]
+    }
+}
+
+/// Convert vertices from the element's saved drawing coordinates into the same
+/// local frame [`local_mesh`] gives its vertices, feet.
+pub(super) fn local_points(
+    points: &[[f64; 3]],
+    origin: [f64; 3],
+    rotation_radians: Option<f64>,
+) -> Vec<[f64; 3]> {
+    let frame = LocalFrame::new(origin, rotation_radians);
+    points.iter().map(|&p| frame.point(p)).collect()
+}
+
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh<'a>(
+pub(super) fn local_mesh<'a>(
     primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
 ) -> (Vec<[f64; 3]>, Vec<BrepTriangle>) {
-    let (sin, cos) = (-rotation_radians.unwrap_or(0.0)).sin_cos();
+    let frame = LocalFrame::new(origin, rotation_radians);
     let mut vertices = Vec::new();
     let mut triangles = Vec::new();
     for primitive in primitives {
         let base = vertices.len() as u32;
-        vertices.extend(primitive.vertices.iter().map(|p| {
-            let (dx, dy) = (p[0] - origin[0], p[1] - origin[1]);
-            [dx * cos - dy * sin, dx * sin + dy * cos, p[2] - origin[2]]
-        }));
+        vertices.extend(primitive.vertices.iter().map(|&p| frame.point(p)));
         triangles.extend(
             primitive
                 .triangles
@@ -555,15 +614,404 @@ fn local_mesh<'a>(
     (vertices, triangles)
 }
 
-/// What the Saved mesh pass reads beyond what the export measured against
-/// Revit's own. The default is the export as it is, byte for byte; a switch
-/// is off until a front end asks for it, so a consumer that wants more opts
-/// in without changing the others' output. Available with
-/// `unstable-research` on [`crate::ifc::ExportOptions`] and
-/// [`attach_scoped_with_limits_recovery_fidelity_and_control`], until it has
-/// been measured with its switch on.
+/// The storey standing at `z` feet, where exactly one does: the building storeys of a model can
+/// share an elevation, and then a stair cell there isn't placed on either with certainty.
+fn storey_at_elevation(model: &IfcModel, z: f64) -> Option<usize> {
+    const ON_STOREY_FEET: f64 = 1e-3;
+    let mut found = model
+        .building_storeys
+        .iter()
+        .enumerate()
+        .filter(|(_, storey)| (storey.elevation_feet - z).abs() <= ON_STOREY_FEET);
+    let (index, _) = found.next()?;
+    found.next().is_none().then_some(index)
+}
+
+/// One legacy sketch stair's saved drawing split by storey, ready to place (#2559).
+struct LegacyStairSplit {
+    /// The cell at the element's own placement: the primitives the element itself draws.
+    own: Range<usize>,
+    /// The other cells, lowest first, each as its own entity after the element.
+    copies: Vec<LegacyStairCopy>,
+}
+
+/// A copy of a legacy sketch stair, drawn from its own storey cell.
+struct LegacyStairCopy {
+    /// Its vertices and triangles, in its own frame.
+    vertices: Vec<[f64; 3]>,
+    triangles: Vec<BrepTriangle>,
+    /// Its render-style runs, by its own primitives.
+    runs: Option<Vec<super::PartRun>>,
+    /// The copy as it will be added: placement, name, GlobalId and property sets, checked
+    /// before the element itself was changed.
+    prepared: super::multistory_stairs::LegacyCopy,
+}
+
+/// Split the legacy sketch stair at `index` by storey, where its drawing says it repeats (#2559).
+///
+/// `None`, and the element keeps its whole drawing as before, unless all of these hold: it is an
+/// `IFCSTAIR` the copy pass can write again; its placed cells are symbol instances that cover
+/// every primitive exactly once (`legacy_storey_cells`); the element's own storey is one of the
+/// model's; each other cell rises to exactly one other storey above it; and every copy's name,
+/// GlobalId, body and render-style runs can be made. The element's placement may sit above or
+/// below its storey's Level (a base offset): the element keeps the storey it is mapped to and
+/// its copies rise from the element's own location by each cell's relative height.
+/// Clean-room: the saved drawing and the public IFC/Revit data.
+fn legacy_stair_split(
+    model: &IfcModel,
+    index: usize,
+    element_id: u64,
+    meshes: &GraphicsMeshes,
+    styles: &BTreeMap<i64, usize>,
+    reserved: &[(String, String)],
+) -> Option<LegacyStairSplit> {
+    let (origin, rotation_radians, storey_index) = match model.entities.get(index)? {
+        IfcEntity::BuildingElement {
+            ifc_type,
+            location_feet: Some(origin),
+            rotation_radians,
+            storey_index: Some(storey_index),
+            ..
+        } if ifc_type == "IFCSTAIR" => (*origin, *rotation_radians, *storey_index),
+        _ => return None,
+    };
+    let cells =
+        super::multistory_stairs::legacy_storey_cells(&meshes.placed, meshes.primitives.len())?;
+    // The element's own storey comes from the pass that placed it on its Level, so its location
+    // may be off that Level by a base offset. Each other cell rises by its relative height
+    // above the same Level, and must land on exactly one other storey: an elevation no storey or
+    // several storeys stand at leaves the whole drawing to the element.
+    let base_elevation = model.building_storeys.get(storey_index)?.elevation_feet;
+    if !base_elevation.is_finite() {
+        return None;
+    }
+    // The element keeps its own cell's body. A cell that draws no triangle keeps the whole
+    // drawing with the element, as before, instead of leaving the element without a body.
+    let self_primitives = &meshes.primitives[cells.own.clone()];
+    let (_, self_triangles) = local_mesh(self_primitives, origin, rotation_radians);
+    if self_triangles.is_empty() {
+        return None;
+    }
+    let mut copies = Vec::with_capacity(cells.copies.len());
+    for (offset, cell) in cells.copies.iter().enumerate() {
+        let number = offset + 2;
+        let shift_feet = cell.origin[2];
+        let storey = storey_at_elevation(model, base_elevation + shift_feet)?;
+        if storey == storey_index {
+            return None;
+        }
+        let primitives = &meshes.primitives[cell.primitives.clone()];
+        let runs = part_material_runs(primitives, styles);
+        let shifted = [origin[0], origin[1], origin[2] + shift_feet];
+        // As for the element's own body, faces split into regions of other
+        // materials are drawn by those regions alone when the body has runs.
+        let (vertices, triangles) = match &runs {
+            Some(runs) if primitives.iter().any(|face| !face.regions.is_empty()) => {
+                let (vertices, triangles) =
+                    local_mesh(parts(primitives), shifted, rotation_radians);
+                let total: usize = runs.iter().map(|run| run.triangles).sum();
+                if triangles.len() != total {
+                    return None;
+                }
+                (vertices, triangles)
+            }
+            _ => local_mesh(primitives, shifted, rotation_radians),
+        };
+        if triangles.is_empty() {
+            return None;
+        }
+        let mut prepared = super::multistory_stairs::prepare_legacy_stair(
+            model, index, number, shift_feet, storey, element_id, reserved,
+        )?;
+        // The copy was cloned before the element's own `BodySource` was stamped, so it still
+        // says record box: give it the saved graphics source its body is actually drawn from.
+        prepared.set_body_source(SAVED_MESH_BODY_SOURCE);
+        copies.push(LegacyStairCopy {
+            vertices,
+            triangles,
+            runs,
+            prepared,
+        });
+    }
+    Some(LegacyStairSplit {
+        own: cells.own,
+        copies,
+    })
+}
+
+/// The own-storey drawing of one legacy sketch stair railing, with the pieces its copies draw
+/// (#2559). Taken while the railing's full drawing is still its body; applied once every pass
+/// has finished, after the legacy stair it belongs to has been split by storey.
+struct LegacyRailingDrawing {
+    /// The railing's entity index.
+    index: usize,
+    /// The stair's ElementId its record names (`BaseRailing.m_stairsId`).
+    stair_id: u64,
+    /// Where the railing's own cell is placed, feet.
+    origin: [f64; 3],
+    /// The railing's rotation about the vertical.
+    rotation_radians: Option<f64>,
+    /// The railing's own storey index.
+    storey: usize,
+    /// The primitives of the railing's own storey cell.
+    own_primitives: Vec<Primitive>,
+    /// Each other storey: its rise above the element's placement, feet, and its primitives.
+    copies: Vec<(f64, Vec<Primitive>)>,
+}
+
+/// One body made from a legacy railing storey cell.
+struct LegacyRailingBody {
+    vertices: Vec<[f64; 3]>,
+    triangles: Vec<BrepTriangle>,
+    runs: Option<Vec<super::PartRun>>,
+}
+
+/// Make one storey cell's body, in the cell's own frame, from its primitives (#2559).
+fn legacy_railing_body(
+    primitives: &[Primitive],
+    placement: [f64; 3],
+    rotation_radians: Option<f64>,
+    styles: &BTreeMap<i64, usize>,
+) -> Option<LegacyRailingBody> {
+    let runs = part_material_runs(primitives, styles);
+    // As for the stair's own body, faces split into regions of other materials are drawn by
+    // those regions alone when the body has runs.
+    let (vertices, triangles) = match &runs {
+        Some(runs) if primitives.iter().any(|face| !face.regions.is_empty()) => {
+            let (vertices, triangles) = local_mesh(parts(primitives), placement, rotation_radians);
+            let total: usize = runs.iter().map(|run| run.triangles).sum();
+            if triangles.len() != total {
+                return None;
+            }
+            (vertices, triangles)
+        }
+        _ => local_mesh(primitives, placement, rotation_radians),
+    };
+    if triangles.is_empty() {
+        return None;
+    }
+    Some(LegacyRailingBody {
+        vertices,
+        triangles,
+        runs,
+    })
+}
+
+/// The primitives at `ranges` of a railing drawing, where they are non-empty.
+fn legacy_railing_primitives(
+    primitives: &[Primitive],
+    ranges: &[Range<usize>],
+) -> Option<Vec<Primitive>> {
+    let mut out = Vec::new();
+    for range in ranges {
+        let piece = primitives.get(range.clone())?;
+        if piece.is_empty() {
+            return None;
+        }
+        out.extend(piece.iter().cloned());
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The one `IFCSTAIR` on `storey` whose ElementId is `stair_id`, where there is exactly one.
+fn stair_on_storey(model: &IfcModel, stair_id: u64, storey: usize) -> Option<usize> {
+    let tag = stair_id.to_string();
+    let mut found = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid,
+                storey_index,
+                ..
+            } if ifc_type == "IFCSTAIR"
+                && type_guid.as_deref() == Some(tag.as_str())
+                && *storey_index == Some(storey) =>
+            {
+                Some(index)
+            }
+            _ => None,
+        });
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+/// Add `part` to the aggregate of `whole`, making that aggregate where the stair has none yet.
+fn aggregate_stair_part(model: &mut IfcModel, whole: usize, part: usize) {
+    let aggregate = model.entities.iter_mut().find_map(|entity| match entity {
+        IfcEntity::Aggregate {
+            whole: aggregate_whole,
+            parts,
+        } if *aggregate_whole == whole => Some(parts),
+        _ => None,
+    });
+    match aggregate {
+        Some(parts) => {
+            if !parts.contains(&part) {
+                parts.push(part);
+            }
+        }
+        None => model.entities.push(IfcEntity::Aggregate {
+            whole,
+            parts: vec![part],
+        }),
+    }
+}
+
+/// A body and placement for one copy of a legacy railing, ready to write (#2559).
+struct PendingLegacyRailing {
+    stair_index: usize,
+    body: LegacyRailingBody,
+    prepared: super::multistory_stairs::LegacyCopy,
+}
+
+/// Split the legacy stair railings in `drawings` by storey and aggregate each storey's railing
+/// under that storey's `IFCSTAIR` (#2559).
+///
+/// A railing is only split when the legacy stair its record names was split by storey, the
+/// railing's own storey has exactly one such stair, and every other height lands on exactly one
+/// other storey with its own such stair, a body, and a free GlobalId. Otherwise the railing
+/// keeps its whole drawing and stays a plain element of its storey, as before.
+fn split_legacy_railings(
+    model: &mut IfcModel,
+    styles: &BTreeMap<i64, usize>,
+    drawings: Vec<LegacyRailingDrawing>,
+    split_stairs: &BTreeSet<u64>,
+    report: &mut SavedMeshReport,
+) {
+    // Names and GlobalIds of the railing copies already written in this pass, so no two share
+    // one.
+    let mut reserved: Vec<(String, String)> = Vec::new();
+    for drawing in drawings {
+        if !split_stairs.contains(&drawing.stair_id) {
+            continue;
+        }
+        let Some(own_body) = legacy_railing_body(
+            &drawing.own_primitives,
+            drawing.origin,
+            drawing.rotation_radians,
+            styles,
+        ) else {
+            continue;
+        };
+        let Some(base_elevation) = model
+            .building_storeys
+            .get(drawing.storey)
+            .map(|storey| storey.elevation_feet)
+            .filter(|elevation| elevation.is_finite())
+        else {
+            continue;
+        };
+        let Some(own_stair) = stair_on_storey(model, drawing.stair_id, drawing.storey) else {
+            continue;
+        };
+        let mut plan: Vec<PendingLegacyRailing> = Vec::new();
+        let mut storeys = BTreeSet::new();
+        let mut reliable = true;
+        for (offset, (shift, primitives)) in drawing.copies.iter().enumerate() {
+            let number = offset + 2;
+            let Some(storey) = storey_at_elevation(model, base_elevation + shift) else {
+                reliable = false;
+                break;
+            };
+            if storey == drawing.storey || !storeys.insert(storey) {
+                reliable = false;
+                break;
+            }
+            let Some(stair_index) = stair_on_storey(model, drawing.stair_id, storey) else {
+                reliable = false;
+                break;
+            };
+            let shifted = [
+                drawing.origin[0],
+                drawing.origin[1],
+                drawing.origin[2] + shift,
+            ];
+            let Some(body) =
+                legacy_railing_body(primitives, shifted, drawing.rotation_radians, styles)
+            else {
+                reliable = false;
+                break;
+            };
+            let Some(mut prepared) = super::multistory_stairs::prepare_legacy_railing(
+                model,
+                drawing.index,
+                number,
+                *shift,
+                storey,
+                drawing.stair_id,
+                &reserved,
+            ) else {
+                reliable = false;
+                break;
+            };
+            prepared.set_body_source(SAVED_MESH_BODY_SOURCE);
+            plan.push(PendingLegacyRailing {
+                stair_index,
+                body,
+                prepared,
+            });
+        }
+        if !reliable || plan.is_empty() {
+            continue;
+        }
+        // Every check that could refuse a part of this railing has passed; only now change the
+        // original, so a refused copy cannot leave it with half a drawing.
+        let original_triangles = match model.entities.get(drawing.index) {
+            Some(IfcEntity::BuildingElement {
+                solid_shape: Some(SolidShape::TriangulatedFaceSet { triangles, .. }),
+                ..
+            }) => triangles.len(),
+            _ => 0,
+        };
+        let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+            model.entities.get_mut(drawing.index)
+        else {
+            continue;
+        };
+        *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet: own_body.vertices,
+            triangles: own_body.triangles.clone(),
+        });
+        report.legacy_railings_split += 1;
+        report.triangles =
+            report.triangles.saturating_sub(original_triangles) + own_body.triangles.len();
+        model.part_materials.remove(&drawing.index);
+        if let Some(runs) = own_body.runs {
+            model.part_materials.insert(drawing.index, runs);
+        }
+        aggregate_stair_part(model, own_stair, drawing.index);
+        for copy in plan {
+            let name = copy.prepared.name().to_string();
+            let global_id = copy.prepared.global_id().to_string();
+            let copy_index = super::multistory_stairs::write_legacy_stair(model, copy.prepared);
+            if let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+                model.entities.get_mut(copy_index)
+            {
+                *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+                    vertices_feet: copy.body.vertices,
+                    triangles: copy.body.triangles.clone(),
+                });
+            }
+            report.legacy_railing_copies += 1;
+            report.triangles += copy.body.triangles.len();
+            if let Some(runs) = copy.body.runs {
+                model.part_materials.insert(copy_index, runs);
+            }
+            aggregate_stair_part(model, copy.stair_index, copy_index);
+            reserved.push((name, global_id));
+        }
+    }
+}
+
+/// What the Saved mesh pass reads beside the elements' ordinary graphics. The
+/// default is what the export does. Available with `unstable-research` on
+/// [`crate::ifc::ExportOptions`] and
+/// [`attach_scoped_with_limits_recovery_fidelity_and_control`].
 #[cfg(feature = "unstable-research")]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SavedMeshFidelity {
     /// Read again, at detail 3 with the rendered-asset reading on
@@ -572,8 +1020,18 @@ pub struct SavedMeshFidelity {
     /// nothing and decoded whole: a tree's, a shrub's or a person's display
     /// mesh sits beside its `GImposter` in a filter RE-300 sets aside as a
     /// light source's. A body the ordinary pass draws is never read again.
-    /// `RVT_RESEARCH_RENDERED_ASSETS=1` sets it on an export.
+    /// On by default since RE-628, which held it to Revit's exports;
+    /// `RVT_RESEARCH_RENDERED_ASSETS=0` turns it off.
     pub rendered_content: bool,
+}
+
+#[cfg(feature = "unstable-research")]
+impl Default for SavedMeshFidelity {
+    fn default() -> Self {
+        Self {
+            rendered_content: true,
+        }
+    }
 }
 
 #[cfg(feature = "unstable-research")]
@@ -774,22 +1232,10 @@ pub(crate) fn attach_for_export(
     model: &mut IfcModel,
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
-    rendered_content: bool,
-    site_lines: bool,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(
-        rf,
-        model,
-        scope,
-        limits,
-        None,
-        AttachSwitches {
-            rendered_content,
-            site_lines,
-        },
-        control,
-    )
+    attach_impl(rf, model, scope, limits, None, switches, control)
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -841,18 +1287,31 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
         Some(recovery),
         AttachSwitches {
             rendered_content: fidelity.rendered_content,
-            site_lines: false,
+            ..AttachSwitches::default()
         },
         control,
     )
 }
 
-/// The two opt-in passes a Saved-meshes attach can carry: the rendered-asset
-/// reading (RE-300) and the site model lines (#2424).
-#[derive(Clone, Copy, Default)]
-struct AttachSwitches {
-    rendered_content: bool,
-    site_lines: bool,
+/// The two passes a Saved-meshes attach can carry beside the ordinary one: the
+/// rendered-asset reading (RE-628) and the site model lines (#2424). And the railings to read
+/// one storey of, with how much higher each copy of their stair stands (RE-642).
+#[derive(Clone, Copy)]
+pub(crate) struct AttachSwitches<'a> {
+    pub(crate) rendered_content: bool,
+    pub(crate) site_lines: bool,
+    pub(crate) railings: &'a super::multistory_stairs::RailingShifts,
+}
+
+impl Default for AttachSwitches<'_> {
+    fn default() -> Self {
+        static NONE: super::multistory_stairs::RailingShifts = BTreeMap::new();
+        Self {
+            rendered_content: true,
+            site_lines: false,
+            railings: &NONE,
+        }
+    }
 }
 
 fn attach_impl(
@@ -861,17 +1320,16 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
-    switches: AttachSwitches,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let AttachSwitches {
         rendered_content,
         site_lines,
+        railings,
     } = switches;
-    // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
-    // any attach, as Measure can set no option.
     let rendered_content =
-        rendered_content || crate::native_saved_mesh::recovery::rendered_assets_requested();
+        rendered_content && crate::native_saved_mesh::recovery::rendered_assets_enabled();
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
@@ -966,9 +1424,7 @@ fn attach_impl(
         else {
             continue;
         };
-        if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE")
-            || !scope.includes(ifc_type)
-        {
+        if !entity.is_drawn_as_wall() || !scope.includes(ifc_type) {
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
@@ -980,7 +1436,10 @@ fn attach_impl(
     let release = rf.basic_file_info().map_or(0, |info| info.version);
     let uneven = rf
         .uneven_rooms()
-        .filter(|_| MESH_ROOM_REVIT_VERSIONS.contains(&release))
+        .filter(|_| {
+            MESH_ROOM_REVIT_VERSIONS.contains(&release)
+                || ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release)
+        })
         .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
@@ -1044,6 +1503,28 @@ fn attach_impl(
     // same. That body is Revit's own form for a plain section and stays so, as a
     // beam's does, unless the mesh shows another section (#1710).
     let mut column_rectangles: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    // RE-609: the floors and ceilings drawn from their sketch, which their saved mesh is held
+    // against. One that another element cuts stays as it is: its mesh has the hole and its
+    // outline doesn't. A hole of its own sketch is in the outline.
+    let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let mut reshaped: BTreeMap<usize, mesh_outlines::SavedShape> = BTreeMap::new();
+    let mut open_floors: BTreeSet<usize> = BTreeSet::new();
+    // The floors whose sketch isn't read, which take their area from their saved mesh. A
+    // foundation slab is a `Floor` of another category, and has no area either way.
+    let mut unread_floors: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let mut floor_shapes: Vec<(usize, mesh_outlines::SavedShape)> = Vec::new();
+    let cut: BTreeSet<usize> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                host_element_index: Some(host),
+                ..
+            }
+            | IfcEntity::HostedCutOpening { host, .. } => Some(*host),
+            _ => None,
+        })
+        .collect();
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
             continue;
@@ -1065,16 +1546,22 @@ fn attach_impl(
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
         });
-        if !ifc_type.eq_ignore_ascii_case("IFCCOLUMN")
-            || !resolved
-            || !boxed
-            || !scope.includes(ifc_type)
-        {
+        if !boxed || !scope.includes(ifc_type) {
             continue;
         }
-        if let Ok(id) = tag.parse::<u64>() {
-            column_rectangles.entry(id).or_default().push(index);
-        }
+        let Ok(id) = tag.parse::<u64>() else {
+            continue;
+        };
+        let uncut = !cut.contains(&index);
+        let category = u32::try_from(id).ok().and_then(|id| categories.get(&id));
+        let floor = category == Some(&Some(crate::partition_element_records::OST_FLOORS));
+        let drawn = match ifc_type.to_ascii_uppercase().as_str() {
+            "IFCCOLUMN" if resolved => &mut column_rectangles,
+            "IFCSLAB" | "IFCCOVERING" if resolved && uncut => &mut outlines,
+            "IFCSLAB" if !resolved && uncut && floor => &mut unread_floors,
+            _ => continue,
+        };
+        drawn.entry(id).or_default().push(index);
     }
     // #1209: the ceilings with no `GrossArea`, which their saved mesh's face
     // gives where it is one piece, and the family instances Revit writes as
@@ -1095,6 +1582,7 @@ fn attach_impl(
         && rooms.is_empty()
         && beam_lines.is_empty()
         && column_rectangles.is_empty()
+        && outlines.is_empty()
         && ceilings.is_empty()
         && instances.is_empty()
     {
@@ -1111,6 +1599,7 @@ fn attach_impl(
             .chain(rooms.keys())
             .chain(beam_lines.keys())
             .chain(column_rectangles.keys())
+            .chain(outlines.keys())
             .chain(ceilings.keys())
             .chain(instances.keys())
             .copied()
@@ -1143,6 +1632,7 @@ fn attach_impl(
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
+    let mut uneven_columns: Vec<usize> = Vec::new();
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
@@ -1158,6 +1648,10 @@ fn attach_impl(
     let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
+    // RE-606: each wall's location line, and how far along it its mesh goes.
+    let wall_courses = wall_axes::courses(model);
+    let mut wall_reaches: BTreeMap<usize, WallReach> = BTreeMap::new();
+    let mut wall_plans: BTreeMap<usize, wall_axes::Plan> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
@@ -1194,12 +1688,48 @@ fn attach_impl(
     // transparency is that material's, as the model read it by name.
     let style_materials = part_style_materials(rf, model);
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
+    // #2559: the legacy sketch stairs whose own drawing holds several storeys, by the entity
+    // index of the element and its ElementId, with the copies each stands for. Written after
+    // the pass, once the element is final.
+    let mut legacy_copies: Vec<LegacyStairCopy> = Vec::new();
+    // #2559: a legacy sketch stair's railings draw every storey the stair repeats on in one
+    // element too, and their raw `BaseRailing.m_stairsId` names that stair. The sketch stair is
+    // not carried by product parts, so read the link here from the same raw record the parts
+    // path uses. A railing whose record names one of its stair's components is not aggregated.
+    let railing_ids: BTreeSet<u64> = by_id
+        .iter()
+        .filter_map(|(id, indices)| {
+            indices
+                .iter()
+                .any(|index| {
+                    matches!(
+                        model.entities.get(*index),
+                        Some(IfcEntity::BuildingElement { ifc_type, .. })
+                            if ifc_type == "IFCRAILING"
+                    )
+                })
+                .then_some(*id)
+        })
+        .collect();
+    let railing_stairs: BTreeMap<u64, u64> = if railing_ids.is_empty()
+        || !crate::native_stairs::LEGACY_RAILING_STAIR_REVIT_VERSIONS.contains(&release)
+    {
+        BTreeMap::new()
+    } else {
+        // Only the raw `BaseRailing.m_stairsId` link is read; a refusal leaves the whole
+        // drawing with its own storey, as before.
+        crate::native_stairs::legacy_railing_stairs(rf, &railing_ids).unwrap_or_default()
+    };
+    // Legacy railings whose own storey cell was read, each to be split after the pass.
+    let mut legacy_railings: Vec<LegacyRailingDrawing> = Vec::new();
+    // ElementIds of the legacy stairs this pass split by storey; only their railings split.
+    let mut legacy_stair_ids: BTreeSet<u64> = BTreeSet::new();
     // The Planting and Entourage candidates (rendered content: trees, shrubs,
     // people) whose detail-3 graphics draw nothing and decoded whole, read
-    // again with the rendered-asset reading on when `rendered_content` asks
-    // for them. On Snowdon Towers Architectural 2026 all 127 have no detail-3
-    // primitive: their display mesh sits beside a `GImposter` (RE-300). A
-    // partial one keeps its own refusal (a graph budget's, say).
+    // again with the rendered-asset reading on (RE-628): their display mesh
+    // sits beside a `GImposter`, which the ordinary reading skips as a light
+    // source's (RE-300). A partial one keeps its own refusal (a graph
+    // budget's, say).
     let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
     // RE-557: the elements whose saved graphics came back with no surface, by ElementId.
     let mut empties: BTreeMap<u64, usize> = BTreeMap::new();
@@ -1224,9 +1754,20 @@ fn attach_impl(
     // One element's placement, shared by the ordinary pass and the
     // rendered-content pass (`rendered`), so an element the second draws is
     // drawn exactly as any other.
-    let mut place = |element: crate::native_saved_scene::SavedElement,
+    let mut place = |mut element: crate::native_saved_scene::SavedElement,
                      rendered: bool|
      -> anyhow::Result<()> {
+        let room_volume_only = rooms.contains_key(&element.identity.element_id)
+            && ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release);
+        if let Some(shifts) = railings.get(&element.identity.element_id) {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            if whole && !element.meshes.primitives.is_empty() {
+                let copies = super::multistory_stairs::one_storey(&mut element.meshes, shifts);
+                report
+                    .railing_copies
+                    .insert(element.identity.element_id, copies);
+            }
+        }
         if by_id.contains_key(&element.identity.element_id)
             || rooms.contains_key(&element.identity.element_id)
         {
@@ -1255,14 +1796,21 @@ fn attach_impl(
                 .insert(element.identity.element_id);
             return Ok(());
         }
-        if element.meshes.has_collapsed_ruled_profile
+        let refusal = if element.meshes.has_collapsed_ruled_profile
             && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
         {
+            Some(COLLAPSED_RULED_CATEGORY_REFUSAL)
+        } else if element.meshes.has_spline_profile {
+            let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+            (!closes(&vertices, &triangles)).then_some(OPEN_SPLINE_MESH_REFUSAL)
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
             // Preserve an existing decoder refusal for a body already partial.
-            // Complete bodies outside the measured category keep their boxes;
+            // Complete bodies that are refused here keep their boxes;
             // their meshes must not supply quantities or raised wall bodies either.
-            let reason = partial_refusal(&element.meshes, strict)
-                .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
+            let reason = partial_refusal(&element.meshes, strict).unwrap_or_else(|| refusal.into());
             if let Some(indices) = by_id.get(&element.identity.element_id) {
                 report.partial += indices.len();
                 refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
@@ -1292,8 +1840,16 @@ fn attach_impl(
             if !wall_mesh_partial(&element.meshes) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
-                if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                if let Some(mut found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                    // An opening that stays in the mesh isn't in `boxes`, and looks like a notch.
+                    found.notched &= !from_mesh;
                     wall_quantities.push((*index, found, layers));
+                }
+                if let Some(course) = wall_courses.get(index) {
+                    let plan = course.plan(primitives);
+                    let reach = course.reach(primitives, plan.as_ref());
+                    wall_reaches.extend(reach.map(|reach| (*index, reach)));
+                    wall_plans.extend(plan.map(|plan| (*index, plan)));
                 }
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that
@@ -1418,6 +1974,41 @@ fn attach_impl(
                 }
             }
         }
+        if let Some([index]) = outlines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            let entity = &mut model.entities[*index];
+            let as_mesh = match whole.then(|| mesh_outlines::compare(entity, primitives)) {
+                Some(Compared::Another(shape)) => {
+                    let redrawn = mesh_outlines::redraw(entity, &shape);
+                    reshaped.insert(*index, shape);
+                    !redrawn
+                }
+                Some(Compared::Open { slopes }) => {
+                    open_floors.insert(*index);
+                    slopes
+                }
+                Some(Compared::Same) | None => false,
+            };
+            if as_mesh {
+                report.candidates += 1;
+                mesh_body = Some([*index]);
+            }
+        }
+        if let Some([index]) = unread_floors
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            let shape = whole
+                .then(|| mesh_outlines::saved_shape(&model.entities[*index], primitives))
+                .flatten();
+            floor_shapes.extend(shape.map(|shape| (*index, shape)));
+        }
         if let Some(&index) = ceilings
             .get(&element.identity.element_id)
             .and_then(|indices| indices.first())
@@ -1455,7 +2046,9 @@ fn attach_impl(
         if let Some([index]) = rooms.get(&element.identity.element_id).map(Vec::as_slice) {
             match room_mesh_refusal(model, *index, &element.meshes, strict) {
                 None => {
-                    report.candidates += 1;
+                    if !room_volume_only {
+                        report.candidates += 1;
+                    }
                     mesh_body = Some([*index]);
                 }
                 Some(why) => refusals.push((*index, why)),
@@ -1495,10 +2088,44 @@ fn attach_impl(
             refusals.push((*index, partial));
             return Ok(());
         }
+        // #2559: a legacy sketch stair draws every storey it repeats on in the one element, as
+        // one placed cell each: the element draws its own cell, and its copies are made for the
+        // others once it is final. Where the drawing doesn't say so with certainty, `legacy` is
+        // `None` and the element keeps all of it, as before. A face that failed to decode leaves
+        // no placed cell of its own, so a partial drawing can't be split by counting primitives.
+        // Copies made ready for earlier legacy stairs of this pass: their names and GlobalIds
+        // are taken as well, so no two copies of the pass can be given the same one.
+        let reserved: Vec<(String, String)> = legacy_copies
+            .iter()
+            .map(|copy| {
+                (
+                    copy.prepared.name().to_string(),
+                    copy.prepared.global_id().to_string(),
+                )
+            })
+            .collect();
+        let legacy = partial_refusal(&element.meshes, strict)
+            .is_none()
+            .then(|| {
+                legacy_stair_split(
+                    model,
+                    *index,
+                    element.identity.element_id,
+                    &element.meshes,
+                    &style_materials,
+                    &reserved,
+                )
+            })
+            .flatten();
+        let primitives: &[Primitive] = match &legacy {
+            Some(split) => &element.meshes.primitives[split.own.clone()],
+            None => &element.meshes.primitives,
+        };
         let IfcEntity::BuildingElement {
             ifc_type,
             location_feet: Some(origin),
             rotation_radians,
+            storey_index,
             solid_shape,
             property_set: Some(set),
             ..
@@ -1510,6 +2137,53 @@ fn attach_impl(
         if triangles.is_empty() {
             refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
             return Ok(());
+        }
+        // #2559: a legacy sketch stair railing whose raw record names a legacy sketch stair
+        // draws all its storeys in one element too. Keep its cell ranges now; it is split and
+        // aggregated after the pass, beside the stair's own storey copies.
+        if legacy.is_none()
+            && legacy_railings
+                .iter()
+                .all(|drawing| drawing.index != *index)
+        {
+            if let (Some(&stair_id), Some(storey)) = (
+                railing_stairs.get(&element.identity.element_id),
+                *storey_index,
+            ) {
+                if let Some(cells) = super::multistory_stairs::legacy_railing_cells(
+                    &element.meshes.placed,
+                    element.meshes.primitives.len(),
+                ) {
+                    if let Some(own_primitives) =
+                        legacy_railing_primitives(&element.meshes.primitives, &cells.own)
+                    {
+                        let copies: Vec<(f64, Vec<Primitive>)> = cells
+                            .copies
+                            .iter()
+                            .filter_map(|cell| {
+                                Some((
+                                    cell.origin[2],
+                                    legacy_railing_primitives(
+                                        &element.meshes.primitives,
+                                        &cell.primitives,
+                                    )?,
+                                ))
+                            })
+                            .collect();
+                        if copies.len() == cells.copies.len() {
+                            legacy_railings.push(LegacyRailingDrawing {
+                                index: *index,
+                                stair_id,
+                                origin: *origin,
+                                rotation_radians: *rotation_radians,
+                                storey,
+                                own_primitives,
+                                copies,
+                            });
+                        }
+                    }
+                }
+            }
         }
         // #2424: a site element's saved graphics can be a family of
         // annotated model lines. Its sampled curves are turned into the
@@ -1562,7 +2236,9 @@ fn attach_impl(
         }
         // #2426 option 2 (RE-555, RE-589): each part takes the material of its face.
         let mut split = None;
-        if let Some(runs) = part_material_runs(primitives, &style_materials) {
+        if let Some(runs) =
+            part_material_runs(primitives, &style_materials).filter(|_| !room_volume_only)
+        {
             part_runs.push((*index, runs));
             // A face split into regions of other materials is drawn by those here alone. What's
             // measured below is measured on whole faces: a region's corner on the edge of its
@@ -1571,9 +2247,21 @@ fn attach_impl(
                 split = Some(local_mesh(parts(primitives), *origin, *rotation_radians));
             }
         }
-        let volume = all_faces_flat(primitives)
+        let flat = all_faces_flat(primitives);
+        let volume = flat
             .then(|| closed_mesh_volume(&vertices, &triangles))
             .flatten();
+        // RE-603: solids that touch add up. What else is read off a mesh needs one that shares no edge.
+        let net_volume =
+            volume.or_else(|| flat.then(|| solids_volume(&vertices, &triangles)).flatten());
+        // #1158: on these releases an uneven room keeps the body its outline
+        // draws (RE-529); only the closed shell's volume is taken from the mesh.
+        if room_volume_only {
+            if let Some(volume) = net_volume {
+                volumes.push((*index, volume));
+            }
+            return Ok(());
+        }
         let plate_width = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
             .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
@@ -1592,6 +2280,9 @@ fn attach_impl(
                 high - low
             })
             .filter(|height| height.is_finite() && *height > 0.0);
+        let uneven_column = column_volume
+            .zip(column_height)
+            .is_some_and(|(volume, height)| section_varies(&vertices, &triangles, volume, height));
         // RE-418: the mullion's own axis, from its record, turned into the
         // element's frame as its mesh is.
         let framing = framing_quantity_set(
@@ -1648,11 +2339,16 @@ fn attach_impl(
         let (vertices, triangles) = split.unwrap_or((vertices, triangles));
         report.replaced += 1;
         report.triangles += triangles.len();
+        if let Some(split) = legacy {
+            report.legacy_stairs_split += 1;
+            legacy_stair_ids.insert(element.identity.element_id);
+            legacy_copies.extend(split.copies);
+        }
         *solid_shape = Some(SolidShape::TriangulatedFaceSet {
             vertices_feet: vertices,
             triangles,
         });
-        if let Some(volume) = volume {
+        if let Some(volume) = net_volume {
             volumes.push((*index, volume));
         }
         if let Some(member) = member {
@@ -1669,6 +2365,9 @@ fn attach_impl(
         }
         if let Some(height) = column_height {
             column_heights.push((*index, height));
+        }
+        if uneven_column {
+            uneven_columns.push(*index);
         }
         if let Some(width) = plate_width {
             plate_widths.push((*index, width));
@@ -1689,7 +2388,7 @@ fn attach_impl(
         // What describes a body that is no longer the outline block or the
         // box: where its outline came from and why its shape was not drawn. An
         // uneven room keeps it, as the room schedule reads its area from it.
-        let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
+        let wall = drawn_as_wall(ifc_type, Some(&*set));
         set.properties.retain(|property| {
             if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
                 return false;
@@ -1793,8 +2492,43 @@ fn attach_impl(
     }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
+    drop_uneven_column_lengths(model, &uneven_columns);
     model.part_materials.extend(part_runs);
+    // #2559: each other storey of a legacy sketch stair becomes a copy of the element as the
+    // passes left it, with its own cell's body and render-style runs. A copy takes the
+    // element's GlobalId, name and property sets as a multistory stair copy does.
+    for copy in legacy_copies {
+        let LegacyStairCopy {
+            vertices,
+            triangles,
+            runs,
+            prepared,
+        } = copy;
+        let copy_index = super::multistory_stairs::write_legacy_stair(model, prepared);
+        if let Some(IfcEntity::BuildingElement { solid_shape, .. }) =
+            model.entities.get_mut(copy_index)
+        {
+            *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet: vertices,
+                triangles: triangles.clone(),
+            });
+        }
+        report.legacy_stair_copies += 1;
+        report.triangles += triangles.len();
+        if let Some(runs) = runs {
+            model.part_materials.insert(copy_index, runs);
+        }
+    }
+    split_legacy_railings(
+        model,
+        &style_materials,
+        legacy_railings,
+        &legacy_stair_ids,
+        &mut report,
+    );
     let moved = add_mesh_volumes(model, &volumes, &members);
+    mesh_outlines::take_quantities(model, &reshaped, &open_floors);
+    mesh_outlines::add_areas(model, &floor_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
     add_beam_quantities(model, &mut beams);
@@ -1810,7 +2544,9 @@ fn attach_impl(
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
     mesh_wall_layers::stand(model, wall_layers);
+    wall_axes::set_reaches(model, &wall_reaches);
     mesh_wall_arcs::stand(model, wall_arcs);
+    measure_along_axes(model, &wall_quantities, &wall_plans);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -1822,6 +2558,11 @@ fn attach_impl(
                     .map(|index| (*index, SAVED_MESH_NO_GRAPHICS.to_string())),
             );
         }
+    }
+    // A room that takes only its volume from its mesh is drawn from its outline either way.
+    if ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release) {
+        let rooms: BTreeSet<usize> = rooms.values().flatten().copied().collect();
+        refusals.retain(|(index, _)| !rooms.contains(index));
     }
     for (index, reason) in refusals {
         note_refusal(model, index, reason);
@@ -2230,6 +2971,56 @@ fn drop_column_box_quantities(model: &mut IfcModel, found: &[(usize, f64)]) {
     }
 }
 
+/// How far a column's volume may differ from its end face's area times its height, as a fraction of
+/// the volume, for its section to be the same all the way up (RE-645).
+const COLUMN_EVEN_TOLERANCE: f64 = 0.001;
+
+/// Whether an upright column's section isn't the same all the way up, as with a capital or a base.
+/// `volume` and `height` are its mesh's, in feet. A mesh without a level face at both ends says
+/// nothing.
+fn section_varies(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    volume: f64,
+    height: f64,
+) -> bool {
+    let bottom = vertices.iter().map(|v| v[2]).fold(f64::INFINITY, f64::min);
+    let end_area = |at: f64| -> f64 {
+        triangles
+            .iter()
+            .filter_map(|triangle| {
+                let corner = |index: u32| vertices.get(index as usize);
+                let (a, b, c) = (
+                    corner(triangle.0)?,
+                    corner(triangle.1)?,
+                    corner(triangle.2)?,
+                );
+                let level = [a, b, c]
+                    .iter()
+                    .all(|p| (p[2] - at).abs() < COLUMN_LENGTH_TOLERANCE_FEET);
+                let twice = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+                level.then_some(0.5 * twice.abs())
+            })
+            .sum()
+    };
+    let ends = [end_area(bottom), end_area(bottom + height)];
+    let differs = |area: &f64| (area * height - volume).abs() > COLUMN_EVEN_TOLERANCE * volume;
+    ends.iter().all(|area| *area > 0.0) && ends.iter().any(differs)
+}
+
+/// Take the `Length` from the columns at `found` ([`section_varies`]). Revit's export takes it from
+/// the extrusion that it finds a column to be, and gives such a column none (RE-645).
+fn drop_uneven_column_lengths(model: &mut IfcModel, found: &[usize]) {
+    let found: BTreeSet<usize> = found.iter().copied().collect();
+    for entity in &mut model.entities {
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if set.name == "Qto_ColumnBaseQuantities" && found.contains(element) {
+                set.properties.retain(|property| property.name != "Length");
+            }
+        }
+    }
+}
+
 /// How much shorter than its box's height a column's mesh must be for the
 /// box's height not to be its `Length`, feet (about 0.3 mm).
 const COLUMN_LENGTH_TOLERANCE_FEET: f64 = 0.001;
@@ -2304,7 +3095,8 @@ fn shorten_column_box_lengths(model: &mut IfcModel, found: &[(usize, f64)]) {
 /// panel and a column are the entities measured equal to Revit's on every element
 /// (RE-387), and a building element proxy since (256 values on 26 models with a
 /// Revit export, eight held-out pairs of 2024 to 2027 among them, none different:
-/// Measure run 43086493417); a body of another entity gets none. A proxy's saved
+/// Measure run 43086493417). A slab, a stair landing written as one among them, and a stair
+/// flight are since RE-603. A body of another entity gets none. A proxy's saved
 /// mesh is a tessellation wherever its solid has a curved face, which
 /// [`all_faces_flat`] refuses, so on the BIM4LCA office as built 8 of its 12
 /// proxies take Revit's `NetVolume` and the ones drawn from a profile with rounded
@@ -2357,6 +3149,8 @@ fn add_mesh_volumes(
             "IFCCOLUMN" => ("Qto_ColumnBaseQuantities", &["NetVolume"]),
             "IFCBUILDINGELEMENTPROXY" => ("Qto_BuildingElementProxyQuantities", &["NetVolume"]),
             "IFCSPACE" => ("Qto_SpaceBaseQuantities", &["NetVolume"]),
+            "IFCSLAB" => ("Qto_SlabBaseQuantities", &["NetVolume"]),
+            "IFCSTAIRFLIGHT" => ("Qto_StairFlightBaseQuantities", &["NetVolume"]),
             _ => continue,
         };
         let volume_property = |name: &str| Property {
@@ -2829,14 +3623,12 @@ fn wall_frame_and_openings(model: &IfcModel) -> BTreeMap<usize, WallOpenings> {
     let mut out: BTreeMap<usize, WallOpenings> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
-            ifc_type,
-            rotation_radians,
-            ..
+            rotation_radians, ..
         } = entity
         else {
             continue;
         };
-        if matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE") {
+        if entity.is_drawn_as_wall() {
             out.insert(
                 index,
                 WallOpenings {
@@ -3040,8 +3832,8 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// (RE-520), so that its quantities are those it would have as the box.
 ///
 /// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
-/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
-/// the kind of export: Revit's Reference View writes none.
+/// one with a sloped top and a mitred end has none of them (RE-569). [`measure_along_axes`] gives a
+/// layered wall its own.
 ///
 /// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
 /// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
@@ -3106,8 +3898,11 @@ fn add_wall_quantities(
                     _ => true,
                 });
         }
+        // RE-621: to Revit a wall of one layer with a notch is no extrusion. It has no `Height` in
+        // its export, no footprint, and the whole line's length.
+        let notched = one_layer && quantities.notched && box_heights.contains_key(index);
         if let Some(height) = body_height {
-            if height_agrees == Some(false) {
+            if height_agrees == Some(false) || notched {
                 set.properties.retain(|property| property.name != "Height");
             } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
@@ -3170,6 +3965,75 @@ fn add_wall_quantities(
             add("GrossSideArea", PropertyValue::AreaSquareFeet(gross));
             if let Some(width) = width {
                 add("GrossVolume", PropertyValue::VolumeCubicFeet(width * gross));
+            }
+        }
+    }
+}
+
+/// Give each wall of `found` that has a `Height` and side areas the length of its `Axis` as its
+/// `Length`, and the area of its plan as its `GrossFootprintArea` (RE-621): that length times its
+/// thickness, less what a mitre takes off its ends. One without side areas has them where its ends
+/// are square and its top or its base is that whole plan, and one with a sloped top and a mitred
+/// end has neither (RE-569).
+///
+/// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
+/// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
+/// the whole line's length there, which isn't how long the wall is. So a layered wall keeps no
+/// other `Length` than its `Axis`'s.
+fn measure_along_axes(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
+    plans: &BTreeMap<usize, wall_axes::Plan>,
+) {
+    let found: BTreeMap<usize, (&WallMeshQuantities, bool)> = found
+        .iter()
+        .map(|(index, mesh, layers)| (*index, (mesh, layers.is_some_and(|layers| layers > 1))))
+        .collect();
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != "Qto_WallBaseQuantities" {
+            continue;
+        }
+        let (Some(plan), Some(&(mesh, layered))) = (plans.get(element), found.get(element)) else {
+            continue;
+        };
+        let length = plan.along_feet[1] - plan.along_feet[0];
+        let feet = |name: &str| {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::PositiveLengthFeet(feet) if property.name == name => Some(feet),
+                    _ => None,
+                })
+        };
+        let width = feet("Height").and(feet("Width"));
+        let area = width.and_then(|width| {
+            let whole =
+                (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
+            let square = plan.mitres_feet <= PLAN_AGREES_FEET;
+            let known = mesh.sides.is_some() || square && whole;
+            let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
+            (known && as_thick && !mesh.sloped_and_mitred)
+                .then_some((length - plan.mitres_feet) * width)
+        });
+        let another = feet("Length").is_some_and(|held| (held - length).abs() > PLAN_AGREES_FEET);
+        if layered && another {
+            set.properties.retain(|property| property.name != "Length");
+        }
+        let Some(area) = area else {
+            continue;
+        };
+        for (name, value) in [
+            ("Length", PropertyValue::PositiveLengthFeet(length)),
+            ("GrossFootprintArea", PropertyValue::AreaSquareFeet(area)),
+        ] {
+            if !has_property(set, name) {
+                set.properties.push(Property {
+                    name: name.into(),
+                    value,
+                });
             }
         }
     }
@@ -3385,7 +4249,7 @@ fn coverings_without_area(
 /// ceilings of the eight BIM4LCA office and housing files, cut or uncut. On a
 /// ceiling in pieces it gives one piece's, and not always the largest
 /// ([`first_piece_face_area`]); a sloped ceiling, which has no horizontal
-/// face, gets none.
+/// face, gets none. The holes in the face are counted in (RE-620).
 fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     type Level = Vec<[[f64; 3]; 3]>;
@@ -3410,11 +4274,14 @@ fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if pieces(&upper.1) != 1 || pieces(&lower.1) != 1 {
         return None;
     }
-    ((upper.0 - lower.0).abs() <= SAME_AREA * upper.0.max(lower.0)).then_some(lower.0)
+    if (upper.0 - lower.0).abs() > SAME_AREA * upper.0.max(lower.0) {
+        return None;
+    }
+    Some(lower.0 + mesh_outlines::holes(&lower.1)?)
 }
 
 /// A horizontal triangle of a saved mesh: its height (0.001 ft), whether its
-/// outward normal points up, its corners and its area.
+/// outward normal points up, its corners, counterclockwise as seen from outside, and its area.
 struct Horizontal {
     height: i64,
     up: bool,
@@ -3437,6 +4304,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
             let [Some(a), Some(b), Some(c)] = corners else {
                 return None;
             };
+            let mut corners = [a, b, c];
             let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
             let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
             let mut normal = [
@@ -3456,12 +4324,13 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
                 });
                 if normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] < 0.0 {
                     normal = [-normal[0], -normal[1], -normal[2]];
+                    corners.swap(1, 2);
                 }
             }
             (normal[2].abs() / length >= HORIZONTAL).then(|| Horizontal {
                 height: (a[2] * 1000.0).round() as i64,
                 up: normal[2] > 0.0,
-                corners: [a, b, c],
+                corners,
                 area: length / 2.0,
             })
         })
@@ -3480,7 +4349,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
 /// first primitive must be one horizontal face, every triangle at
 /// one height facing one way, in more than one part. A horizontal face facing
 /// the other way must hold a part of the same area to 0.1%. Anything else
-/// gets none.
+/// gets none. The holes in the piece are counted in (RE-620).
 fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     let first = primitives.first()?;
@@ -3496,12 +4365,13 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if roots.iter().collect::<BTreeSet<_>>().len() < 2 {
         return None;
     }
-    let area: f64 = face
+    let piece: Vec<&Horizontal> = face
         .iter()
         .zip(&roots)
         .filter(|(_, root)| **root == roots[0])
-        .map(|(t, _)| t.area)
-        .sum();
+        .map(|(t, _)| t)
+        .collect();
+    let area: f64 = piece.iter().map(|t| t.area).sum();
     let mut opposite: BTreeMap<i64, Vec<Horizontal>> = BTreeMap::new();
     for primitive in &primitives[1..] {
         for triangle in horizontal_triangles(primitive).into_iter().flatten() {
@@ -3520,7 +4390,11 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
             .values()
             .any(|part| (part - area).abs() <= SAME_AREA * part.max(area))
     });
-    matched.then_some(area)
+    if !matched {
+        return None;
+    }
+    let corners: Vec<[[f64; 3]; 3]> = piece.iter().map(|t| t.corners).collect();
+    Some(area + mesh_outlines::holes(&corners)?)
 }
 
 /// Whether `primitives` make one connected part (#1209). A family instance
@@ -3785,18 +4659,18 @@ fn embed_hosts(
         let [index] = indices.as_slice() else {
             continue;
         };
+        let entity = &model.entities[*index];
         let IfcEntity::BuildingElement {
-            ifc_type,
             location_feet: Some(_),
             extrusion: Some(_),
             solid_shape,
             property_set,
             ..
-        } = &model.entities[*index]
+        } = entity
         else {
             continue;
         };
-        if ifc_type == "IFCWALL"
+        if entity.is_drawn_as_wall()
             && !taken.contains_key(id)
             && plain_or_stepped(solid_shape, property_set)
         {

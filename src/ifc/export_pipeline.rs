@@ -13,8 +13,8 @@
 #[cfg(feature = "unstable-research")]
 use super::saved_meshes::SavedMeshFidelity;
 use super::saved_meshes::{
-    SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope, note_not_offered,
-    withhold_railing_boxes, withhold_toposolid_boxes,
+    AttachSwitches, SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope,
+    note_not_offered, withhold_railing_boxes, withhold_toposolid_boxes,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -24,7 +24,7 @@ use crate::control::WalkerControl;
 use crate::reader::UnreadStream;
 use crate::walker::WalkerLimits;
 use crate::{Result, RevitFile};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// Which exporter builds the model.
@@ -84,9 +84,8 @@ pub struct ExportOptions {
     pub saved_meshes: SavedMeshChoice,
     /// Per-graph resource limits for the Saved mesh pass.
     pub saved_mesh_limits: SavedMeshLimits,
-    /// What the Saved mesh pass reads beyond the export's own measured
-    /// behaviour ([`SavedMeshFidelity`], off by default). Available with
-    /// `unstable-research`.
+    /// What the Saved mesh pass reads beside the elements' ordinary graphics
+    /// ([`SavedMeshFidelity`]). Available with `unstable-research`.
     #[cfg(feature = "unstable-research")]
     pub saved_mesh_fidelity: SavedMeshFidelity,
     /// Draw a family instance from its family's own extrusions where they
@@ -348,6 +347,15 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
+    /// Legacy sketch `Stairs` elements whose one saved drawing held several storeys, written
+    /// once per storey from their own placed cells (#2559).
+    #[non_exhaustive]
+    LegacyStairStoreys {
+        /// Legacy stairs split into one entity per storey.
+        stairs: usize,
+        /// Storey copies those stairs added.
+        copies: usize,
+    },
     /// Revit's own parameter sets, written.
     #[non_exhaustive]
     RevitPropertySets {
@@ -399,17 +407,16 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
-    /// The copies of the multistory stairs a file keeps (#1977, RE-463).
+    /// The copies of the stairs that repeat on other storeys (#1977, RE-642).
     #[non_exhaustive]
     MultistoryStairs {
-        /// Multistory groups in the file.
+        /// Stairs that repeat.
         groups: usize,
-        /// Copies written, each of a stair with its parts on a Level above.
+        /// Copies written, each of a stair with its parts on another Level.
         copies: usize,
         /// Entities the copies added.
         entities: usize,
-        /// Spans and stairs left uncopied, for want of a rule that reaches
-        /// them.
+        /// Copies not written.
         left_out: usize,
     },
     /// The multistory stairs could not be read; no copy was written.
@@ -502,6 +509,17 @@ pub enum ExportNote {
         /// flight's from, or pieces, a layer usage or opening cuts of their own.
         left_out: usize,
     },
+    /// Legacy sketched stairs were given the two flights per storey stair that
+    /// Revit's export writes as their `IfcRelAggregates` parts (#2559).
+    #[non_exhaustive]
+    LegacyStairFlights {
+        /// Stairs given flights.
+        stairs: usize,
+        /// Flights written.
+        flights: usize,
+        /// Stair entities left without flights.
+        left_out: usize,
+    },
     /// The site was asked for (`ExportOptions::site`) and its latitude and
     /// longitude were written on `IfcSite`, whose placement was turned as
     /// Revit's export turns it (RE-505). The note carries no value.
@@ -514,6 +532,13 @@ pub enum ExportNote {
     /// that offset, which this export does not, so the building lands that far
     /// from where that export places it (#2218). The note carries no value.
     SiteOffsetNotWritten,
+    /// Without the saved graphics, what a device is nested in could not be read either: every
+    /// device is written.
+    #[non_exhaustive]
+    NestedDevicesSkipped {
+        /// The reason.
+        error: String,
+    },
 }
 
 impl ExportNote {
@@ -545,6 +570,7 @@ impl ExportNote {
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
             | Self::NestedPartsSkipped { error }
+            | Self::NestedDevicesSkipped { error }
             | Self::RevitSetPlacementSkipped { error }
             | Self::MultistoryStairsSkipped { error }
             | Self::EmbedHostBodiesSkipped { error } => Some(error),
@@ -583,6 +609,10 @@ impl fmt::Display for ExportNote {
             Self::SavedMeshesSkipped { error } => {
                 write!(f, "saved graphics not read, bodies unchanged: {error}")
             }
+            Self::LegacyStairStoreys { stairs, copies } => write!(
+                f,
+                "{stairs} legacy sketch stairs written once per storey: {copies} storey copies added from their own placed cells"
+            ),
             Self::RevitPropertySets {
                 elements,
                 types,
@@ -603,6 +633,10 @@ impl fmt::Display for ExportNote {
             Self::NestedPartsSkipped { error } => {
                 write!(f, "nested family instances not related: {error}")
             }
+            Self::NestedDevicesSkipped { error } => write!(
+                f,
+                "devices nested in another not told apart, all are written: {error}"
+            ),
             Self::RevitSetPlacement {
                 elements,
                 properties,
@@ -622,7 +656,7 @@ impl fmt::Display for ExportNote {
                 left_out,
             } => write!(
                 f,
-                "{copies} multistory stair copies written in {groups} groups ({entities} entities; their GlobalIds are derived from their originals', not Revit's; {left_out} spans or stairs left uncopied)"
+                "{groups} stairs repeat on other storeys: {copies} copies written ({entities} entities), {left_out} not written"
             ),
             Self::MultistoryStairsSkipped { error } => {
                 write!(f, "multistory stairs written once: {error}")
@@ -670,6 +704,14 @@ impl fmt::Display for ExportNote {
             Self::RampFlights { written, left_out } => write!(
                 f,
                 "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none)"
+            ),
+            Self::LegacyStairFlights {
+                stairs,
+                flights,
+                left_out,
+            } => write!(
+                f,
+                "{flights} legacy stair flights written on {stairs} stairs ({left_out} legacy stairs given none)"
             ),
             Self::SiteWritten => write!(
                 f,
@@ -859,7 +901,7 @@ fn run_export_steps(
         }
     }
 
-    // #1977: the groups of the multistory stairs are read here, while the
+    // #1977: the stairs that repeat are read here, while the
     // handle still holds the partitions' inflated copies, which the
     // saved-graphics pass below lets go: a read after it inflates the whole
     // file again for these records alone.
@@ -868,6 +910,19 @@ fn run_export_steps(
     } else {
         Ok(None)
     };
+    // #2559: the flights of legacy sketched stairs come from their
+    // symbols' run and tread records, read here for the same reason as the
+    // multistory records above.
+    let legacy_flights = if options.kind == ExportKind::Document {
+        super::legacy_stair_flights::read(rf, &model)
+    } else {
+        None
+    };
+    let railings = match &multistory {
+        Ok(Some(read)) => read.railings(&model),
+        _ => BTreeMap::new(),
+    };
+    let mut railing_copies = super::multistory_stairs::RailingCopies::new();
 
     // RE-565: a wall's layers don't go on past a floor that covers its whole end. Before the
     // saved graphics, whose pass writes a wall's quantities by the height it's drawn with.
@@ -890,22 +945,28 @@ fn run_export_steps(
     };
     // The elements that draw nothing, by index, where the saved graphics are read.
     let mut draw_nothing: BTreeSet<usize> = BTreeSet::new();
+    let mut graphics_read = false;
     if let Some(scope) = scope {
         #[cfg(feature = "unstable-research")]
         let rendered_content = options.saved_mesh_fidelity.rendered_content;
         #[cfg(not(feature = "unstable-research"))]
-        let rendered_content = false;
+        let rendered_content = true;
         match attach_for_export(
             rf,
             &mut model,
             scope,
             options.saved_mesh_limits,
-            rendered_content,
-            options.site_lines,
+            AttachSwitches {
+                rendered_content,
+                site_lines: options.site_lines,
+                railings: &railings,
+            },
             control,
         ) {
             Ok(report) => {
+                railing_copies.extend(report.railing_copies);
                 draw_nothing.extend(&report.draw_nothing);
+                graphics_read = scope == SavedMeshScope::All;
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
                     notes.push(ExportNote::SavedMeshes {
@@ -914,6 +975,12 @@ fn run_export_steps(
                         replaced: report.replaced,
                         partial: report.partial,
                         triangles: report.triangles,
+                    });
+                }
+                if report.legacy_stairs_split > 0 {
+                    notes.push(ExportNote::LegacyStairStoreys {
+                        stairs: report.legacy_stairs_split,
+                        copies: report.legacy_stair_copies,
                     });
                 }
                 if report.embed_hosts > 0 {
@@ -949,6 +1016,33 @@ fn run_export_steps(
             "release_not_read"
         };
         if note_not_offered(&mut model, why) > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+    }
+
+    // Without the saved graphics nobody can tell whether a device nested in another draws
+    // anything. Most don't (RE-79).
+    if !graphics_read && options.kind != ExportKind::Placeholder {
+        let nested = match super::left_out::nested_devices(rf, &model) {
+            Ok(nested) => nested,
+            Err(error) => {
+                control.check()?;
+                notes.push(ExportNote::NestedDevicesSkipped {
+                    error: format!("{error:#}"),
+                });
+                BTreeSet::new()
+            }
+        };
+        let left_out = super::left_out::leave_out(&mut model, &nested);
+        if !left_out.is_empty() {
+            super::record_left_out(
+                &mut diagnostics.skipped,
+                &mut decisions,
+                super::left_out::NESTED_REASON,
+                None,
+                left_out,
+                super::ClassesBy::Class,
+            );
             recount_exported(&mut diagnostics, &model);
         }
     }
@@ -1149,25 +1243,21 @@ fn run_export_steps(
     }
 
     // #1977: Revit's export writes a multistory stair once per storey. The
-    // groups were read above; the copies are written after the passes above, so
+    // stairs were read above; the copies are written after the passes above, so
     // that a copy is its original as they left it, and before the base
     // quantities are left out, which reaches the copies too.
     match multistory {
         Ok(Some(read)) => {
-            let report = super::multistory_stairs::attach(&mut model, &read);
+            let report = super::multistory_stairs::attach(&mut model, &read, &railing_copies);
             if report.copies > 0 {
                 recount_exported(&mut diagnostics, &model);
             }
-            // A file whose groups need no copy and leave nothing out has
-            // nothing to say, and its diagnostics stay as they were.
-            if report.copies > 0 || !report.left_out.is_empty() {
-                notes.push(ExportNote::MultistoryStairs {
-                    groups: report.groups,
-                    copies: report.copies,
-                    entities: report.entities,
-                    left_out: report.left_out.values().sum(),
-                });
-            }
+            notes.push(ExportNote::MultistoryStairs {
+                groups: report.stairs,
+                copies: report.copies,
+                entities: report.entities,
+                left_out: report.left_out.values().sum(),
+            });
         }
         Ok(None) => {}
         Err(error) => {
@@ -1176,6 +1266,21 @@ fn run_export_steps(
                 error: format!("{error:#}"),
             });
         }
+    }
+
+    // #2559: a legacy stair's flights hang off the stair, one pair per storey
+    // stair (the storey-split pass above made the copies), and are not
+    // contained in a storey.
+    if let Some(read) = &legacy_flights {
+        let report = super::legacy_stair_flights::attach(&mut model, read);
+        if report.stairs > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+        notes.push(ExportNote::LegacyStairFlights {
+            stairs: report.stairs,
+            flights: report.written,
+            left_out: report.left_out,
+        });
     }
 
     if options.no_base_quantities {

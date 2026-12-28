@@ -49,7 +49,8 @@ use crate::graph_value::Fv;
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use crate::native_json::{finite_triple, identifier_u64};
+use crate::native_json::{agree, finite_triple, identifier_u64};
+use crate::native_multistory_stairs as multistory;
 use crate::partition_stairs::{RunSketch, RunType};
 
 /// Releases these records are measured on: the R2025 stair models (#357);
@@ -942,8 +943,12 @@ pub fn native_landings_and_type_names(
 }
 
 /// Releases a railing type's top rail height is read on (RE-231). 2026 and
-/// 2027 (RE-346) as Autodesk's samples saved by 2025 read them.
-pub const RAILING_HEIGHT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// 2027 (RE-346) as Autodesk's samples saved by 2025 read them. 2015 to 2023
+/// read the same `StairsRailingAttr.m_topRailHeight` from the older record
+/// layout's `Railing` types (RE-614).
+pub const RAILING_HEIGHT_REVIT_VERSIONS: &[u32] = &[
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Each railing type in `types` whose native record's `StairsRailingAttr`
 /// gives its top rail height (`m_topRailHeight`), feet: Revit's
@@ -958,6 +963,7 @@ pub fn railing_type_heights(
     }
     let options = Options {
         selected_ids: types.clone(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     let mut out = BTreeMap::new();
@@ -996,6 +1002,55 @@ pub const RAILING_LENGTH_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 /// Releases a ramp's railings are aggregated under it on (#1988): 2024, the
 /// release of the BIM4LCA files that measure it.
 pub const RAMP_RAILING_REVIT_VERSIONS: &[u32] = &[2024];
+
+/// Releases on which a legacy stair railing's `BaseRailing.m_stairsId` link was
+/// read: Revit 2019, from the saved-graphics `rac_advanced` sample (RE-642).
+/// Only releases listed here may ask [`legacy_railing_stairs`] for the link;
+/// the legacy storey split itself only applies to files whose stair body is
+/// still a saved-graphics mesh.
+pub const LEGACY_RAILING_STAIR_REVIT_VERSIONS: &[u32] = &[2019];
+
+/// The stair each railing in `railings` belongs to, read from the
+/// `BaseRailing.m_stairsId` field of its own native record ([`element_id`]),
+/// for legacy saved-graphics files (Revit 2019, RE-642). Railings that name a
+/// stair component (`m_stairsComponentId`) are left out, as in
+/// [`railing_records`]. Unlike [`railing_records`] this reads no sketch, run or
+/// length: it is the link the legacy storey split aggregates by.
+pub fn legacy_railing_stairs(
+    rf: &mut RevitFile,
+    railings: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, u64>> {
+    if railings.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let options = Options {
+        selected_ids: railings.clone(),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let mut stairs = BTreeMap::new();
+    extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        if !railings.contains(&id) {
+            return Ok(());
+        }
+        let root = record
+            .graph
+            .as_ref()
+            .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "BaseRailing"));
+        let Some(root) = root else {
+            return Ok(());
+        };
+        if element_id(&root.fields, "m_stairsComponentId").is_some() {
+            return Ok(());
+        }
+        if let Some(stair) = element_id(&root.fields, "m_stairsId") {
+            stairs.insert(id, stair);
+        }
+        Ok(())
+    })?;
+    Ok(stairs)
+}
 
 /// What the native records of stair railings say (RE-254, #1624).
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -1431,6 +1486,58 @@ pub fn native_stair_types(
     Ok(out)
 }
 
+/// Those of `stairs` whose type ends a run with a notch, a strip that rests on what the run leads
+/// to (RE-604): `StairsType.m_geomUnjoinedEndCutStyle` 1, with a length, `m_notchExtension`.
+pub fn stairs_with_a_notch(
+    rf: &mut RevitFile,
+    stairs: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    if stairs.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let options = Options {
+        selected_ids: stairs.clone(),
+        selected_classes: BTreeSet::from(["StairsType".to_string()]),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let mut types: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut notched: BTreeSet<u64> = BTreeSet::new();
+    extract_graphs(rf, &options, |record| {
+        let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
+        else {
+            return Ok(());
+        };
+        let Some(root) = graph.objects.first() else {
+            return Ok(());
+        };
+        let id = record.identity.element_id;
+        match class {
+            "StairsElement" => {
+                if let Some(type_id) = element_id(&root.fields, "m_typeId") {
+                    types.insert(id, type_id);
+                }
+            }
+            "StairsType" => {
+                let style = root.fields.get("m_geomUnjoinedEndCutStyle");
+                let length = number(&root.fields, "m_notchExtension");
+                if style.and_then(Fv::as_i64) == Some(1)
+                    && length.is_some_and(|length| length > NATIVE_RUN_TOLERANCE_FEET)
+                {
+                    notched.insert(id);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    })?;
+    Ok(types
+        .into_iter()
+        .filter(|(stair, type_id)| stairs.contains(stair) && notched.contains(type_id))
+        .map(|(stair, _)| stair)
+        .collect())
+}
+
 fn element_id(v: &Fv, name: &str) -> Option<u64> {
     identifier_u64(v.get(name)?)
 }
@@ -1557,6 +1664,7 @@ pub fn native_stair_parts(
         return Ok(BTreeMap::new());
     }
     let mut stairs: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut repeated = BTreeMap::new();
     let mut run_stairs: BTreeMap<u64, u64> = BTreeMap::new();
     let mut supports: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let options = Options {
@@ -1580,6 +1688,9 @@ pub fn native_stair_parts(
                 if let Some(type_id) = element_id(&root.fields, "m_typeId") {
                     stairs.insert(id, type_id);
                 }
+                let read = record.graph.as_ref();
+                let stair = read.and_then(|graph| multistory::repeated(id, graph));
+                agree(&mut repeated, id, stair);
             }
             "StairsRun" => {
                 if let Some(stair) = element_id(&root.fields, "m_stairsId") {
@@ -1598,6 +1709,7 @@ pub fn native_stair_parts(
         }
         Ok(())
     })?;
+    rf.remember_repeated_stairs(multistory::repeating(repeated));
     let type_ids: BTreeSet<u64> = stairs
         .values()
         .copied()
