@@ -103,6 +103,10 @@ struct ShownIn {
     named: bool,
 }
 
+/// How many elements may have been added since Revit drew a table. A tenth of
+/// them, and no more than this.
+const MOST_ADDED: usize = 200;
+
 const FOOT: f64 = 0.3048;
 
 const UNITS: [Unit; 20] = [
@@ -535,12 +539,49 @@ enum Row {
     Blank,
 }
 
+impl Row {
+    fn elements(&self) -> Option<&[u64]> {
+        match self {
+            Self::Elements(elements) => Some(elements),
+            _ => None,
+        }
+    }
+}
+
 /// What of a table that Revit saved says the same as the rows worked out.
 #[derive(Default)]
 struct Agreeing {
     texts: usize,
     /// The columns with such a text, by their place in the table.
     columns: BTreeSet<usize>,
+    /// How many rows of elements have such a text.
+    rows: usize,
+    /// How many elements were added since Revit drew the table, and the rows
+    /// as they were without them.
+    added: usize,
+    before: Vec<Row>,
+}
+
+impl Agreeing {
+    /// The cells that Revit drew for each of `rows`. After elements were
+    /// added, only a row of the same elements as before has any.
+    fn drawn<'a>(&self, rows: &[Row], drawn: &'a [Vec<Drawn>]) -> Vec<&'a [Drawn]> {
+        if self.added == 0 {
+            return drawn.iter().map(Vec::as_slice).collect();
+        }
+        let before: BTreeMap<&[u64], &'a [Drawn]> = self
+            .before
+            .iter()
+            .zip(drawn)
+            .filter_map(|(row, cells)| Some((row.elements()?, cells.as_slice())))
+            .collect();
+        rows.iter()
+            .map(|row| {
+                let cells = row.elements().and_then(|elements| before.get(elements));
+                cells.copied().unwrap_or(&[])
+            })
+            .collect()
+    }
 }
 
 /// One schedule being worked out.
@@ -576,13 +617,9 @@ impl Table<'_> {
             let order = self.compare(&keys, *a, *b, Value::cmp_exactly);
             order.then_with(|| a.cmp(b))
         });
-        let mut rows = Vec::new();
-        self.group(&members, 0, &keys, &mut rows);
-        if schedule.grand_total.is_some() {
-            rows.push(Row::Total(members));
-        }
-        let agreeing = self.check(&rows, drawn)?;
-        let sheet = self.write(&rows, drawn, &keys, &agreeing);
+        let agreeing = self.agreement(&members, &keys, drawn)?;
+        let rows = self.rows(&members, &keys);
+        let sheet = self.write(&rows, &agreeing.drawn(&rows, drawn), &keys, &agreeing);
         let mut cells = sheet.rows.iter().flatten();
         if cells.all(|cell| matches!(cell, Cell::Empty)) {
             return Err("none of its values is read".into());
@@ -856,6 +893,53 @@ impl Table<'_> {
             .then(|| first.clone())
     }
 
+    /// The rows of `members`, which are in their order.
+    fn rows(&self, members: &[u64], keys: &Keys) -> Vec<Row> {
+        let mut rows = Vec::new();
+        self.group(members, 0, keys, &mut rows);
+        if self.schedule.grand_total.is_some() {
+            rows.push(Row::Total(members.to_vec()));
+        }
+        rows
+    }
+
+    /// What of Revit's table says the same as the rows of `members`. Revit
+    /// draws the table again only when the schedule is opened, so elements
+    /// that were added since aren't in it. They are the newest, those with
+    /// the highest ElementIds. Without them, the rows have to be those of the
+    /// table, and each has to have a text that says the same.
+    fn agreement(
+        &self,
+        members: &[u64],
+        keys: &Keys,
+        drawn: &[Vec<Drawn>],
+    ) -> Result<Agreeing, String> {
+        let why = match self.check(&self.rows(members, keys), drawn) {
+            Ok(agreeing) => return Ok(agreeing),
+            Err(why) => why,
+        };
+        let mut newest = members.to_vec();
+        newest.sort_unstable_by(|a, b| b.cmp(a));
+        newest.truncate((members.len() / 10).clamp(1, MOST_ADDED));
+        for (at, first) in newest.iter().enumerate() {
+            let older: Vec<u64> = members.iter().copied().filter(|id| id < first).collect();
+            let rows = self.rows(&older, keys);
+            if rows.len() != drawn.len() {
+                continue;
+            }
+            let Ok(mut agreeing) = self.check(&rows, drawn) else {
+                continue;
+            };
+            let of_elements = |row: &&Row| matches!(row, Row::Elements(_));
+            if agreeing.rows == rows.iter().filter(of_elements).count() && agreeing.rows > 0 {
+                agreeing.added = at + 1;
+                agreeing.before = rows;
+                return Ok(agreeing);
+            }
+        }
+        Err(why)
+    }
+
     /// What of Revit's table says the same as the rows, where they are its
     /// rows and no text says something else.
     fn check(&self, rows: &[Row], drawn: &[Vec<Drawn>]) -> Result<Agreeing, String> {
@@ -869,7 +953,12 @@ impl Table<'_> {
         let mut agreeing = Agreeing::default();
         for (at, (row, cells)) in rows.iter().zip(drawn).enumerate() {
             match self.row_agrees(row, cells, &mut agreeing.columns) {
-                Some(texts) => agreeing.texts += texts,
+                Some(texts) => {
+                    agreeing.texts += texts;
+                    if texts > 0 && matches!(row, Row::Elements(_)) {
+                        agreeing.rows += 1;
+                    }
+                }
                 None => {
                     return Err(format!(
                         "row {} comes out unlike the one that Revit saved",
@@ -1060,14 +1149,11 @@ impl Table<'_> {
         alone
     }
 
-    fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &Keys, agreeing: &Agreeing) -> Sheet {
+    fn write(&self, rows: &[Row], drawn: &[&[Drawn]], keys: &Keys, agreeing: &Agreeing) -> Sheet {
         let of_elements: Vec<(&[u64], &[Drawn])> = rows
             .iter()
             .zip(drawn)
-            .filter_map(|(row, cells)| match row {
-                Row::Elements(members) => Some((members.as_slice(), cells.as_slice())),
-                _ => None,
-            })
+            .filter_map(|(row, cells)| Some((row.elements()?, *cells)))
             .collect();
         let alone = self.alone(&of_elements, keys);
 
@@ -1141,6 +1227,17 @@ impl Table<'_> {
                 ),
             },
         ];
+        if agreeing.added > 0 {
+            notes.push(match agreeing.added {
+                1 => "That is without the newest element, which was added after Revit last drew \
+                      the table."
+                    .to_string(),
+                added => format!(
+                    "That is without the {added} newest elements, which were added after Revit \
+                     last drew the table."
+                ),
+            });
+        }
         if !unread.is_empty() {
             notes.push(format!(
                 "Not read, and so left empty: {}.",
