@@ -2454,9 +2454,11 @@ written. So no export moves. Parameters, read by name, hold the values of the sa
 project's Revit 2023 copy (932,645 equal, 243 different, over 23 projects).
 Every other native reader (types, stairs, symbol cuts, mullion hosts, ports,
 saved meshes) stays on 2023 to 2027, and a record that needs the
-extensible-storage catalogue before Revit 2021 or is one of 2015 to 2017's
-`VarSketch` records is refused. BIMcollab's 16 footings name no Level: their
-Element base, `-1001352` and `-1002062` are all unset, as are the 15
+extensible-storage catalogue before Revit 2021 is refused (2015 to 2017's
+`VarSketch` records read since #2618: their `VarParam::m_pSubst` is a null
+token in every instance, and a token that is not 0 is still refused).
+BIMcollab's 16 footings name no Level: their Element base, `-1001352` and
+`-1002062` are all unset, as are the 15
 columns', which Revit still puts on a storey (#879;
 `reports/element-framing/RE-281-native-admission.md`).
 
