@@ -960,7 +960,7 @@ fn write_table(part: &mut Part<'_>, plan: &Plan<'_>, number: usize) -> Result<()
         )?;
     }
     part.put("</tableColumns>")?;
-    part.put(r#"<tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>"#)?;
+    part.put(r#"<tableStyleInfo name="TableStyleLight1" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>"#)?;
     part.put("</table>")?;
     Ok(())
 }
