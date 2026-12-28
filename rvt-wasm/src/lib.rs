@@ -35,12 +35,14 @@ use rvt::ifc::{
         ElementInfoPanel, SceneNode, Schedule, build_scene_graph, build_schedule,
         distinct_ifc_types, element_info_panel,
     },
+    schedule_csv::LengthUnit,
     sheet::{SheetOptions, render_plan_svg},
     step_writer::{StepOptions, write_step_to},
 };
 use rvt::reader::{OpenLimits, ProjectPhase};
 use rvt::research::native_document::{NATIVE_RELEASES, Options};
 use rvt::research::native_element_parameters;
+use rvt::workbook::{WorkbookOptions, workbook_lossy};
 
 fn err_str<E: std::fmt::Display>(e: E) -> JsValue {
     JsValue::from_str(&e.to_string())
@@ -450,6 +452,75 @@ pub fn js_schedule_csv(
             "unknown schedule kind {other:?}; expected \"elements\" or \"rooms\""
         ))),
     }
+}
+
+/// How `workbookXlsx` writes a workbook: lengths in `unit` where given, and the
+/// overview headed `title`.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkbookOptionsJson {
+    unit: Option<WorkbookUnit>,
+    title: Option<String>,
+}
+
+/// The `unit` of [`WorkbookOptionsJson`].
+#[derive(serde::Deserialize)]
+enum WorkbookUnit {
+    #[serde(rename = "m")]
+    Metres,
+    #[serde(rename = "ft")]
+    Feet,
+}
+
+fn workbook_options_from_js(options: JsValue) -> Result<WorkbookOptions, JsValue> {
+    if options.is_null() || options.is_undefined() {
+        return Ok(WorkbookOptions::new());
+    }
+    let parsed: WorkbookOptionsJson = serde_wasm_bindgen::from_value(options).map_err(err_str)?;
+    let mut workbook = WorkbookOptions::new();
+    if let Some(unit) = parsed.unit {
+        workbook = workbook.with_unit(match unit {
+            WorkbookUnit::Metres => LengthUnit::Metres,
+            WorkbookUnit::Feet => LengthUnit::Feet,
+        });
+    }
+    if let Some(title) = parsed.title {
+        workbook = workbook.with_title(title);
+    }
+    Ok(workbook)
+}
+
+/// The model as an Excel workbook (`.xlsx`): an overview, then a sheet for each
+/// kind of element the IFC export writes, with each element's quantities and
+/// saved parameters ([`rvt::workbook::workbook_lossy`]).
+///
+/// `bytes` is the whole file, opened here for this call alone, under `limits`
+/// as `openRvtBytesWithDiagnosticsModeAndOpenLimits` takes them (`largeModel`,
+/// `maxStreamBytes`, `maxInflateBytes`; `null` for the defaults), and dropped
+/// when it returns. `model` is the exported model, as `scheduleCsv` takes it.
+/// `options` is `null` or `{ unit?: "m" | "ft", title?: string }`: `unit` puts
+/// lengths in that unit (areas and volumes in its square and cube) and defaults
+/// to the project's own, and `title` heads the overview and defaults to the
+/// project's name. Returns the workbook's bytes, the same for the same input.
+///
+/// A file whose saved parameters cannot be read still makes a workbook, without
+/// them and with the overview saying so. A file that is not a Revit file, an
+/// unknown option and a workbook that would pass a limit of the format throw.
+#[wasm_bindgen(js_name = workbookXlsx)]
+pub fn workbook_xlsx(
+    bytes: Vec<u8>,
+    model: JsValue,
+    options: JsValue,
+    limits: JsValue,
+) -> Result<Vec<u8>, JsValue> {
+    install_panic_hook();
+    let request = limits_from_js(limits)?;
+    let model: IfcModel = serde_wasm_bindgen::from_value(model).map_err(err_str)?;
+    let options = workbook_options_from_js(options)?;
+    let mut rf = RevitFile::open_bytes_with_limits(bytes, request.open_limits).map_err(err_str)?;
+    Ok(workbook_lossy(&mut rf, &model, &options)
+        .map_err(err_str)?
+        .value)
 }
 
 /// Build the scene-graph tree for a model.

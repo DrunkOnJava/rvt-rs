@@ -204,6 +204,27 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
             }
         }
     }
+    // A door's number is its Mark, and is held in a part of its own (RE-651).
+    // A door hosted by a curtain wall holds its Mark in its parameters.
+    if root.class_name == "FamilyInstance" {
+        let mut doors = graph
+            .objects
+            .iter()
+            .enumerate()
+            .filter(|(_, object)| object.class_name == "FamInstDoor");
+        if let (Some((door, object)), None) = (doors.next(), doors.next()) {
+            let number = object.fields.get("m_doorNumber").and_then(Fv::as_str);
+            if number.is_some_and(|number| !number.is_empty()) {
+                append_fields(
+                    &mut result,
+                    graph,
+                    door,
+                    "FamInstDoor.",
+                    &[("m_doorNumber", -1001203, "String")],
+                )?;
+            }
+        }
+    }
     if root.class_name == "RbsPipeCurve" {
         append_fields(
             &mut result,

@@ -1245,6 +1245,20 @@ header .export-hint[hidden] {
   cursor: not-allowed;
 }
 
+/* The workbook is the first of the three schedule downloads: a filled pill. */
+#download-workbook {
+  color: var(--sx-color-primary-contrast);
+  background: var(--sx-color-primary);
+  border-color: transparent;
+}
+#download-workbook:hover:not(:disabled) {
+  background: var(--sx-color-primary-hover);
+}
+#download-workbook:disabled {
+  color: var(--sx-color-disabled-text);
+  background: var(--sx-color-disabled);
+}
+
 /* Diagnostics: an accordion row over a code panel set in the sans face. */
 #diagnostics-details,
 .panel-details {
