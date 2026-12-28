@@ -893,7 +893,6 @@ fn parameter_cell(parameter: &ElementParameter, unit: LengthUnit) -> (Cell, Meas
 const COST: i64 = -1_001_205;
 
 /// Whether a saved number has no unit. Any other is in one of Revit's own.
-
 pub(super) fn is_plain_number(parameter: &ElementParameter) -> bool {
     let spec = parameter.spec_type_id.as_deref().unwrap_or_default();
     // `autodesk.spec.aec:number-1.0.0`: a number and nothing more.

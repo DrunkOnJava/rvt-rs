@@ -290,7 +290,6 @@ impl Value {
                 None
             }
             Self::Empty => Some(shown.is_empty()),
-
             Self::Text(text) | Self::Level(text, _) => Some(text == shown),
             Self::Integer(value) => number_says(*value as f64, Of::Plain, shown),
             Self::Number(value, of) => number_says(*value, *of, shown),
@@ -1073,7 +1072,6 @@ impl Table<'_> {
         let suffix = match (unit, as_shown, kind) {
             (Some(shown), ..) => shown.unit.signs[0],
             (None, Some("'"), _) => "ft",
-
             (None, Some(sign), _) => sign,
             (None, None, Some(Of::Internal)) => "Revit's own unit",
             _ => "",
@@ -1090,7 +1088,6 @@ impl Table<'_> {
             heading,
             format: match unit {
                 Some(shown) => Format::Decimals(shown.places),
-
                 None => Format::General,
             },
         });
@@ -1106,7 +1103,6 @@ impl Table<'_> {
                 };
                 Some(number(shown.certain()? / of.in_si * unit.in_si))
             }
-
             (None, Some(_), _) => Some(number(Shown::read(text)?.certain()?)),
             (None, None, None) => Some(Cell::Text(text.into())),
             _ => None,

@@ -215,7 +215,6 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
         )?;
     }
     // A door's number is its Mark, and is held in a part of its own (RE-651).
-
     // A door hosted by a curtain wall holds its Mark in its parameters.
     if root.class_name == "FamilyInstance" {
         let mut doors = graph
