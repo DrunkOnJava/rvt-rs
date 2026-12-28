@@ -28,33 +28,53 @@ pub struct ProjectInformation {
 
 pub(crate) const CLASS: &str = "ProjectInfo";
 /// The fields of the record that are read.
-pub(crate) const FIELDS: &[&str] = &["m_id", "m_paramSet"];
+pub(crate) const FIELDS: &[&str] = &["m_id", "m_pParamValueSetAString", "m_paramSet"];
 
-/// The texts in `graph`, the record's own. `None` where it has none of the four: what they are
-/// called in it isn't known then, and an empty name would be a guess.
+/// The texts in `graph`, the record's own.
+///
+/// A cleanly decoded `ProjectInfo` whose `m_pParamValueSetAString` pointer is
+/// null holds no string parameters, so all four texts are empty (matching
+/// Revit's export on templates without project texts). Where that pointer is
+/// non-null, a decoded `ParamValueSetAString` with `m_paramSet` is required;
+/// otherwise `None` fails closed.
 pub(crate) fn texts(graph: &ObjectGraph) -> Option<ProjectInformation> {
+    let root = graph
+        .objects
+        .first()
+        .filter(|object| object.class_name == CLASS)?;
+    let ptr = root
+        .fields
+        .get("m_pParamValueSetAString")
+        .and_then(|value| value.get("pointer_token"))
+        .and_then(Fv::as_u64)?;
     let mut read = ProjectInformation::default();
-    let mut found = false;
-    let entries = graph
+    if ptr == 0 {
+        return Some(read);
+    }
+    let mut has_param_set = false;
+    for object in graph
         .objects
         .iter()
         .filter(|object| object.class_name == "ParamValueSetAString")
-        .filter_map(|object| object.fields.get("m_paramSet")?.as_array())
-        .flatten();
-    for entry in entries {
-        let field = match entry.get("m_paramId").and_then(identifier_i64) {
-            Some(-1_006_316) => &mut read.number,
-            Some(-1_006_317) => &mut read.name,
-            Some(-1_006_320) => &mut read.status,
-            Some(-1_019_006) => &mut read.building,
-            _ => continue,
+    {
+        let Some(entries) = object.fields.get("m_paramSet").and_then(Fv::as_array) else {
+            continue;
         };
-        if let Some(text) = entry.get("m_value").and_then(Fv::as_str) {
-            *field = text.to_string();
-            found = true;
+        has_param_set = true;
+        for entry in entries {
+            let field = match entry.get("m_paramId").and_then(identifier_i64) {
+                Some(-1_006_316) => &mut read.number,
+                Some(-1_006_317) => &mut read.name,
+                Some(-1_006_320) => &mut read.status,
+                Some(-1_019_006) => &mut read.building,
+                _ => continue,
+            };
+            if let Some(text) = entry.get("m_value").and_then(Fv::as_str) {
+                *field = text.to_string();
+            }
         }
     }
-    found.then_some(read)
+    has_param_set.then_some(read)
 }
 
 /// The project's information, or `None` for a file without it, as a family is. An error where the

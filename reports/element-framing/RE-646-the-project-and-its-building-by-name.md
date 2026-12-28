@@ -31,7 +31,7 @@ A project has one element of class `ProjectInfo`, and its texts are in the `Para
 
 The `ProjectInformation` stream has the same texts, but under names in the language of the Revit that saved the file: `Project_Name` in one, `Nombre_de_proyecto` in another. rvt-rs doesn't use it for this.
 
-A family has no such element. Its project keeps the title of the family's `PartAtom`, or the name of the file. So does a project whose element has none of the four texts.
+A family has no such element. Its project keeps the title of the family's `PartAtom`, or the name of the file. A project whose `ProjectInfo` decodes with a null `m_pParamValueSetAString` pointer has no string parameters saved and writes empty texts, as Revit's export does; a record that fails to decode or whose non-null string parameter set can't be read falls back to the file's name and notes `ProjectNamesSkipped`.
 
 ## 4. Held to Revit's exports
 
