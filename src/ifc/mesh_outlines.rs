@@ -630,6 +630,94 @@ fn add_area(set: &mut PropertySet, shape: &SavedShape) {
     shape.add_volume(set);
 }
 
+/// Give each foundation of `found`, an index into the entities and its saved shape, the base
+/// quantities of the solid that Revit extrudes upwards from its outline (RE-657). A slab's are its
+/// `Depth`, `GrossArea` and `GrossVolume`, and a wall foundation's the ones that Revit gives a
+/// beam: `CrossSectionArea` is its outline's area, `OuterSurfaceArea` that of its sides and
+/// `GrossSurfaceArea` that of all its faces. Both have a `NetVolume`. None for a shape that isn't
+/// level with upright sides, has a curved face or a hole, or is in more than one piece.
+pub(super) fn add_foundation_quantities(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
+    let mut found: BTreeMap<usize, (&str, Vec<Property>)> = found
+        .iter()
+        .filter_map(|(index, shape)| {
+            let IfcEntity::BuildingElement { ifc_type, .. } = model.entities.get(*index)? else {
+                return None;
+            };
+            let footing = ifc_type.eq_ignore_ascii_case("IFCFOOTING");
+            let name = if footing {
+                "Qto_FootingBaseQuantities"
+            } else {
+                SLAB_QUANTITIES
+            };
+            Some((*index, (name, foundation_quantities(shape, footing)?)))
+        })
+        .collect();
+    let add = |set: &mut PropertySet, quantities: Vec<Property>| {
+        for quantity in quantities {
+            if set.properties.iter().all(|p| p.name != quantity.name) {
+                set.properties.push(quantity);
+            }
+        }
+    };
+    for entity in &mut model.entities {
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if found
+                .get(element)
+                .is_some_and(|(name, _)| *name == set.name)
+            {
+                if let Some((_, quantities)) = found.remove(element) {
+                    add(set, quantities);
+                }
+            }
+        }
+    }
+    for (element, (name, properties)) in found {
+        let set = PropertySet {
+            name: name.into(),
+            properties,
+        };
+        model
+            .entities
+            .push(IfcEntity::ElementPropertySet { element, set });
+    }
+}
+
+fn foundation_quantities(shape: &SavedShape, footing: bool) -> Option<Vec<Property>> {
+    let (depth, volume) = (shape.thickness?, shape.gross_volume()?);
+    let [outline] = shape.areas.as_ref()?.loops.as_slice() else {
+        return None;
+    };
+    let area = shape.exact_area()?;
+    let next = outline.iter().cycle().skip(1);
+    let around: f64 = outline
+        .iter()
+        .zip(next)
+        .map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1))
+        .sum();
+    let sides = around * depth;
+    let quantity = |name: &str, value| Property {
+        name: name.into(),
+        value,
+    };
+    let area_of = PropertyValue::AreaSquareFeet;
+    let volume_of = PropertyValue::VolumeCubicFeet;
+    let mut quantities = if footing {
+        vec![
+            quantity("CrossSectionArea", area_of(area)),
+            quantity("OuterSurfaceArea", area_of(sides)),
+            quantity("GrossSurfaceArea", area_of(2.0 * area + sides)),
+        ]
+    } else {
+        vec![
+            quantity("GrossArea", area_of(area)),
+            quantity("Depth", PropertyValue::PositiveLengthFeet(depth)),
+        ]
+    };
+    quantities.push(quantity("GrossVolume", volume_of(volume)));
+    quantities.push(quantity("NetVolume", volume_of(shape.volume)));
+    Some(quantities)
+}
+
 /// The least and the greatest of `values`.
 fn span(values: impl Iterator<Item = f64>) -> [f64; 2] {
     values.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], v| {
