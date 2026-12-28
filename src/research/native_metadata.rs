@@ -235,20 +235,24 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
         };
         if let [base, top] = of_class("FamilyLevelRef")[..] {
             for (at, level, offset) in [(base, -1002063, -1002065), (top, -1002064, -1002066)] {
-                append_levels(
-                    &mut result,
-                    graph,
-                    at,
-                    "FamilyLevelRef.",
-                    &[("m_elemId", level)],
-                )?;
-                append_fields(
-                    &mut result,
-                    graph,
-                    at,
-                    "FamilyLevelRef.",
-                    &[("m_offset", offset, "Double")],
-                )?;
+                let has_level = graph.objects[at]
+                    .fields
+                    .get("m_elemId")
+                    .map(identifier)
+                    .transpose()?
+                    .is_some_and(|id| id >= 0);
+                if has_level {
+                    append_fields(
+                        &mut result,
+                        graph,
+                        at,
+                        "FamilyLevelRef.",
+                        &[
+                            ("m_elemId", level, "ElementId"),
+                            ("m_offset", offset, "Double"),
+                        ],
+                    )?;
+                }
             }
         }
         if let [driver] = of_class("FamInstCurveDriver")[..] {

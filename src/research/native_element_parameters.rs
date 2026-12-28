@@ -539,11 +539,18 @@ pub(crate) fn parameter(
         Some(n) if is_bool(spec.as_deref()) => Fv::Bool(n != 0),
         _ => raw.clone(),
     };
+    // Built-in double parameters read directly from record fields (not in RE-515's
+    // `builtin_parameter_names` table) whose unit is known to be length in feet (RE-653).
+    let known_kind = match parameter_id {
+        -1_002_065 | -1_002_066 => Some(Kind::Length),
+        _ => None,
+    };
     let (si_value, si_unit) = match (spec.as_deref(), raw.as_f64()) {
         (Some(spec), Some(n)) if storage_type == "Double" => si(spec, n),
-        (None, Some(n)) if storage_type == "Double" => {
-            built_in.map_or((None, None), |name| si_of_kind(name.kind, n))
-        }
+        (None, Some(n)) if storage_type == "Double" => built_in
+            .map(|name| name.kind)
+            .or(known_kind)
+            .map_or((None, None), |kind| si_of_kind(kind, n)),
         _ => (None, None),
     };
     ElementParameter {

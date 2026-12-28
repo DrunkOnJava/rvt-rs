@@ -12,7 +12,7 @@
 | Top Level and Top Offset of a column | -1002064, -1002066 | those of its second |
 | Reference Level of a beam | -1001383 | `FamInstCurveDriver.m_refLevelId`, where it isn't -1 |
 
-`native_metadata::project` lists them as parameters. So `rvt-elements` and Python's `parameters` have them, and the saved schedules that are sorted or filtered by them can be worked out (RE-652).
+`native_metadata::project` lists them as parameters by their built-in parameter id (matching RE-652's `-1006916`, without adding entries to RE-515's `builtin_parameter_names` table; the two column offsets are converted from internal feet to SI metres). So `rvt-elements` and Python's `parameters` have them, and the saved schedules that are sorted or filtered by them can be worked out (RE-652).
 
 ## 1. Evidence
 
