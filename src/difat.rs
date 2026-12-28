@@ -46,12 +46,14 @@ fn end_open_chain(bytes: &mut [u8]) -> Option<()> {
     let entries = size / 4 - 1;
     let used = fat.checked_sub(HEADER_ENTRIES + (count - 1) * entries)?;
     let next = read(bytes, last + size - 4)?;
-    if used > entries || next >= END_OF_CHAIN || start(next).is_some() {
+    // A sector that would list no FAT sector isn't one the header counts. It
+    // may be any sector of the file, and marking its entries free would clear it.
+    if used == 0 || used > entries || next >= END_OF_CHAIN || start(next).is_some() {
         return None;
     }
     // Too small a count of FAT sectors would free some that are in use. The FAT
     // has an entry for every sector after the header, so it's as long as they are.
-    if fat * (size / 4) < (len - size).div_ceil(size) {
+    if fat.checked_mul(size / 4)? < (len - size).div_ceil(size) {
         return None;
     }
     for entry in used..entries {
