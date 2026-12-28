@@ -666,6 +666,11 @@ pub(super) fn name_ground_surfaces(
     products: &mut Vec<DecodedElement>,
 ) {
     use crate::native_ground::{GroundKind, ground_surfaces};
+    // The exporter is that of the release that saved the file, whose schema can be older.
+    let saved_by = rf
+        .basic_file_info()
+        .map_or(revit_version, |info| info.version);
+
     let is_ground = |element: &DecodedElement| element.class == "TopographySurface";
     let candidates: BTreeSet<u64> = products
         .iter()
@@ -683,10 +688,16 @@ pub(super) fn name_ground_surfaces(
     )
     .unwrap_or(None);
     let materials = crate::partition_materials::material_records(rf);
-    let site = surfaces
+    let ground = surfaces
         .iter()
         .find(|(_, surface)| surface.kind == GroundKind::Ground)
         .map(|(id, _)| *id);
+    // One that isn't read may be the ground that names the site, if its id is lower.
+    let site = ground.filter(|ground| {
+        let mut before = candidates.range(..ground);
+        before.all(|id| surfaces.contains_key(id))
+    });
+
     let mut unread = Vec::new();
     products.retain_mut(|element| {
         if !is_ground(element) {
@@ -708,7 +719,7 @@ pub(super) fn name_ground_surfaces(
         let material = match surface.material {
             Some(own) => u32::try_from(own).ok(),
             None if surface.kind == GroundKind::UnderPad
-                && revit_version >= NO_COLOUR_UNDER_PADS_SINCE =>
+                && saved_by >= NO_COLOUR_UNDER_PADS_SINCE =>
             {
                 None
             }
@@ -718,7 +729,7 @@ pub(super) fn name_ground_surfaces(
             super::materials::set_type_materials(element, vec![material.name.clone()]);
         }
         let names_site = Some(id) == site;
-        if names_site || (site.is_some() && revit_version < ONE_GROUND_IN_SITE_SINCE) {
+        if names_site || (ground.is_some() && saved_by < ONE_GROUND_IN_SITE_SINCE) {
             element
                 .fields
                 .push((SITE_SURFACE_FIELD.into(), InstanceField::Bool(names_site)));

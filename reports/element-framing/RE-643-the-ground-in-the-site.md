@@ -64,7 +64,7 @@ The distance is measured both ways. Revit joins facets that lie in one plane int
 
 ## 5. Where else it shows
 
-- The GLB and the viewer draw the surfaces, and the viewer's tree lists them on a storey, since they are elements there. In the IFC file those of the site are not elements, so the diagnostics count them apart (`exported.site_surfaces`) and `building_elements` leaves them out.
+- The GLB and the viewer draw the surfaces, and the viewer's tree lists them under "Unassigned", since they are elements there without a storey. In the IFC file those of the site are not elements, so the diagnostics count them apart (`exported.site_surfaces`) and `building_elements` leaves them out.
 - `rvt-ifc` says in its summary that the ground is the body of the `IfcSite`, and with how many surfaces.
 - A linked file keeps an `IfcSite` of its own in one combined export (#2460), and so its own ground.
 

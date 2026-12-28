@@ -78,6 +78,8 @@ PORTS = "ports"
 FILLERS = "door and window sizes"
 PROPERTIES = "properties"
 GROUND = "ground"
+# The first release whose exporter leaves only one surface of the ground in the site (RE-643).
+ONE_GROUND_IN_SITE_SINCE = 2026
 
 # (class, property set, name), as regular expressions matched whole, of the
 # properties and quantities the widened release lists write (RE-346). The set is
@@ -510,8 +512,8 @@ def in_the_ground(element):
 
 
 def ground_surfaces(model, scale):
-    """[(low corner, high corner, area)] of each surface of the ground, in metres in the world
-    frame: each piece of the body of the project's site, and each such element."""
+    """[(low corner, high corner, area, whether the site holds it)] of each surface of the ground,
+    in metres in the world frame: each piece of the body of the project's site, and each such element."""
     out = []
     elements = [element for element in model.by_type("IfcGeographicElement") if in_the_ground(element)]
     for product in [the_site(model), *elements]:
@@ -527,30 +529,43 @@ def ground_surfaces(model, scale):
                 corners = points[np.array(piece.CoordIndex) - 1]
                 across = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
                 used = corners.reshape(-1, 3)
-                out.append((used.min(0), used.max(0), float(np.linalg.norm(across, axis=1).sum()) / 2))
+                area = float(np.linalg.norm(across, axis=1).sum()) / 2
+                out.append((used.min(0), used.max(0), area, product.is_a("IfcSite")))
     return out
 
 
-def check_ground(candidate, reference, scales, fail, year, project):
+def check_ground(candidate, reference, scales, fail, year, project, own_year):
+    """Every surface of the ground against the reference's, by its box and its area. Revit's exporter
+    puts every surface in the body of the site up to 2025, and from 2026 on only the one that names
+    the site (RE-643). So a save of the same side of that has each surface in the same place, and one
+    of the other side has at least one surface in the site."""
     here = ground_surfaces(candidate, scales[0])
     there = ground_surfaces(reference, scales[1])
+    alike = (int(own_year) < ONE_GROUND_IN_SITE_SINCE) == (int(year) < ONE_GROUND_IN_SITE_SINCE)
     left = list(there)
-    same = 0
-    for low, high, area in here:
-        for index, (low2, high2, area2) in enumerate(left):
+    same = moved = 0
+    for low, high, area, in_site in here:
+        for index, (low2, high2, area2, in_site2) in enumerate(left):
             box = max(np.abs(low - low2).max(), np.abs(high - high2).max())
             if box <= census.BOX_TOLERANCE_M and abs(area - area2) <= census.VOLUME_TOLERANCE * area2:
                 del left[index]
                 same += 1
+                moved += in_site != in_site2
                 break
         else:
             fail(f"{GROUND}: a surface of {area:.3f} m2 is not in the {year} save")
-    for _, _, area in left:
+    for _, _, area, _ in left:
         fail(f"{GROUND}: a surface of {area:.3f} m2 of the {year} save is not here")
-    least = MINIMUMS.get(project, {}).get(GROUND, 0)
-    if same < least:
+    if moved and alike:
+        fail(f"{GROUND}: {moved} surfaces are in the site in one save and elements in the other")
+    if here and not any(in_site for *_, in_site in here):
+        fail(f"{GROUND}: the site holds none of its {len(here)} surfaces")
+    least = MINIMUMS.get(project, {}).get(GROUND)
+    if there and least is None:
+        fail(f"{GROUND}: the sample holds {len(there)} surfaces, and no minimum says how many to compare")
+    if same < (least or 0):
         fail(f"{GROUND}: {same} surfaces compared equal, fewer than the {least} the sample holds")
-    print(f"{GROUND}: compared {len(here)} surfaces against the {year} save (same {same}, only here {len(here) - same}, only there {len(left)})")
+    print(f"{GROUND}: compared {len(here)} surfaces against the {year} save (same {same}, of them {moved} elements in one save only, only here {len(here) - same}, only there {len(left)})")
     return len(here)
 
 
@@ -641,7 +656,7 @@ def check(project, own_year, candidate_path, candidate, reference_path, referenc
     total += check_openings(candidate, reference, scales, settings, settings_whole, fail, REFERENCE_YEAR, project)
     total += check_fillers(candidate, reference, scales, fail, REFERENCE_YEAR, project)
     total += check_properties(candidate, reference, fail, REFERENCE_YEAR, project, own_year)
-    total += check_ground(candidate, reference, scales, fail, REFERENCE_YEAR, project)
+    total += check_ground(candidate, reference, scales, fail, REFERENCE_YEAR, project, own_year)
     ground = {element.Tag for element in candidate.by_type("IfcGeographicElement") if in_the_ground(element)}
     total += check_census(candidate_path, reference_path, REFERENCE_YEAR, project, fail, own_year, ground)
     return total

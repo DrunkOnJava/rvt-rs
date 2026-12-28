@@ -835,7 +835,10 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
 /// toposolid, and the surfaces of an older ground that are elements of their own. Revit's export
 /// gives each one its own, with the element's name and Tag and no property set (RE-643).
 fn types_of_untyped_ground(model: &IfcModel) -> Vec<TypeObject> {
-    let in_site = super::site_ground::surfaces(model);
+    let in_site: HashSet<usize> = super::site_ground::surfaces(model)
+        .iter()
+        .copied()
+        .collect();
     let mut types = Vec::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let super::entities::IfcEntity::BuildingElement {
@@ -6548,7 +6551,10 @@ pub fn placements(model: &IfcModel) -> Vec<Option<Placement>> {
     let (_, folded) = fold_body_pieces(model);
     let in_spaces = elements_in_spaces(model);
     let wholes = aggregate_wholes(&model.entities);
-    let in_site = super::site_ground::surfaces(model);
+    let in_site: HashSet<usize> = super::site_ground::surfaces(model)
+        .iter()
+        .copied()
+        .collect();
     model
         .entities
         .iter()

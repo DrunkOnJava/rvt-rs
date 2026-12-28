@@ -681,7 +681,8 @@ on Autodesk's Snowdon Towers 2024 architectural sample, where it was 37
 category whose record bounding box is flat on some axis. These are 2D symbol
 families (a floor drain drawn in plan, a wheelchair turning circle, an
 accessible clearance zone) with no 3D body. Revit's own IFC export leaves them
-out, and so does rvt-rs. They are omitted by design, not missing, so they do
+out, and so does rvt-rs. A flat surface of the ground is another matter: it is
+written (RE-643) and not counted here. They are omitted by design, not missing, so they do
 not count toward `unexported_element_records`. On Snowdon Towers all 60 of
 them (45 specialty equipment, 15 plumbing fixtures) are absent from Revit's
 export, and no element Revit does export lacks volume (#309).
