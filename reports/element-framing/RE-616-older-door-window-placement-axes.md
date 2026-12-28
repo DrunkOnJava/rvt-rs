@@ -26,13 +26,21 @@ while Revit 2023 writes that flip, as Revit 2024 does.
   parser was added.
 - Both flips are now read for every Door and Window, including an opening
   without a cut loop and the two refused skylights.
-- On Revit 2015–2022 an opening hosted by a wall takes the stored axis
-  reverse iff its hand flip and facing flip differ. The host wall's flip is
-  not folded in, and no stored-host marker is written. On Revit 2023 the
-  host wall's flip is also folded in and the stored-host marker is written.
-  Revit 2024–2027 keep their existing path unchanged. The split at Revit
-  2023 was approved by the owner after independent Revit 2017 and 2021
-  exports confirmed the older orientation.
+- On Revit 2015–2022 an opening hosted by a plain wall takes the stored axis
+  reverse iff its hand flip and facing flip differ. A door bound to no plain
+  wall whose native `m_hostId` names a curtain wall keeps the stored axis
+  itself on Revit 2015–2022, including when its two flips differ and the
+  curtain wall is flipped. The host wall's flip is not folded in, and no
+  stored-host marker is written.
+- On Revit 2023 and newer, a curtain-wall door reverses when exactly one of
+  its two flips differing and the curtain wall being flipped is true: when
+  both are true the reversals cancel. Revit 2023 also writes the stored-host
+  marker, as before. Plain wall-hosted doors keep the hand/facing rule.
+  Revit 2024–2027 keep their existing path, with the shared curtain-wall
+  formula corrected; the 2019–2024 `rac_basic` axis values are unchanged by
+  this follow-up. The split at Revit 2023 was approved by the owner
+  after independent Revit 2017 and 2021 exports confirmed the older
+  orientation.
 - A door or window whose host is not a wall, including both roof-hosted
   skylights here, still gets no axis. The owner explicitly approved
   leaving those two out rather than extending the rule to roof hosts.
@@ -79,6 +87,39 @@ The other 27 axes are the same as the existing 2024 rvt-rs axis for each
 element. The 2024 save had 31 axes before and after, byte-identical before
 and after this change.
 
+### Curtain-wall follow-up on 2019 `rac_advanced` and 2024
+
+The owner's held-out measurement of #2599 found two errors: a curtain-wall
+door on an older save with both the door's flips differing and the curtain
+wall flipped, and a 2024–2027 curtain-wall door with both the two-flip
+difference and the wall flip set. The rule was corrected to reverse a
+curtain-wall door iff `includes_wall_flip && (hand_differs != wall_flipped)`,
+leaving plain wall-hosted doors on the hand/facing rule (owner comment
+8139646225).
+
+Against Revit 2019's own IFC2X3 export of `rac_advanced_sample_project`
+(101 `IFCDOOR` + 24 `IFCWINDOW`), rvt-rs writes 124 axes (100 doors + 24
+windows) both before and after. Before the fix, four curtain-wall doors were
+`OPPOSITE`; after it, all 124 written axes match the oracle (`bad=0
+with_axis=124`), and 24 of 24 windows match. The 17 curtain-wall doors are
+stored-unreversed in Revit's export; four of them have hand and facing flips
+differing on a flipped curtain wall. The four corrected axes are:
+
+| Element | Axis before the fix (X, Y) | Axis after the fix (X, Y) |
+|---:|---|---|
+| 151594 | `(+1, -3.2814155433284684e-15)` | `(-1, +3.2814155433284684e-15)` |
+| 157676 | `(+1, -3.2814155433284684e-15)` | `(-1, +3.2814155433284684e-15)` |
+| 157814 | `(+1, -3.2814155433284684e-15)` | `(-1, +3.2814155433284684e-15)` |
+| 216844 | `(+1, -3.017527372273379e-15)` | `(-1, +3.017527372273379e-15)` |
+
+The other 120 axes on that save are unchanged. On the 2024
+`rac_advanced_sample_project` save, the same four door ids change X from
+`+1` to `-1` and the Y sign flips; the other 120 axes and all stored-host
+markers are unchanged. This agrees with the owner's held-out report that
+the four 2024–2027 errors cleared. The 2019, 2020, 2022, 2023 and 2024
+`rac_basic_sample_project` saves each keep 31 axes and zero changed axis or
+flip fields before and after this follow-up.
+
 ## Oracle provenance
 
 - **Revit 2019 (6 exports).** IFC2X3 exports of the 2019 sample opened in
@@ -95,6 +136,17 @@ and after this change.
   It wrote 16 `IFCDOOR` + 17 `IFCWINDOW` in each schema. No Autodesk code
   was decompiled. The add-in and manifest were staged outside the
   repository and removed after the run.
+- **Revit 2019 `rac_advanced` (1 export).** Revit 2019's default IFC2X3 export
+  (IFC file header `20180216_1515(x64) - Exporter 19.0.0.405 - Default UI`)
+  of `2019-rac_advanced_sample_project.rvt`, produced through the public-API
+  `Document.Export` add-in used for the #2559 stair oracles. It has 101
+  `IFCDOOR` + 24 `IFCWINDOW`; the oracle SHA-256 is
+  `2fe56122c8f0c2fd1d2b7e96207880678ce91c79700af0f6bbb9640b1419c716`
+  and the input save SHA-256 is
+  `3f6ec9f4650766b84c99c8d36db54b79d35ee3e570016a64461b2859cceff7f8`.
+  Both are local-only under `.tmp-rvt-verify/` (the oracle under
+  `issue2559-stair-oracle/out/` and the save under
+  `issue2559-stair-storey-split/samples-all/`).
 - The two 2023 IFCs have SHA-256
   `2d9920d6a3760a32455644303e030933701c05ce7d6a49f700fd6cfd48171035`
   and `6180a2f6ee3b8182903ea79cd3f3e8b48112940877720626c907c6886df5280e`.
@@ -113,7 +165,7 @@ further; the owner approved splitting at Revit 2023 for this change.
 
 ## Verification
 
-At code commit `7641846ee1766efe5186afcc5bded8b6eb162d0d`:
+At code commit `3c7c24629c53263db95567fab44e63306c83b54e`:
 
 ```sh
 CARGO_PROFILE_DEV_DEBUG=0 \
@@ -124,10 +176,14 @@ cargo test -j 4 --test integration opening_placement_axes_before_2024 -- --nocap
 
 The integration test checks the axes, flips, stored-host markers and
 refusals on the 2019, 2020, 2022, 2023 and 2024 saves; the 2022 path is
-the unmeasured older rule. It passes without skips. The pure-Python
-comparator reports `bad=0 with_axis=31` on every one of the 16 Revit IFC
-exports, with empty stderr. `rustfmt --edition 2024 --check` on the changed
-Rust files, `git diff --check` and the repository changelog check pass.
+the unmeasured older rule. It passes after the follow-up (`1 passed; 0
+failed; 484 filtered out; finished in 23.60s`). The pure-Python comparator
+reports `bad=0 with_axis=31` on each of the 16 `rac_basic` Revit IFC exports
+and `bad=0 with_axis=124` on the 2019 `rac_advanced` Revit IFC export, with
+empty stderr. `rustfmt --edition 2024 --check` on the changed Rust file,
+`git diff --check`, the JSON-validity check and the repository changelog
+check pass. No full workspace suite or clippy run was made for the
+follow-up; a fresh `cargo build --bin rvt-elements --bin rvt-ifc` succeeded.
 
 ## Evidence boundary
 
@@ -136,11 +192,11 @@ Rust files, `git diff --check` and the repository changelog check pass.
   2022 produce the same 31 axes as 2019/2020, but no same-year local oracle
   was read for them here. There is no Revit 2015 sample, so 2015 is not
   measured.
-- The oracle is one stock building, `rac_basic_sample_project`. Other
-  projects were not measured locally, apart from the owner-reported 2017
-  and 2021 comparisons above. The rule is therefore conservative: only an
-  opening with a stored wall host gets an axis, and only the pre-2024
-  instance-transform layout and the 2024 flip/wall rule are reused.
+- The local same-year oracles cover `rac_basic_sample_project` for 2019,
+  2020 and 2023, plus `rac_advanced_sample_project` for 2019. Other projects
+  and years are owner-reported above. The rule is therefore conservative:
+  only an opening with a stored wall host gets an axis, and only the
+  pre-2024 instance-transform layout and the flip/wall rule are reused.
 - The two skylights are a known remaining gap: Revit 2023's IFC does write
   an axis for them, but the 2024 rvt-rs rule and this change both refuse
   non-wall hosts. The owner decided to leave that out of this change.
