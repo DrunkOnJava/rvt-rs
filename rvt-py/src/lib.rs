@@ -1084,8 +1084,9 @@ impl PyRevitFile {
     /// its type (`rvt::workbook`). Only what the file holds is written: a
     /// value that was not read is an empty cell.
     ///
-    /// `metric=None` takes the project's own unit; `True` writes lengths in
-    /// metres and `False` in feet. `phase` is `write_ifc`'s: the workbook is
+    /// `metric=None` takes feet where the project shows lengths in feet or
+    /// inches, and metres otherwise or where that isn't read (Revit 2020 and
+    /// earlier); `True` writes metres and `False` feet. `phase` is `write_ifc`'s: the workbook is
     /// of the export at that phase, with the quantities the later export
     /// steps add. A `RuntimeWarning` names a room phase fallback, as
     /// `write_ifc`'s does, and a `UserWarning` says when the file's saved

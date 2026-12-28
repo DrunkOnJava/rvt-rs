@@ -221,7 +221,7 @@ sheet first, then a sheet for each kind of element the IFC export writes,
 such as walls, doors and rooms.
 
 ```bash
-rvt-schedule model.rvt -o model.xlsx             # the model as a workbook, in the project's own unit
+rvt-schedule model.rvt -o model.xlsx             # the model as a workbook
 rvt-schedule model.rvt --schedule workbook       # model.xlsx next to the model
 rvt-schedule model.rvt --schedule workbook --metric -o model.xlsx
 rvt-schedule model.rvt --schedule workbook --feet -o model.xlsx
@@ -247,8 +247,9 @@ and any other output writes the elements as CSV. Naming `--schedule elements`
 or `--schedule rooms` with an `.xlsx` output is an error that says to pass
 `--schedule workbook` instead. `--metric` writes lengths in metres and
 `--feet` in feet; the two cannot be given together. For the workbook, neither
-flag means the project's own unit (feet where its display unit is feet or
-inches, metres otherwise). `--excel` is about the CSV's byte-order mark and
+flag means feet where the project shows lengths in feet or inches, and metres
+otherwise. That is read from Revit 2021 on, so an older file gets metres
+unless you say `--feet`. `--excel` is about the CSV's byte-order mark and
 does nothing to a workbook. `--phase` chooses the phase for either, and
 `-o -` writes either to standard output. Neither overwrites the input file:
 `rvt-schedule` refuses that.

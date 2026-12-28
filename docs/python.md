@@ -299,8 +299,10 @@ sheet for each kind of element the IFC export writes. Each sheet has one row
 per element: its Revit ElementId, family, type, level and material, its
 quantities, the Revit parameters saved on it and on its type, and last the
 standard properties of the IFC export. Only what the file holds is written: a
-value that was not read is an empty cell. `metric=None` takes the
-project's own unit, `True` writes lengths in metres and `False` in feet.
+value that was not read is an empty cell. `metric=None` takes
+feet where the project shows lengths in feet or inches, and metres otherwise
+or where that isn't read (Revit 2020 and earlier). `True` writes metres and
+`False` feet.
 `phase` is `write_ifc`'s. The call releases the GIL while it reads the
 model. A `RuntimeWarning` names a room phase fallback, as `write_ifc`'s
 does, and a `UserWarning` says when the file's saved parameters could not be

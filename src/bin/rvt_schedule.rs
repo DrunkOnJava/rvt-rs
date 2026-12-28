@@ -64,13 +64,13 @@ struct Cli {
     #[arg(short = 'o', long)]
     output: Option<PathBuf>,
 
-    /// Lengths in metres instead of feet (columns end in `_m`). For the
-    /// workbook, the default is the project's own unit.
+    /// Lengths in metres instead of feet (columns end in `_m`). A workbook is
+    /// in feet where the project shows feet or inches, and in metres otherwise
+    /// or where that isn't read (Revit 2020 and earlier).
     #[arg(long, conflicts_with = "feet")]
     metric: bool,
 
-    /// Lengths in feet. For the CSV feet are the default; for the workbook
-    /// this writes feet where the default is the project's own unit.
+    /// Lengths in feet, which is what a CSV has without it.
     #[arg(long, conflicts_with = "metric")]
     feet: bool,
 
@@ -169,7 +169,7 @@ fn default_output(input: &Path, schedule: Kind) -> PathBuf {
 }
 
 /// Lengths for the workbook: `--metric` metres, `--feet` feet, and neither
-/// the project's own unit.
+/// what the project shows.
 fn workbook_options(cli: &Cli) -> WorkbookOptions {
     let mut options = WorkbookOptions::new();
     if cli.metric {

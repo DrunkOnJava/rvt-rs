@@ -63,8 +63,9 @@ empty, and the overview says what was left out. `bytes` is the whole file and is
 opened for the call alone, under the limits the file was opened with, to read
 the saved parameters; `model` is the exported model as `scheduleCsv` takes it.
 `options` is `null` or `{ unit?: "m" | "ft", title?: string }`: `unit` puts
-lengths in that unit (areas and volumes in its square and cube), otherwise the
-project's own, and `title` heads the overview, otherwise the project's name. A
+lengths in that unit (areas and volumes in its square and cube), otherwise feet
+where the project shows feet or inches and metres where it doesn't or that isn't
+read (Revit 2020 and earlier), and `title` heads the overview, otherwise the project's name. A
 file whose saved parameters cannot be read still gives a workbook, without them
 and with the overview saying so. The viewer's Schedule panel offers it as
 "Download Excel workbook" and writes `<file stem>.xlsx` from a worker of its own
