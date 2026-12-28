@@ -799,7 +799,8 @@ pub fn drawn_area_left_out(fields: &[(String, InstanceField)]) -> bool {
 
 /// Give each door and window the Width and Height [`DRAWN_SIZE_FIELDS`]
 /// record, where the symbol that draws it and its type have the same Width
-/// and Height (#1016, RE-612), and record that a release whose Revit export
+/// and Height (#1016, RE-612) or where both are its own, instance parameters
+/// of its family (RE-638), and record that a release whose Revit export
 /// writes no `Area` leaves it out ([`DOOR_WINDOW_AREA_REVIT_VERSIONS`]),
 /// except the measured 2020 equal-size case below.
 fn attach_drawn_symbol_sizes(
@@ -811,10 +812,9 @@ fn attach_drawn_symbol_sizes(
 ) {
     // #1016: its base quantities' size, where the symbol that draws it and
     // its type have the same Width and Height. revit-ifc reads the
-    // instance's own Width and Height parameters before its type's; where
-    // its own parameters make a symbol of its own, which of them that
-    // symbol's size stands for is not read (2 office doors take theirs from
-    // it, 5 from their type), so those get none.
+    // instance's own Width and Height parameters before its type's: where
+    // the family makes them instance parameters, the symbol that draws it
+    // holds its own (RE-638, below).
     let ids: BTreeSet<u64> = elements
         .iter()
         .filter_map(|element| element.id.map(u64::from))
@@ -832,6 +832,7 @@ fn attach_drawn_symbol_sizes(
         .chain(elements.iter().filter_map(|element| type_of(element)))
         .collect();
     let sizes = crate::partition_type_parameters::type_door_sizes(rf, revit_version, &symbols);
+    let mut unsized_by: BTreeMap<u32, u64> = BTreeMap::new();
     for element in elements.iter_mut() {
         let drawn = element
             .id
@@ -860,16 +861,15 @@ fn attach_drawn_symbol_sizes(
                 && (drawn.height_feet - typed.height_feet).abs() < 1e-9)
                 .then_some(drawn)
         }) else {
+            if let Some((id, symbol)) = element
+                .id
+                .and_then(|id| Some((id, *drawn_by.get(&u64::from(id))?)))
+            {
+                unsized_by.insert(id, symbol);
+            }
             continue;
         };
-        for (name, value) in DRAWN_SIZE_FIELDS
-            .iter()
-            .zip([size.width_feet, size.height_feet])
-        {
-            element
-                .fields
-                .push(((*name).into(), InstanceField::Float { value, size: 8 }));
-        }
+        push_drawn_size(element, [size.width_feet, size.height_feet]);
         // RE-612: Revit's own 2020 IFC export of original-door-window.rvt
         // gives Area = Width * Height on its 11 doors and 6 windows, all
         // type-sized instances whose drawn symbol's extents equal their
@@ -882,6 +882,36 @@ fn attach_drawn_symbol_sizes(
                 .fields
                 .push((DRAWN_AREA_LEFT_OUT_FIELD.into(), InstanceField::Bool(true)));
         }
+    }
+    // RE-638: the ones whose family makes their Width and Height instance
+    // parameters.
+    let symbols: BTreeSet<u64> = unsized_by.values().copied().collect();
+    let Ok(sizes) = crate::native_symbol_sizes::instance_sizes(rf, &symbols) else {
+        return;
+    };
+    for element in elements.iter_mut() {
+        let Some(size) = element
+            .id
+            .and_then(|id| sizes.get(unsized_by.get(&id)?).copied())
+        else {
+            continue;
+        };
+        push_drawn_size(element, size);
+        if !DOOR_WINDOW_AREA_REVIT_VERSIONS.contains(&revit_version) {
+            element
+                .fields
+                .push((DRAWN_AREA_LEFT_OUT_FIELD.into(), InstanceField::Bool(true)));
+        }
+    }
+}
+
+/// Record a door's or window's Width and Height, feet, in
+/// [`DRAWN_SIZE_FIELDS`].
+fn push_drawn_size(element: &mut DecodedElement, size: [f64; 2]) {
+    for (name, value) in DRAWN_SIZE_FIELDS.iter().zip(size) {
+        element
+            .fields
+            .push(((*name).into(), InstanceField::Float { value, size: 8 }));
     }
 }
 
