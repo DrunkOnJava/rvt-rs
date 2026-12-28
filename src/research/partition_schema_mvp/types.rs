@@ -724,7 +724,7 @@ pub(super) fn name_ground_surfaces(
             None => of_category,
         };
         if let Some(material) = material.and_then(|id| materials.get(&id)) {
-            super::materials::set_type_materials(element, vec![material.name.clone()]);
+            set_type_materials(element, vec![material.name.clone()]);
         }
         let names_site = Some(id) == site;
         if names_site || (ground.is_some() && saved_by < ONE_GROUND_IN_SITE_SINCE) {

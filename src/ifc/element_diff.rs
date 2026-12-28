@@ -33,7 +33,7 @@ use serde_json::Value;
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertySet};
-use super::step_writer::{Placement, element_global_ids, placements, storey_of, type_objects};
+use super::step_writer::{element_global_ids, placements, storey_of, type_objects};
 
 /// One element as an export writes it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
