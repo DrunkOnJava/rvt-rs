@@ -560,7 +560,6 @@ fn main() -> Result<()> {
             .env("RVT_2085_HERMITE_RECOVERY", "1")
             .env("RVT_2085_SHARED_CHORD_SUBDIVISIONS", "1")
             .env("RVT_2085_HERMITE_PERIMETER", "1")
-            .env("RVT_2085_NARROW_TRIM_STRIP", "1")
             .output()?;
         for line in String::from_utf8_lossy(&out.stdout).lines() {
             if line.starts_with("total ") || line.starts_with("far ") {

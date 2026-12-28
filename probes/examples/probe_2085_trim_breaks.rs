@@ -75,6 +75,11 @@
 //!     share their edge, so the cylinder's refusal becomes the plane's);
 //!   refused surface=<Plane|CylSurf> graph=<ElementId> face=<n> why=<reason, digits masked>:
 //!     every refused plane or cylinder face, so two commits' faces pair by graph and face;
+//!   outline graph=<ElementId> face=<n> loop=<n> points=[...]: the rings of a plane whose
+//!     triangles leave out one of their points (`native_saved_mesh::plane_rings`);
+//!   past graph=<ElementId> face=<n> edge=<n> other=<n> surface=<class> by=<d>: for a plane
+//!     refused as `surface coordinates outside envelope`, how far the samples of an edge lie
+//!     past the range of the surface across it, in its parameters;
 //!   gapnone, gapunread surface=<class> graph=<ElementId> face=<n>: no ring found failing,
 //!     or the read itself refused;
 //!   ringreach owner=<ElementId> graphs=[<ElementId>, ...]: an element whose graphics reach
@@ -90,6 +95,11 @@
 //!   chords surface=<class> ends=<n> moved=<n> largest=<ft>: the ends of chord edges (drawn
 //!     straight to a plane) the polygons hold, those a merged join moved off the edge's own end,
 //!     which the plane beside it keeps, and the largest move
+//!   width graph=<ElementId> face=<n> surface=<class> gap=<ft>: RE-623, for every face, also
+//!     one that is drawn: an outline whose stored edges leave a gap wider than the 1e-5 ft that
+//!     joined before, and its widest (on a curved surface, the first); then by class:
+//!   widths surface=<class> outlines=<n> within=<n> widest=<ft> over=<n> from=<ft> to=<ft>:
+//!     those within Revit's vertex tolerance with the widest of them, and those over it;
 //!   piece graph=<ElementId> face=<n> surface=<Plane|CylSurf> loop=<n> at=<k>/<edges>
 //!     gap=<ft> du_ft=<ft> dv_ft=<ft> sig=<one|diagonal> tenth_mm=<bool> ends=<edge|none>
 //!     through=<edge|none> mid=<ft>@<edge>:<faces> orphans=<n> orphan_near=<ft|none>
@@ -305,6 +315,7 @@ struct Tally {
     piece_rings_under: usize,
     piece_through_same: usize,
     piece_through_orphan: usize,
+    widths: Vec<f64>,
 }
 
 /// The decade a gap falls in: under 1e-7, then up to 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, beyond.
@@ -546,6 +557,34 @@ fn place(
 }
 
 /// The root of `x` in a union-find over faces.
+/// How far each edge's samples lie past the range of the surface across it from `fi`.
+fn report_past_range(id: u64, fi: usize, graph: &ObjectGraph) {
+    let edges = (0..graph.objects.len()).filter(|e| graph.objects[*e].class_name == "Edge");
+    for e in edges {
+        let faces = edge_faces(graph, e);
+        for side in 0..2 {
+            let (Some(other), true) = (faces[1 - side], faces[side] == Some(fi)) else {
+                continue;
+            };
+            let Some(surface) = param_surface(graph, other) else {
+                continue;
+            };
+            let range = surface.bounds();
+            let by = edge_uv(graph, e, 1 - side)
+                .into_iter()
+                .flatten()
+                .flat_map(|p| {
+                    (0..2).map(move |k| (p[k] - p[k].clamp(range[0][k], range[1][k])).abs())
+                })
+                .fold(0., f64::max);
+            let class = surface_class(graph, other);
+            println!(
+                "  past graph={id} face={fi} edge={e} other={other} surface={class} by={by:.3e}"
+            );
+        }
+    }
+}
+
 fn root(parent: &mut BTreeMap<usize, usize>, x: usize) -> usize {
     let mut r = x;
     while let Some(&p) = parent.get(&r) {
@@ -1502,6 +1541,24 @@ fn read_gaps(
     }
 }
 
+/// Revit's `Application.VertexTolerance`, feet (RE-623).
+const VERTEX_TOLERANCE: f64 = 0.000_523_383_279_5;
+
+/// RE-623: prints the outlines of a face whose stored edges leave a gap wider than 1e-5 ft.
+fn read_widths(id: u64, fi: usize, class: &str, graph: &ObjectGraph, t: &mut Tally) {
+    let gaps: Vec<f64> = if class == "Plane" || class == "CylSurf" {
+        let rings = ring_gaps(graph, fi).into_iter().flatten();
+        rings.map(|ring| ring.stored.feet).collect()
+    } else {
+        let breaks = trim_breaks(graph, fi).into_iter().flat_map(|(_, b)| b);
+        breaks.map(|b| b.gap).collect()
+    };
+    for gap in gaps.into_iter().filter(|&gap| gap > 1e-5) {
+        println!("width graph={id} face={fi} surface={class} gap={gap:.9}");
+        t.widths.push(gap);
+    }
+}
+
 /// The faces of one graph: prints its breaks and adds to the tally; whether it holds one,
 /// and whether it holds a plane or cylinder face refused as `disconnected UV boundary`.
 fn scan(id: u64, graph: &ObjectGraph, tally: &mut BTreeMap<String, Tally>) -> (bool, bool, bool) {
@@ -1523,6 +1580,13 @@ fn scan(id: u64, graph: &ObjectGraph, tally: &mut BTreeMap<String, Tally>) -> (b
             .unwrap_or_else(|| "unknown".to_string());
         let class = class_of_face;
         report_export_keeps(id, fi, &class, graph);
+        read_widths(
+            id,
+            fi,
+            &class,
+            graph,
+            tally.entry(class.clone()).or_default(),
+        );
         if class == "Plane" || class == "CylSurf" {
             // Their own ring (`native_saved_mesh::face`): what each refused face says, digits
             // masked, so a reason a neighbour's grid raised can be told from the ring's own.
@@ -1539,6 +1603,15 @@ fn scan(id: u64, graph: &ObjectGraph, tally: &mut BTreeMap<String, Tally>) -> (b
                     "refused surface={class} graph={id} face={fi} why={}",
                     text.chars().take(120).collect::<String>()
                 );
+                if full.contains("discarded by triangulation") {
+                    use rvt::research::native_saved_mesh::plane_rings;
+                    for (li, ring) in plane_rings(graph, fi).into_iter().flatten().enumerate() {
+                        println!("  outline graph={id} face={fi} loop={li} points={ring:?}");
+                    }
+                }
+                if full.contains("coordinates outside envelope") {
+                    report_past_range(id, fi, graph);
+                }
                 *t.ring_refused.entry(text).or_default() += 1;
                 if full.contains("disconnected UV boundary") {
                     t.gap_disconnected += 1;
@@ -1916,6 +1989,7 @@ fn main() -> Result<()> {
         max_graph_values: 4_000_000,
         max_graph_objects: 1_000_000,
         record_extras: true,
+        releases: native_document::NATIVE_RELEASES,
         ..Default::default()
     };
     let mut tally: BTreeMap<String, Tally> = BTreeMap::new();
@@ -2010,6 +2084,23 @@ fn main() -> Result<()> {
     }
     boundary_pass(&mut rf, &options, &reaching, &symbols_of)?;
     for (class, t) in &tally {
+        if !t.widths.is_empty() {
+            let (within, over): (Vec<f64>, Vec<f64>) = t
+                .widths
+                .iter()
+                .copied()
+                .partition(|&gap| gap <= VERTEX_TOLERANCE);
+            let widest = |gaps: &[f64]| gaps.iter().copied().fold(0.0, f64::max);
+            println!(
+                "widths surface={class} outlines={} within={} widest={:.7} over={} from={:.7} to={:.7}",
+                t.widths.len(),
+                within.len(),
+                widest(&within),
+                over.len(),
+                over.iter().copied().reduce(f64::min).unwrap_or(0.0),
+                widest(&over)
+            );
+        }
         if t.ring_faces > 0 {
             let refused: usize = t.ring_refused.values().sum();
             println!(
