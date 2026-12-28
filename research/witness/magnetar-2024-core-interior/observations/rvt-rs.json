@@ -51,7 +51,7 @@
       "IFCPRODUCTDEFINITIONSHAPE": 1175,
       "IFCPROJECT": 1,
       "IFCPROPERTYSET": 6599,
-      "IFCPROPERTYSINGLEVALUE": 1014,
+      "IFCPROPERTYSINGLEVALUE": 1015,
       "IFCQUANTITYAREA": 1459,
       "IFCQUANTITYLENGTH": 1753,
       "IFCQUANTITYVOLUME": 1184,
@@ -716,7 +716,7 @@
       ]
     }
   },
-  "observation_hash_sha256": "ca47ab4ed7e64a8f913f22cbf9dc8926f780a239e9ed3014df876319857ea223",
+  "observation_hash_sha256": "de8794c15ffc036ee5066e01e44a4aa2538a27ab8a4aa9350a10c065603e0002",
   "schema_version": "1.1.0",
   "semantic_surface_covered": [
     "entity_counts",
@@ -728,7 +728,7 @@
     "partial_revit_element_parameters"
   ],
   "warnings": [
-    "15 building storey name(s) came from partition Level records; all 972 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
+    "15 building storey name(s) came from partition Level records; all 970 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
   ],
   "witness_id": "rvt-rs",
   "witness_version": "0.31.0"

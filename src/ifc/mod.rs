@@ -116,6 +116,7 @@ mod nested_parts;
 mod opening_solids;
 mod opening_voids;
 pub mod pbr;
+mod project_names;
 mod ramp_flights;
 mod reinforcing_bars;
 mod repeated_meshes;
@@ -4126,7 +4127,19 @@ fn apply_record_level_reference_storeys(
     if level_storey_bind.is_empty() {
         return;
     }
-    for entity in entities.iter_mut() {
+    let in_site: std::collections::HashSet<usize> = entities
+        .iter()
+        .find_map(|entity| match entity {
+            entities::IfcEntity::SiteGround { surfaces, .. } => Some(surfaces.iter().copied()),
+            _ => None,
+        })
+        .into_iter()
+        .flatten()
+        .collect();
+    for (entity_index, entity) in entities.iter_mut().enumerate() {
+        if in_site.contains(&entity_index) {
+            continue;
+        }
         let Some(level_id) = record_level_element_id(entity) else {
             continue;
         };
@@ -5452,12 +5465,19 @@ pub(crate) fn build_export_diagnostics_and_decisions(
             })
             .flatten()
             .collect();
+        let placements = step_writer::placements(model);
         let mut storey_binds = StoreyBindCounts::default();
         for (index, entity) in model.entities.iter().enumerate() {
             let entities::IfcEntity::BuildingElement { storey_index, .. } = entity else {
                 continue;
             };
-            if parts.contains(&index) {
+            if parts.contains(&index)
+                || placements
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .is_some_and(|placement| !placement.is_element())
+            {
                 continue;
             }
             match (storey_index, storey_bind_source(entity)) {
@@ -6112,6 +6132,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
                     entities::IfcEntity::LeftOut { .. }
                         | entities::IfcEntity::WallAxes { .. }
                         | entities::IfcEntity::SiteGround { .. }
+                        | entities::IfcEntity::ProjectInformation { .. }
                 )
             })
             .count(),
@@ -6950,18 +6971,21 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         })
         .map(|set| values(&set))
         .sum();
+    let information = project_names::texts(model);
     let building = if model.building_storeys.is_empty() {
         0
     } else {
         values(&entities::PropertySet::building_set(
             model.building_storeys.len(),
-        )) - usize::from(!step_writer::every_storey_holds_an_element(model))
+        )) + usize::from(information.is_some())
+            - usize::from(!step_writer::every_storey_holds_an_element(model))
     };
-    // RE-643: the `Reference` of a site named after the ground.
+    // RE-643, RE-658: the site's `Reference`.
     let site = usize::from(
-        site_ground::site_name(model)
-            .and_then(site_ground::what_it_is)
-            .is_some(),
+        information.is_some()
+            || site_ground::site_name(model)
+                .and_then(site_ground::what_it_is)
+                .is_some(),
     );
     elements
         + storeys
