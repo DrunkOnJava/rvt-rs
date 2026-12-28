@@ -23,8 +23,8 @@ and the streams' counts must sum to the file's. Beside them:
 - the elements handed to the export are the elements written plus those set aside,
   each counted for one cause: `handed_to_export = written_to_model +
   id_already_held + below_min_confidence + sum(not_written_by_class)`; and
-  `written_to_model` is no more than the model's building elements
-  (`exported.building_elements`);
+  `written_to_model` is no more than the model's building elements plus site
+  ground surfaces (`exported.building_elements + exported.site_surfaces`);
 - `stopped_at` is present exactly when `written_to_model` is 0, and names a stage;
 - the `skipped` item `element_record_frame_stopped` has, by stage, the frames
   that stopped before they were records and the placed instances with no volume.
@@ -154,6 +154,7 @@ def main(argv):
     written = stages["written_to_model"]
     handed = total["handed_to_export"]
     building = diagnostics.get("exported", {}).get("building_elements")
+    site_surfaces = diagnostics.get("exported", {}).get("site_surfaces", 0)
     held = stages.get("id_already_held", 0)
     below = stages.get("below_min_confidence", 0)
     by_class = stages.get("not_written_by_class", {})
@@ -163,8 +164,11 @@ def main(argv):
             f"file: {handed} elements handed to the export, {written} written + {held} id already held"
             f" + {below} below the confidence floor + {set_aside} not written by class"
         )
-    if building is not None and written > building:
-        problems.append(f"file: {written} elements written of {building} building elements")
+    if building is not None and written > building + site_surfaces:
+        problems.append(
+            f"file: {written} elements written of {building} building elements"
+            f" and {site_surfaces} site surfaces"
+        )
     stopped_at = stages.get("stopped_at")
     if (written == 0) != (stopped_at is not None):
         problems.append(
