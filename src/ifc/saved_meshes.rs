@@ -64,17 +64,17 @@ use super::entities::{
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
-    INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_ELEMENT_ID_SHARED,
-    SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
-    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
-    SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
-    SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID, SPACE_OUTLINE_STORED_SOLID_EDGES,
-    SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
-    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
-    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
-    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_BEAM_NOT_COMPARED,
+    SAVED_MESH_ELEMENT_ID_SHARED, SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH,
+    SAVED_MESH_NO_TRIANGLES, SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED,
+    SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY,
+    SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY,
+    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
+    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY,
+    WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
@@ -1042,6 +1042,7 @@ fn attach_impl(
         let IfcEntity::BuildingElement {
             ifc_type,
             type_guid: Some(tag),
+            location_feet,
             property_set: Some(set),
             ..
         } = entity
@@ -1056,6 +1057,13 @@ fn attach_impl(
             || !along_its_line
             || !scope.includes(ifc_type)
         {
+            continue;
+        }
+        if location_feet.is_none() {
+            refusals.push((
+                index,
+                format!("{SAVED_MESH_NOT_CANDIDATE_PREFIX}no_location"),
+            ));
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
@@ -1297,8 +1305,9 @@ fn attach_impl(
                     .insert(element.identity.element_id, copies);
             }
         }
-        if by_id.contains_key(&element.identity.element_id)
-            || rooms.contains_key(&element.identity.element_id)
+        if [&by_id, &rooms, &beam_lines]
+            .iter()
+            .any(|kind| kind.contains_key(&element.identity.element_id))
         {
             seen.insert(element.identity.element_id);
         }
@@ -1342,6 +1351,9 @@ fn attach_impl(
             let reason = partial_refusal(&element.meshes, strict).unwrap_or_else(|| refusal.into());
             if let Some(indices) = by_id.get(&element.identity.element_id) {
                 report.partial += indices.len();
+                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+            }
+            if let Some(indices) = beam_lines.get(&element.identity.element_id) {
                 refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
             }
             if let Some(&index) = hosts.get(&element.identity.element_id) {
@@ -1450,7 +1462,10 @@ fn attach_impl(
             .get(&element.identity.element_id)
             .map(Vec::as_slice)
         {
-            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let refused = partial_refusal(&element.meshes, strict);
+            let whole = refused.is_none();
+            // Nothing else tells that the beam isn't as Revit last drew it (#2282).
+            refusals.extend(refused.map(|reason| (*index, reason)));
             // #2158: a body many times the beam's own mesh across its line
             // is a record box that holds more than the beam: drawn from its
             // mesh, as a box is.
@@ -1479,10 +1494,27 @@ fn attach_impl(
                 } else if let Some(found) = beam_mesh_quantities(primitives) {
                     beams.push((*index, found));
                 }
-                if let Some(BeamMesh::Ends(shifts)) = read {
-                    beam_ends.push((*index, shifts));
-                }
+                let kept = match read {
+                    Some(BeamMesh::Ends(shifts)) => {
+                        beam_ends.push((*index, shifts));
+                        None
+                    }
+                    Some(BeamMesh::Kept(reason)) => Some(reason),
+                    None => Some(SAVED_MESH_BEAM_NOT_COMPARED),
+                    Some(BeamMesh::Same | BeamMesh::Other) => None,
+                };
+                // One without a surface has said so above.
+                let kept = kept.filter(|_| !primitives.is_empty());
+                refusals.extend(kept.map(|reason| (*index, reason.to_string())));
             }
+        }
+        // Which of several beams of one ElementId the mesh is of isn't known.
+        if let Some(several @ [_, _, ..]) = beam_lines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let shared = SAVED_MESH_ELEMENT_ID_SHARED.to_string();
+            refusals.extend(several.iter().map(|index| (*index, shared.clone())));
         }
         // #1710: a column whose mesh is a vertical prism of another section
         // than its type's rectangle is drawn from its mesh, as a box is.
@@ -1961,7 +1993,7 @@ fn attach_impl(
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
-    for (id, indices) in by_id.iter().chain(&rooms) {
+    for (id, indices) in by_id.iter().chain(&rooms).chain(&beam_lines) {
         if !seen.contains(id) {
             refusals.extend(
                 indices
