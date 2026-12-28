@@ -1042,6 +1042,7 @@ fn attach_impl(
         let IfcEntity::BuildingElement {
             ifc_type,
             type_guid: Some(tag),
+            location_feet,
             property_set: Some(set),
             ..
         } = entity
@@ -1056,6 +1057,13 @@ fn attach_impl(
             || !along_its_line
             || !scope.includes(ifc_type)
         {
+            continue;
+        }
+        if location_feet.is_none() {
+            refusals.push((
+                index,
+                format!("{SAVED_MESH_NOT_CANDIDATE_PREFIX}no_location"),
+            ));
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
@@ -1343,6 +1351,9 @@ fn attach_impl(
             let reason = partial_refusal(&element.meshes, strict).unwrap_or_else(|| refusal.into());
             if let Some(indices) = by_id.get(&element.identity.element_id) {
                 report.partial += indices.len();
+                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+            }
+            if let Some(indices) = beam_lines.get(&element.identity.element_id) {
                 refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
             }
             if let Some(&index) = hosts.get(&element.identity.element_id) {
