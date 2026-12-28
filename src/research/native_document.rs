@@ -813,6 +813,7 @@ fn definition_pass(
     let mut definitions = crate::native_parameter_definitions::Registry::default();
     let mut diagnostics = BTreeMap::new();
     let mut units = Vec::new();
+    let mut project_information = Vec::new();
     let mut definition_options = options.clone();
     definition_options.selected_ids.clear();
     definition_options.selected_classes.clear();
@@ -825,61 +826,67 @@ fn definition_pass(
     // fields it lists (#1335).
     definition_options.graph_fields =
         Some(crate::native_parameter_definitions::binding_context_fields);
-    let definition_summary =
-        extract_records(
-            file,
-            &definition_options,
-            true,
-            None,
-            None,
-            std::convert::identity,
-            |record: Record| {
-                let result =
-                    match record.graph.as_ref() {
-                        Some(graph)
-                            if graph
-                                .objects
-                                .first()
-                                .is_some_and(|root| root.class_name == "UnitsElem") =>
-                        {
-                            units.push(
-                                crate::native_project_units::units_of(
-                                    &graph.objects[0],
-                                    record.identity.element_id,
-                                )
-                                .map_err(|error| format!("{error:#}")),
-                            );
-                            definitions.ingest_units(graph)
-                        }
-                        Some(graph)
-                            if graph.objects.first().is_some_and(|root| {
-                                matches!(
-                                    root.class_name.as_str(),
-                                    "ParamBinding" | "Family" | "FamilySymbol"
-                                )
-                            }) =>
-                        {
-                            definitions.ingest_binding_context(graph)
-                        }
-                        Some(graph) => crate::native_parameter_definitions::project(graph)
-                            .and_then(|definition| match definition {
-                                Some(definition) => definitions.insert(definition),
-                                None => Err(anyhow::anyhow!(
-                                    "definition owner has no nonnull definition"
-                                )),
-                            }),
-                        None => Err(anyhow::anyhow!(
-                            record
-                                .diagnostic
-                                .unwrap_or_else(|| "unsupported definition graph".into())
-                        )),
-                    };
-                if let Err(error) = result {
-                    diagnostics.insert(record.identity.element_id, error.to_string());
+    let definition_summary = extract_records(
+        file,
+        &definition_options,
+        true,
+        None,
+        None,
+        std::convert::identity,
+        |record: Record| {
+            if record.class_name.as_deref() == Some(crate::native_project_information::CLASS) {
+                let read = record.graph.as_ref();
+                project_information.push(read.and_then(crate::native_project_information::texts));
+                return Ok(());
+            }
+            let result = match record.graph.as_ref() {
+                Some(graph)
+                    if graph
+                        .objects
+                        .first()
+                        .is_some_and(|root| root.class_name == "UnitsElem") =>
+                {
+                    units.push(
+                        crate::native_project_units::units_of(
+                            &graph.objects[0],
+                            record.identity.element_id,
+                        )
+                        .map_err(|error| format!("{error:#}")),
+                    );
+                    definitions.ingest_units(graph)
                 }
-                Ok(())
-            },
-        )?;
+                Some(graph)
+                    if graph.objects.first().is_some_and(|root| {
+                        matches!(
+                            root.class_name.as_str(),
+                            "ParamBinding" | "Family" | "FamilySymbol"
+                        )
+                    }) =>
+                {
+                    definitions.ingest_binding_context(graph)
+                }
+                Some(graph) => {
+                    crate::native_parameter_definitions::project(graph).and_then(|definition| {
+                        match definition {
+                            Some(definition) => definitions.insert(definition),
+                            None => Err(anyhow::anyhow!(
+                                "definition owner has no nonnull definition"
+                            )),
+                        }
+                    })
+                }
+                None => Err(anyhow::anyhow!(
+                    record
+                        .diagnostic
+                        .unwrap_or_else(|| "unsupported definition graph".into())
+                )),
+            };
+            if let Err(error) = result {
+                diagnostics.insert(record.identity.element_id, error.to_string());
+            }
+            Ok(())
+        },
+    )?;
     note_walk(
         "definitions made",
         caller,
@@ -887,6 +894,10 @@ fn definition_pass(
         &definition_summary,
         started,
     );
+    // An export asks for it long after it has let the pass go, so the handle keeps it apart.
+    if let [Some(read)] = project_information.as_slice() {
+        file.remember_project_information(read);
+    }
     definitions.enable_builtin_catalog(&definition_summary.schema_sha256)?;
     definitions.seal_bindings();
     let pass = Arc::new(DefinitionPass {
@@ -1739,7 +1750,13 @@ fn extract_records<T: Send>(
                                 let mut tag = first;
                                 let mut owns = matches!(
                                     class_name.as_deref(),
-                                    Some("UnitsElem" | "ParamBinding" | "Family" | "FamilySymbol")
+                                    Some(
+                                        "UnitsElem"
+                                            | "ProjectInfo"
+                                            | "ParamBinding"
+                                            | "Family"
+                                            | "FamilySymbol"
+                                    )
                                 );
                                 for _ in 0..128 {
                                     let Some(class) = registry.class(tag) else {

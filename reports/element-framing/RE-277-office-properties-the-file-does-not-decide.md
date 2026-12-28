@@ -35,6 +35,8 @@ What would decide it is the geometry the exporter sees, a roof's and a floor's c
 
 Revit writes `Project Information` in `Pset_BuildingCommon`, `Pset_BuildingStoreyCommon`, `Pset_BuildingSystemCommon` and `Pset_BuildingElementProxyCommon` on the building of the office (as built and at permit) and of each R2025 model. revit-ifc's `ReferenceCalculator` gives an element with no type its own name, and the building's is the project information element's. Whether Revit localizes that name is not shown by the exports measured, which are all English. The string is not in either office file: no stream holds it as UTF-16 text, and the only UTF-8 hits are two RTF help-text lines in the as-built file. Writing the English text would be a guess about the exporting session, not a read of the file.
 
+2026-12-25: Revit has since said what it calls that element in each of its 13 languages (RE-622), and rvt-rs writes it in the language of the file (RE-646).
+
 ## 3. Door openings' `Pset_OpeningElementCommon.Reference` and `FireExit`
 
 The census counted 140 `Reference` values and 31 `FireExit` values on the office as built (147 and 37 at permit) missing on `IfcOpeningElement`s. Keyed by `Tag`, which is the ElementId of the element an opening belongs to, they collapsed several openings into one (the census scorer now keys an opening by whether something fills it, #1161). Revit's export writes, for a door, several openings under its one `Tag`:

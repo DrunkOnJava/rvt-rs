@@ -24,7 +24,7 @@ There are three kinds of surface, and the record says which one it is:
 
 **Up to Revit 2025** all of them are the body of the project's `IfcSite`, one `IfcPolygonalFaceSet` each in a `SurfaceModel`, in the coordinates of the model. **From Revit 2026 on** only the ground that names the site is. A second ground, a sub-region and the ground under a pad are each an `IfcGeographicElement` `NOTDEFINED` on a storey, with a type object of the same name and Tag.
 
-The site takes its name from the ground with the lowest ElementId, `Surface:411452`, and the `Reference` in its `Pset_SiteCommon` is `Surface`. A site without a ground is `Default`, which rvt-rs has as `Default Site`.
+The site takes its name from the ground with the lowest ElementId, `Surface:411452`, and the `Reference` in its `Pset_SiteCommon` is `Surface`. A site without a ground is `Default` (RE-646).
 
 We asked Revit for what no sample shows. An add-in of ours made a project with a flat ground, one with hills, a sub-region and a building pad in Revit 2024 and in Revit 2026, and each exported it. Revit 2026 and 2027 also exported the one of Revit 2024, and write it as they write their own. So it's the exporter that decides, and rvt-rs takes the release that saved the file.
 

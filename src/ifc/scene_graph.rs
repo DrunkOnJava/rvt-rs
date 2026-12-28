@@ -1016,10 +1016,14 @@ fn collect_types(node: &SceneNode, out: &mut std::collections::BTreeSet<String>)
 // Tracker: VW1-05.
 pub fn build_scene_graph(model: &IfcModel) -> SceneNode {
     // Root project node.
-    let project_name = model
-        .project_name
-        .clone()
-        .unwrap_or_else(|| "Project".into());
+    let named = super::project_names::texts(model).and_then(|own| {
+        let mut texts = [own.name, own.number].into_iter();
+        texts.find(|text| !text.is_empty())
+    });
+    let project_name = named
+        .or(model.project_name.as_deref())
+        .unwrap_or("Project")
+        .to_string();
 
     // Map: storey_index -> Vec<entity_index>, plus a bucket for
     // "unassigned" entities.

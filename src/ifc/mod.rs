@@ -116,6 +116,7 @@ mod nested_parts;
 mod opening_solids;
 mod opening_voids;
 pub mod pbr;
+mod project_names;
 mod ramp_flights;
 mod reinforcing_bars;
 mod repeated_meshes;
@@ -6112,6 +6113,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
                     entities::IfcEntity::LeftOut { .. }
                         | entities::IfcEntity::WallAxes { .. }
                         | entities::IfcEntity::SiteGround { .. }
+                        | entities::IfcEntity::ProjectInformation { .. }
                 )
             })
             .count(),
@@ -6950,18 +6952,21 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         })
         .map(|set| values(&set))
         .sum();
+    let information = project_names::texts(model);
     let building = if model.building_storeys.is_empty() {
         0
     } else {
         values(&entities::PropertySet::building_set(
             model.building_storeys.len(),
-        )) - usize::from(!step_writer::every_storey_holds_an_element(model))
+        )) + usize::from(information.is_some())
+            - usize::from(!step_writer::every_storey_holds_an_element(model))
     };
-    // RE-643: the `Reference` of a site named after the ground.
+    // RE-643, RE-646: the site's `Reference`.
     let site = usize::from(
-        site_ground::site_name(model)
-            .and_then(site_ground::what_it_is)
-            .is_some(),
+        information.is_some()
+            || site_ground::site_name(model)
+                .and_then(site_ground::what_it_is)
+                .is_some(),
     );
     elements
         + storeys

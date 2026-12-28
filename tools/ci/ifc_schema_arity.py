@@ -103,12 +103,16 @@ PREDEFINED_TYPE_LEFT_OUT = {
 
 
 def revit_release(model) -> int | None:
-    """The Revit release the export reads, from the project's `Revit <release> export`."""
+    """The Revit release that saved the file the export is of, from the header: rvt-rs names it as
+    the originating system, `Revit 2027, read by rvt-rs`. An export from before that says it in the
+    project's description."""
+    texts = [model.header.file_name.originating_system]
     for project in model.by_type("IfcProject"):
-        for text in (project.Description, project.LongName):
-            match = re.fullmatch(r"Revit (\d{4}) export", text or "")
-            if match:
-                return int(match.group(1))
+        texts += [project.Description, project.LongName]
+    for text in texts:
+        match = re.fullmatch(r"Revit (\d{4})(?:, read by rvt-rs| export)", text or "")
+        if match:
+            return int(match.group(1))
     return None
 
 

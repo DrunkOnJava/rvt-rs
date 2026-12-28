@@ -111,6 +111,7 @@ const NAMES: &[(&str, [&str; 12])] = &[
     ("Pad", ["Plataforma", "Terre-plein", "Sohle", "Piattaforma", "Plataforma", "Płyta", "Deska", "Основание", "舗装", "패드", "建筑地坪", "建築地坪"]),
     ("Pipe Types", ["Tipos de tubería", "Canalisation", "Rohrtypen", "Tubazione", "Tipos de tubos", "Typy rur", "Typy trubek", "Типы трубопроводов", "配管タイプ", "배관 유형", "管道类型", "管類型"]),
     ("Precast Stair", ["Escalera prefabricada", "Escalier préfabriqué", "Betonfertigteil-Treppe", "Scala prefabbricata", "Escada pré-moldada", "Schody prefabrykowane", "Prefabrikované schodiště", "Сборная лестница", "プレキャスト階段", "프리캐스트 계단", "预浇注楼梯", "預鑄樓梯"]),
+    ("Project Information", ["Información de proyecto", "Informations sur le projet", "Projektinformationen", "Informazioni sul progetto", "Informações do projeto", "Informacje o projekcie", "Informace o projektu", "Сведения о проекте", "プロジェクト情報", "프로젝트 정보", "项目信息", "專案資訊"]),
     ("Railing", ["Barandilla", "Garde-corps", "Geländer", "Ringhiera", "Guarda-corpo", "Poręcz", "Zábradlí", "Ограждение", "手摺", "난간", "栏杆扶手", "欄杆扶手"]),
     ("Ramp", ["Rampa", "Rampe d'accès", "Rampe", "Rampa inclinata", "Rampa", "Rampa", "Rampa", "Пандус", "スロープ", "경사로", "坡道", "坡道"]),
     ("Rebar Bar", ["Barra de armadura", "Barre d'armature", "Bewehrungseisen", "Barra dell'armatura", "Barra do vergalhão", "Pręt zbrojeniowy", "Tyč výztuže", "Арматурный стержень", "鉄筋棒", "보강 철근", "钢筋", "直筋"]),
