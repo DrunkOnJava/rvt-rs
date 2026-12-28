@@ -105,6 +105,7 @@
 //! - [`geometry`]: points and curves, and the recovery of element geometry from the typed views
 //! - [`level_bind`]: fail-closed binding of Levels to building storeys
 //! - [`ifc`]: IFC4, glTF, plan SVG and CSV export, with diagnostics
+//! - [`workbook`]: the model as an Excel workbook, a sheet for each kind of element
 //! - [`capability`]: the capability manifest built from `docs/support-matrix.json`
 //! - [`corpus`]: cross-version comparison behind `rvt-corpus`
 //! - [`writer`]: byte-preserving copy and stream-level patching
@@ -205,6 +206,7 @@ pub mod streams;
 pub mod transmission_data;
 mod vector_math;
 pub mod walker;
+pub mod workbook;
 pub mod writer;
 
 #[cfg(feature = "unstable-research")]
@@ -234,17 +236,17 @@ pub(crate) use research::{
     native_model_groups, native_mullion_hosts, native_multistory_stairs, native_nested_instances,
     native_parameter_definitions, native_parameters, native_parametric_mesh,
     native_parametric_surface, native_phases, native_project_units, native_railing_materials,
-    native_rebar, native_rendered_content, native_saved_mesh, native_saved_scene, native_segments,
-    native_solid_materials, native_stair_materials, native_stairs, native_symbol_cuts,
-    native_type_materials, native_wall_cuts, native_wall_types, native_walls, native_zones,
-    partition_arc_walls, partition_area_boundaries, partition_area_records, partition_beam_axes,
-    partition_column_nodes, partition_compound_structure, partition_connector_pairs,
-    partition_curtain_materials, partition_curve_fields, partition_design_options,
-    partition_element_records, partition_element_records_2023, partition_fitting_sizes,
-    partition_id_objects, partition_ifc_export_overrides, partition_instance_transforms,
-    partition_level_parameters, partition_level_records, partition_materials,
-    partition_mep_systems, partition_name_candidates, partition_names, partition_phases,
-    partition_pipe_axes, partition_roof_slopes, partition_room_boundaries,
+    native_rebar, native_rendered_content, native_saved_mesh, native_saved_scene, native_schedules,
+    native_segments, native_solid_materials, native_stair_materials, native_stairs,
+    native_symbol_cuts, native_type_materials, native_wall_cuts, native_wall_types, native_walls,
+    native_zones, partition_arc_walls, partition_area_boundaries, partition_area_records,
+    partition_beam_axes, partition_column_nodes, partition_compound_structure,
+    partition_connector_pairs, partition_curtain_materials, partition_curve_fields,
+    partition_design_options, partition_element_records, partition_element_records_2023,
+    partition_fitting_sizes, partition_id_objects, partition_ifc_export_overrides,
+    partition_instance_transforms, partition_level_parameters, partition_level_records,
+    partition_materials, partition_mep_systems, partition_name_candidates, partition_names,
+    partition_phases, partition_pipe_axes, partition_roof_slopes, partition_room_boundaries,
     partition_room_parameters, partition_scanner, partition_schema_mvp, partition_stairs,
     partition_type_materials, partition_type_parameters, partition_type_records,
     rect_opening_index, revit_global_ids, schema_registry, symbol_graphics,

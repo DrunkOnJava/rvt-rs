@@ -19,6 +19,8 @@
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
+mod common;
+
 use rvt::RevitFile;
 use rvt::ifc::step_writer::write_step;
 use rvt::ifc::{ExportOptions, run_export};
@@ -128,8 +130,8 @@ fn rme_basic_2023_spaces_are_revits() {
     };
     assert_eq!(lines(step, "IFCSPACE", "").len(), 163);
     let kind = |kind: &str| {
-        let value = format!("('SpaceKind',$,IFCTEXT('{kind}'),");
-        lines(step, "IFCPROPERTYSINGLEVALUE", &value).len()
+        let property = format!("IFCPROPERTYSINGLEVALUE('SpaceKind',$,IFCTEXT('{kind}'),");
+        common::sets_holding(step, &property)
     };
     assert_eq!((kind("mep_space"), kind("room")), (87, 76));
     // Number, name and Revit's NOTDEFINED on one of them.

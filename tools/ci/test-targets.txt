@@ -156,6 +156,7 @@ real      notched_stairs                   corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
+local     older_area_is_external
 real      older_walls                      corpus=none
 real      opening_placement_axes_before_2024 corpus=sample-projects
 real      opening_solids                   corpus=nordic
@@ -182,6 +183,7 @@ real      rooms_floors_from_records_only   corpus=samples
 real      samples                          corpus=none,samples needs:samples=opens_every_release,basic_file_info_,partition_matches_,part_atom_,core_class_names_,preview_is_valid_,document_history_,schema_field_names_,read_adocument_lossy_
 real      saved_hermite_recovery           corpus=sample-projects skip=generated_hermite_graph_requires_perimeter_repair
 real      saved_mesh_limits                corpus=none,sample-projects needs:sample-projects=public_ skip=generated_hermite_file_distinguishes_recovery_requests
+real      saved_schedules                  corpus=sample-projects
 real      saved_shared_plane_boundary      corpus=sample-projects skip=synthetic_plane_and_revolution_share_trim_subdivision
 real      schema_bbox_marker               corpus=samples,project needs:samples=on_families,header_tag_gap_ needs:project=on_projects
 real      schema_registry_catalogs         corpus=samples
@@ -225,6 +227,7 @@ cli       rvt_ifc_diagnostics_cli          corpus=samples,project needs:samples=
 cli       rvt_info_cli                     corpus=none
 cli       rvt_inspect_cli                  corpus=none,samples needs:samples=rvt_inspect_json_reports_file_health,rvt_inspect_text_,rvt_inspect_json_reports_how_each_release
 cli       rvt_schedule_cli                 corpus=none,project needs:project=core_interior_schedules_,phase_chooses_
+cli       workbook                         corpus=none
 
 contract  binary_inventory                 corpus=none
 contract  field_type_coverage              corpus=samples

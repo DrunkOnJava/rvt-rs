@@ -5905,8 +5905,11 @@ pub const SLAB_SHAPE_REFUSAL_PROPERTY: &str = "SlabShapeRefusal";
 
 /// Property of the [`ELEMENT_RECORD_PROPERTY_SET`] of an element whose body is
 /// still the element record's box after the pass that draws such a box from the
-/// mesh Revit saved for it (#1191, #1645): why that mesh was not used. One of
+/// mesh Revit saved for it (#1191, #1645), or of a beam drawn along its line
+/// whose saved mesh is not used (#2282): why that mesh was not used. One of
 /// [`SAVED_MESH_NO_GRAPHICS`], [`SAVED_MESH_NO_MESH`],
+/// [`SAVED_MESH_BEAM_NOT_WHOLE`], [`SAVED_MESH_BEAM_SLANTED`],
+/// [`SAVED_MESH_BEAM_NOT_COMPARED`],
 /// [`SAVED_MESH_NO_TRIANGLES`], [`SAVED_MESH_ELEMENT_ID_SHARED`], or
 /// [`SAVED_MESH_PARTIAL_PREFIX`] followed by the decoder diagnostics that left
 /// the mesh partial (RE-224), with their digits written as `#`, or
@@ -5925,6 +5928,20 @@ pub const SAVED_MESH_NO_MESH: &str = "no_saved_mesh";
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of a room whose outline is approximate and whose
 /// saved mesh is no closed solid (RE-529).
 pub const SAVED_MESH_NOT_CLOSED: &str = "not_a_closed_solid";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a beam drawn along its line whose saved mesh is open and
+/// doesn't cover the beam, or has another section: which of its ends and sides are missing isn't
+/// known, so the beam stays as it's drawn (#2282).
+pub const SAVED_MESH_BEAM_NOT_WHOLE: &str = "open_mesh_does_not_cover_the_beam";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a sloped beam drawn along its line whose saved mesh has a
+/// curved face cut at a slant. Each release saves such a cut with other points, so the same beam
+/// would change with the release that saved it (#2282).
+pub const SAVED_MESH_BEAM_SLANTED: &str = "sloped_beam_with_a_curved_face_cut_at_a_slant";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a beam drawn along its line whose saved mesh could not be
+/// held against it: the beam is upright, or the mesh has no length along it (#2282).
+pub const SAVED_MESH_BEAM_NOT_COMPARED: &str = "beam_not_compared_with_its_mesh";
 
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.
@@ -6159,8 +6176,20 @@ pub const INSTANCE_ORIENTED_BODY_SOURCE: &str = "partition_family_instance_orien
 /// 3024608 (0.082) to Revit's `Length` within 0.0003 ft (0.3306 against 0.3309,
 /// #1193), and 6 at 0.015, 0.028 and 0.039 keep RE-226's extent along the
 /// model axis their own Z lies on. Those 6 solve to the same half-extents, but
-/// nothing here checks a solve that close to singular (#1193).
+/// nothing in this general path checks a solve that close to singular (#1193).
 const ORIENTED_BOX_MIN_DET: f64 = 0.05;
+
+/// Below this, `|det|` of a curtain mullion's own axes leaves its box
+/// undetermined by the record box for the model-axis fallback (RE-106,
+/// RE-226, #1193). The BIM4LCA concrete and timber office as-built exports
+/// have 9 and 8 mullions still without a box at 0.05, with `|det|` from
+/// 0.00555 to 0.04854 and from 0.01139 to 0.04854. At 0.001 they solve to
+/// positive finite half-extents. That box feeds the kept-end inference that
+/// adds Revit's `NetSurfaceArea` where it was missing (#1798). Only
+/// `mullion_box` uses this floor; every other `oriented_box` caller, including
+/// the box-based span and volume path and body emission, keeps
+/// `ORIENTED_BOX_MIN_DET`.
+pub(crate) const MULLION_ORIENTED_BOX_MIN_DET: f64 = 0.001;
 
 /// The half-extents along `axes` (X, Y and Z, each in model coordinates) of
 /// the box whose axis-aligned box is `size` (RE-106): the box centred on the
@@ -6171,11 +6200,27 @@ pub(crate) fn oriented_box(
     axes: [[f64; 3]; 3],
     size: [f64; 3],
 ) -> Option<([[f64; 3]; 3], [f64; 3])> {
+    oriented_box_with_min_det(axes, size, ORIENTED_BOX_MIN_DET)
+}
+
+/// [`oriented_box`] with its determinant floor given by the caller. A
+/// `min_det` that is not finite and positive returns `None`, so a caller
+/// cannot disable the guard by mistake. All other refusals are unchanged:
+/// a non-finite determinant or one below `min_det`, a non-finite axis
+/// component, or a half-extent that is not finite and positive.
+pub(crate) fn oriented_box_with_min_det(
+    axes: [[f64; 3]; 3],
+    size: [f64; 3],
+    min_det: f64,
+) -> Option<([[f64; 3]; 3], [f64; 3])> {
+    if !min_det.is_finite() || min_det <= 0.0 {
+        return None;
+    }
     let m = |row: usize, col: usize| axes[col][row].abs();
     let det = m(0, 0) * (m(1, 1) * m(2, 2) - m(1, 2) * m(2, 1))
         - m(0, 1) * (m(1, 0) * m(2, 2) - m(1, 2) * m(2, 0))
         + m(0, 2) * (m(1, 0) * m(2, 1) - m(1, 1) * m(2, 0));
-    if !det.is_finite() || det.abs() < ORIENTED_BOX_MIN_DET {
+    if !det.is_finite() || det.abs() < min_det {
         return None;
     }
     let h = size.map(|s| s / 2.0);

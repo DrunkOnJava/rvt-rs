@@ -102,6 +102,14 @@ pub struct ElementParameters {
     /// Instance parameters a family instance holds no value for, whose
     /// type holds the family's default, counted for each element listed.
     pub instance_parameters_without_value: usize,
+    /// The elements that such a slot is of, or whose type it is of: a family
+    /// parameter that they don't list may have a value.
+    pub unresolved: BTreeSet<u64>,
+    /// The type of each element whose record names one.
+    pub types: BTreeMap<u64, i64>,
+    /// The session that each element was made in: its creation episode, which
+    /// its `UniqueId` begins with.
+    pub sessions: BTreeMap<u64, u32>,
 }
 
 impl ElementParameters {
@@ -126,6 +134,7 @@ struct RecordParameters {
     instance_defaults: BTreeSet<i64>,
     unresolved_slots: usize,
     master_symbol: Option<i64>,
+    session: u32,
 }
 
 /// The system-family element records that name their type, as (element
@@ -416,6 +425,7 @@ fn read_selected(
                         .find(|link| link.0 == class_name)
                         .and_then(|link| root.fields.get(link.1))
                         .and_then(|value| crate::native_metadata::identifier(value).ok()),
+                    session: record.identity.creation_episode,
                 },
             );
             Ok(())
@@ -448,8 +458,16 @@ fn read_selected(
             continue;
         };
         let mut values = record.own.clone();
+        result.sessions.insert(element_id, record.session);
+        if let Some(of) = record.master_symbol.filter(|of| *of >= 0) {
+            result.types.insert(element_id, of);
+        }
         result.unresolved_family_slots += record.unresolved_slots;
-        if let Some(symbol) = record.master_symbol.and_then(|id| records.get(&id)) {
+        let symbol = record.master_symbol.and_then(|id| records.get(&id));
+        if record.unresolved_slots + symbol.map_or(0, |symbol| symbol.unresolved_slots) > 0 {
+            result.unresolved.insert(element_id);
+        }
+        if let Some(symbol) = symbol {
             result.unresolved_family_slots += symbol.unresolved_slots;
             let held: BTreeSet<i64> = values.iter().map(|value| value.parameter_id).collect();
             for value in &symbol.own {
@@ -521,11 +539,18 @@ pub(crate) fn parameter(
         Some(n) if is_bool(spec.as_deref()) => Fv::Bool(n != 0),
         _ => raw.clone(),
     };
+    // Built-in double parameters read directly from record fields (not in RE-515's
+    // `builtin_parameter_names` table) whose unit is known to be length in feet (RE-653).
+    let known_kind = match parameter_id {
+        -1_002_065 | -1_002_066 => Some(Kind::Length),
+        _ => None,
+    };
     let (si_value, si_unit) = match (spec.as_deref(), raw.as_f64()) {
         (Some(spec), Some(n)) if storage_type == "Double" => si(spec, n),
-        (None, Some(n)) if storage_type == "Double" => {
-            built_in.map_or((None, None), |name| si_of_kind(name.kind, n))
-        }
+        (None, Some(n)) if storage_type == "Double" => built_in
+            .map(|name| name.kind)
+            .or(known_kind)
+            .map_or((None, None), |kind| si_of_kind(kind, n)),
         _ => (None, None),
     };
     ElementParameter {

@@ -1078,6 +1078,65 @@ impl PyRevitFile {
         }
     }
 
+    /// The decoded model as an Excel workbook (`.xlsx`): an overview sheet
+    /// first, then the schedules saved in the project whose rows are those of
+    /// Revit's own table, then a sheet for each kind of element the IFC export
+    /// writes, with every element's quantities and the parameters saved on it
+    /// and on its type (`rvt::workbook`). Only what the file holds is written: a
+    /// value that was not read is an empty cell.
+    ///
+    /// `metric=None` takes feet where the project shows lengths in feet or
+    /// inches, and metres otherwise or where that isn't read (Revit 2020 and
+    /// earlier); `True` writes metres and `False` feet. `phase` is `write_ifc`'s: the workbook is
+    /// of the export at that phase, with the quantities the later export
+    /// steps add. A `RuntimeWarning` names a room phase fallback, as
+    /// `write_ifc`'s does, and a `UserWarning` says when the file's saved
+    /// parameters could not be read.
+    #[pyo3(signature = (metric = None, phase = None))]
+    fn workbook_xlsx<'py>(
+        &mut self,
+        py: Python<'py>,
+        metric: Option<bool>,
+        phase: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        use rvt::ifc::schedule_csv::LengthUnit;
+        use rvt::workbook::{WorkbookOptions, workbook_lossy};
+        let phase = self.phase_for_export(phase)?;
+        // `write_ifc`'s model at its default options: the export steps after
+        // the document exporter add the quantities the workbook writes.
+        let run = export_run(
+            py,
+            &mut self.inner,
+            ifc::ExportQualityMode::Scaffold,
+            self.walker_limits,
+            true,
+            phase,
+            false,
+            false,
+        )?;
+        let mut options = WorkbookOptions::new();
+        if let Some(metric) = metric {
+            options = options.with_unit(if metric {
+                LengthUnit::Metres
+            } else {
+                LengthUnit::Feet
+            });
+        }
+        let workbook = py
+            .detach(|| workbook_lossy(&mut self.inner, &run.model, &options))
+            .map_err(to_py_val)?;
+        for warning in &workbook.diagnostics.warnings {
+            let message = std::ffi::CString::new(warning.message.as_str()).unwrap_or_default();
+            PyErr::warn(
+                py,
+                &py.get_type::<pyo3::exceptions::PyUserWarning>(),
+                &message,
+                1,
+            )?;
+        }
+        Ok(PyBytes::new(py, &workbook.value))
+    }
+
     /// Produce the JSON diagnostics sidecar for the default IFC export.
     ///
     /// The returned string matches `rvt-ifc --diagnostics` and is intended
