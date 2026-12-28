@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 /// Saves of Autodesk's `rac_basic_sample_project`, and their releases.
 const OLD_FIXTURES: [(&str, u32); 4] = [
     ("2019-rac_basic_sample_project.rvt", 2019),
-    ("2020-rac_basic_sample_project.rvt", 2020),
+    ("2020-racbasicsampleproject.rvt", 2020),
     ("2022-racbasicsampleproject.rvt", 2022),
     ("2023-racbasicsampleproject.rvt", 2023),
 ];
@@ -35,18 +35,18 @@ const BASELINE: &str = "2024-racbasicsampleproject.rvt";
 const REVIT_AXES: [(u32, &str, f64, f64); 31] = [
     (422466, "Door", -1.0, 3.3508640216608995e-15),
     (423107, "Door", 1.0, -3.2971915795944477e-15),
-    (425292, "Door", -1.0, 3.2122949280302099e-15),
+    (425292, "Door", -1.0, 3.212_294_928_030_21e-15),
     (430997, "Door", -1.0, 3.2401225624979874e-15),
     (431064, "Door", -1.0, 3.2401225624979874e-15),
     (431144, "Door", 1.5924516607329815e-15, 1.0),
-    (431198, "Door", -1.5832267695411029e-15, -1.0),
-    (485452, "Door", -1.7933587147990541e-15, -1.0),
+    (431198, "Door", -1.583_226_769_541_103e-15, -1.0),
+    (485452, "Door", -1.793_358_714_799_054e-15, -1.0),
     (485679, "Door", 1.6243006939475886e-15, 1.0),
     (505974, "Door", 1.6243006939476123e-15, 1.0),
     (704276, "Door", 1.0, -3.2486013878951827e-15),
     (704286, "Door", 1.0, -3.2486013878951827e-15),
     (709246, "Door", 1.0, -3.1981113971897414e-15),
-    (906937, "Door", 1.6710912489172741e-15, 1.0),
+    (906937, "Door", 1.671_091_248_917_274e-15, 1.0),
     (939962, "Door", -1.0, 3.2401225624979874e-15),
     (940221, "Door", -1.0, 3.2401225624979874e-15),
     (457479, "Window", -1.0, 3.2612907738151112e-15),
@@ -56,18 +56,18 @@ const REVIT_AXES: [(u32, &str, f64, f64); 31] = [
     (498006, "Window", 1.0, -3.1783910859295883e-15),
     (554383, "Window", 1.0, -3.1783910859295883e-15),
     (706288, "Window", -1.0, 3.2612907738151112e-15),
-    (735853, "Window", 1.6710912489172741e-15, 1.0),
-    (736152, "Window", 1.6710912489172741e-15, 1.0),
-    (736223, "Window", 1.6710912489172741e-15, 1.0),
-    (736330, "Window", 1.6710912489172741e-15, 1.0),
-    (744522, "Window", 1.6710912489172741e-15, -1.0),
-    (744523, "Window", 1.6710912489172741e-15, -1.0),
-    (744524, "Window", 1.6710912489172741e-15, -1.0),
-    (744525, "Window", 1.6710912489172741e-15, -1.0),
+    (735853, "Window", 1.671_091_248_917_274e-15, 1.0),
+    (736152, "Window", 1.671_091_248_917_274e-15, 1.0),
+    (736223, "Window", 1.671_091_248_917_274e-15, 1.0),
+    (736330, "Window", 1.671_091_248_917_274e-15, 1.0),
+    (744522, "Window", 1.671_091_248_917_274e-15, -1.0),
+    (744523, "Window", 1.671_091_248_917_274e-15, -1.0),
+    (744524, "Window", 1.671_091_248_917_274e-15, -1.0),
+    (744525, "Window", 1.671_091_248_917_274e-15, -1.0),
 ];
 /// The four axes Revit 2023's own IFC exports reverse from the 2019/2020 set.
 const REVIT_2023_AXES: [(u32, &str, f64, f64); 4] = [
-    (485452, "Door", -1.7933587147990541e-15, 1.0),
+    (485452, "Door", -1.793_358_714_799_054e-15, 1.0),
     (704276, "Door", -1.0, 3.2486013878951827e-15),
     (704286, "Door", -1.0, 3.2486013878951827e-15),
     (709246, "Door", -1.0, 3.1981113971897414e-15),
@@ -121,7 +121,6 @@ fn basic_sample_opening_axes_match_revits_before_2024() {
     let missing: Vec<&str> = OLD_FIXTURES
         .iter()
         .map(|(file, _)| *file)
-        .chain(std::iter::once(BASELINE))
         .filter(|file| !dir.join(file).is_file())
         .collect();
     if !missing.is_empty() {
@@ -193,29 +192,33 @@ fn basic_sample_opening_axes_match_revits_before_2024() {
 
     // The 2023 save and the 2024 save both keep RE-474's marker and, for the
     // four doors on flipped curtain walls, its reversed axis. The 2019/2020
-    // Revit IFC exports give the unreversed old stored axis above.
-    let baseline = openings(&dir.join(BASELINE), 2024);
-    let mut marked: Vec<u32> = baseline
-        .iter()
-        .filter(|(_, o)| o.from_stored_host)
-        .map(|(id, _)| *id)
-        .collect();
-    marked.sort_unstable();
-    assert_eq!(marked, [423107, 485452, 704276, 704286, 709246]);
-    let axis_2024 = |id: u32| {
-        baseline
+    // Revit IFC exports give the unreversed old stored axis above. CI's
+    // sample-projects cache holds 2019 to 2023 only, so check 2024 when present.
+    let baseline_path = dir.join(BASELINE);
+    if baseline_path.is_file() {
+        let baseline = openings(&baseline_path, 2024);
+        let mut marked: Vec<u32> = baseline
             .iter()
-            .find(|(found_id, _)| *found_id == id)
-            .and_then(|(_, opening)| opening.axis)
-            .unwrap_or_else(|| panic!("2024: {id} has no placement X axis"))
-    };
-    assert!(axis_2024(485452)[1] > 0.0);
-    for id in [704276, 704286, 709246] {
-        assert!(axis_2024(id)[0] < 0.0, "2024: {id} keeps RE-474's axis");
+            .filter(|(_, o)| o.from_stored_host)
+            .map(|(id, _)| *id)
+            .collect();
+        marked.sort_unstable();
+        assert_eq!(marked, [423107, 485452, 704276, 704286, 709246]);
+        let axis_2024 = |id: u32| {
+            baseline
+                .iter()
+                .find(|(found_id, _)| *found_id == id)
+                .and_then(|(_, opening)| opening.axis)
+                .unwrap_or_else(|| panic!("2024: {id} has no placement X axis"))
+        };
+        assert!(axis_2024(485452)[1] > 0.0);
+        for id in [704276, 704286, 709246] {
+            assert!(axis_2024(id)[0] < 0.0, "2024: {id} keeps RE-474's axis");
+        }
+        assert_eq!(
+            baseline.iter().filter(|(_, o)| o.axis.is_some()).count(),
+            REVIT_AXES.len(),
+            "2024: axes written"
+        );
     }
-    assert_eq!(
-        baseline.iter().filter(|(_, o)| o.axis.is_some()).count(),
-        REVIT_AXES.len(),
-        "2024: axes written"
-    );
 }
