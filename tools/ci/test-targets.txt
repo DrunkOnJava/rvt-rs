@@ -195,7 +195,7 @@ real      space_common                     corpus=project
 real      space_containment                corpus=project,sample-projects,nordic needs:sample-projects=rac_basic_ needs:project=elements_are_,spaces_ needs:nordic=nordic_
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
-real      stairs_before_2024               corpus=sample-projects
+real      stairs_before_2024               corpus=sample-projects local=rac_advanced_2019_sketched_stairs_are_split_by_storey,rac_advanced_2022_and_2024_assembled_stairs_are_unchanged
 real      steel_sections                   corpus=sample-projects
 real      stored_storey_ids                corpus=none
 real      storeys_at_one_elevation         corpus=none

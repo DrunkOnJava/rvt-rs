@@ -1003,6 +1003,55 @@ pub const RAILING_LENGTH_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 /// release of the BIM4LCA files that measure it.
 pub const RAMP_RAILING_REVIT_VERSIONS: &[u32] = &[2024];
 
+/// Releases on which a legacy stair railing's `BaseRailing.m_stairsId` link was
+/// read: Revit 2019, from the saved-graphics `rac_advanced` sample (RE-642).
+/// Only releases listed here may ask [`legacy_railing_stairs`] for the link;
+/// the legacy storey split itself only applies to files whose stair body is
+/// still a saved-graphics mesh.
+pub const LEGACY_RAILING_STAIR_REVIT_VERSIONS: &[u32] = &[2019];
+
+/// The stair each railing in `railings` belongs to, read from the
+/// `BaseRailing.m_stairsId` field of its own native record (`element_id`),
+/// for legacy saved-graphics files (Revit 2019, RE-642). Railings that name a
+/// stair component (`m_stairsComponentId`) are left out, as in
+/// [`railing_records`]. Unlike [`railing_records`] this reads no sketch, run or
+/// length: it is the link the legacy storey split aggregates by.
+pub fn legacy_railing_stairs(
+    rf: &mut RevitFile,
+    railings: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, u64>> {
+    if railings.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let options = Options {
+        selected_ids: railings.clone(),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let mut stairs = BTreeMap::new();
+    extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        if !railings.contains(&id) {
+            return Ok(());
+        }
+        let root = record
+            .graph
+            .as_ref()
+            .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "BaseRailing"));
+        let Some(root) = root else {
+            return Ok(());
+        };
+        if element_id(&root.fields, "m_stairsComponentId").is_some() {
+            return Ok(());
+        }
+        if let Some(stair) = element_id(&root.fields, "m_stairsId") {
+            stairs.insert(id, stair);
+        }
+        Ok(())
+    })?;
+    Ok(stairs)
+}
+
 /// What the native records of stair railings say (RE-254, #1624).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct RailingRecords {
