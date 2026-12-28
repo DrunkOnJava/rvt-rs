@@ -1340,6 +1340,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            src/built_in_names.rs
             tools/ci/
             tools/re/
           sparse-checkout-cone-mode: false
@@ -1577,6 +1578,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            src/built_in_names.rs
             tools/ci/requirements-ifc.txt
             tools/re/
           sparse-checkout-cone-mode: false
