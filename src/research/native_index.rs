@@ -54,7 +54,11 @@ pub fn storage_increments(bytes: &[u8], registry: &Registry) -> Result<Vec<Incre
 
 /// This does not interpret the direction of a sparse episode permutation.
 /// With one stored increment and no redirect, all in-range episodes have the
-/// same physical route. More general tables remain explicitly unsupported.
+/// same physical route. With several, the one shape read is a single pair from
+/// the table's newest episode to an earlier one: on two workshared Revit 2017
+/// local saves the elements of both episodes have a record in the partition
+/// their own episode routes to, so the pair moves none (#421). More general
+/// tables remain explicitly unsupported.
 fn qualify_single_increment_permutation(
     increments: &mut [Increment],
     value: &crate::graph_value::Fv,
@@ -63,6 +67,9 @@ fn qualify_single_increment_permutation(
         .as_array()
         .ok_or_else(|| anyhow::anyhow!("increment permutation absent"))?;
     if pairs.is_empty() {
+        return Ok(());
+    }
+    if increments.len() > 1 && is_newest_episode_pair(increments, pairs) {
         return Ok(());
     }
     ensure!(
@@ -97,6 +104,18 @@ fn qualify_single_increment_permutation(
     Ok(())
 }
 
+/// Whether `pairs` is one pair whose source is the newest episode of
+/// `increments` and whose target is an earlier one.
+fn is_newest_episode_pair(increments: &[Increment], pairs: &[crate::graph_value::Fv]) -> bool {
+    let ([pair], Some(last)) = (pairs, increments.last()) else {
+        return false;
+    };
+    pair["first"]["m_id"].as_i64() == Some(last.greatest_episode)
+        && pair["second"]
+            .as_i64()
+            .is_some_and(|target| (0..last.greatest_episode).contains(&target))
+}
+
 fn reconcile_increment_rows(
     global: &crate::graph_value::Fv,
     local: &crate::graph_value::Fv,
@@ -118,6 +137,13 @@ fn reconcile_increment_rows(
     if is_compacted_single_local_increment(&increments, &local_increments) {
         return Ok(local_increments);
     }
+    // A workshared local save can also end `m_localIncrements` with one row
+    // more than the central model's table, for an increment of its own that
+    // stores nothing. No episode routes to it, so the shared rows are the
+    // routing table (#421).
+    if is_one_empty_local_increment_more(&increments, &local_increments) {
+        return Ok(increments);
+    }
     anyhow::bail!("global/local increment routing tables differ")
 }
 
@@ -136,6 +162,20 @@ fn is_compacted_single_local_increment(global: &[Increment], local: &[Increment]
             .redirects
             .last()
             .is_none_or(|&(_, count)| count == local_row.stored_elements)
+}
+
+/// Whether `local` is `global` with one row after it that stores no element,
+/// never did, and has the episode range of the row before it. Routing takes
+/// the first row whose range reaches an episode, so it never takes that one.
+fn is_one_empty_local_increment_more(global: &[Increment], local: &[Increment]) -> bool {
+    let (Some((extra, shared)), Some(last_global)) = (local.split_last(), global.last()) else {
+        return false;
+    };
+    shared == global
+        && extra.stored_elements == 0
+        && extra.greatest_episode == last_global.greatest_episode
+        && extra.total_episodes == last_global.total_episodes
+        && extra.redirects == [(-1, 0)]
 }
 
 fn decode_increment_rows(value: &crate::graph_value::Fv) -> Result<Vec<Increment>> {
