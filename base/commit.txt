@@ -1,0 +1,1 @@
+a0521c63aac9cec94ad5b4eebe57f95b52c05979 fix(ifc): the diagnostics' coverage is that of the file as written (#2547) (#2573)
