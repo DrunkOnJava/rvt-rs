@@ -35,7 +35,6 @@ pub(crate) const FIELDS: &[&str] = &["m_id", "m_paramSet"];
 pub(crate) fn texts(graph: &ObjectGraph) -> Option<ProjectInformation> {
     let mut read = ProjectInformation::default();
     let mut found = false;
-
     let entries = graph
         .objects
         .iter()
