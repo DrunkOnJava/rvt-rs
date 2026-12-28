@@ -13,7 +13,7 @@ Compound Ceiling, Basic Roof, Railing, ...), and as a family instance otherwise.
 
 A storey has no Tag. It's matched by its GlobalId, or else by its Name (RE-622).
 The project, its site and its building are one of each in both files, and every
-text of theirs is compared (RE-646).
+text of theirs is compared (RE-658).
 
 Usage:
 

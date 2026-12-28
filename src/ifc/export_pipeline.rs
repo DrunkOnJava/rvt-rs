@@ -1183,7 +1183,7 @@ fn run_export_steps(
         });
     }
 
-    // RE-646: Revit's export names the project and its building by the project's information.
+    // RE-658: Revit's export names the project and its building by the project's information.
     if options.kind != ExportKind::Placeholder {
         match super::project_names::attach(rf, &mut model) {
             Ok(true) => recount_exported(&mut diagnostics, &model),

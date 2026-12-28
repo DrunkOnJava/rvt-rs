@@ -290,7 +290,7 @@ pub struct RevitFile {
         crate::native_document::DefinitionKey,
         Arc<crate::native_document::DefinitionPass>,
     )>,
-    /// What the project's information says (RE-646), once that pass has come by it.
+    /// What the project's information says (RE-658), once that pass has come by it.
     project_information: Option<crate::native_project_information::ProjectInformation>,
     /// Memoised index of every native record's partitions, one for each
     /// channel a pass reads alone (#1032): each native pass walked every

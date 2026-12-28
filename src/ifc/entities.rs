@@ -429,7 +429,7 @@ pub enum IfcEntity {
         named_after: Option<usize>,
     },
     /// What the project's information says, by which Revit's export names the project and its
-    /// building (RE-646). A text that isn't filled in is empty.
+    /// building (RE-658). A text that isn't filled in is empty.
     #[non_exhaustive]
     ProjectInformation {
         /// The project's number, its `Name`.
@@ -1755,7 +1755,7 @@ impl PropertySet {
         }
     }
 
-    /// `Pset_SiteCommon` as Revit's export gives a site (RE-643, RE-646): `what` it's named after,
+    /// `Pset_SiteCommon` as Revit's export gives a site (RE-643, RE-658): `what` it's named after,
     /// as its `Reference`.
     pub(crate) fn site_set(what: &str) -> PropertySet {
         PropertySet {

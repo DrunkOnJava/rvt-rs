@@ -394,7 +394,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"names_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E '^ +[0-9]+  (system family|family instance|[a-z ]+) \| Ifc[A-Za-z]+ \| Name (equal|differs) \| ObjectType (equal|differs)$' "$f" | sed 's/^/names: /' || true
-      # The project, its site and its building: which of their texts are Revit's (RE-646).
+      # The project, its site and its building: which of their texts are Revit's (RE-658).
       grep -E '^ +[0-9]+  top of the tree \| Ifc(Project|Site|Building) \| (Name|Description|ObjectType|LongName|Phase) (equal|differs)$' "$f" | sed 's/^/names: /' || true
       # How an ObjectType that differs relates to Revit's (#1472), in fixed words and Revit's
       # codes of languages (RE-622).

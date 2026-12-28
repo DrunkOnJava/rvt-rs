@@ -2694,10 +2694,10 @@ to 2027, four of them of two small projects of our own, every surface is Revit's
 Interior and two of our own are public, the others local only)
 (`reports/element-framing/RE-643-the-ground-in-the-site.md`).
 
-**RE-646 (2026-12-25)** names the project, its site and its building as Revit's export does:
+**RE-658 (2026-12-25)** names the project, its site and its building as Revit's export does:
 `IfcProject` by the project's number, name and status, `IfcBuilding` by the building's name, and
 `IfcSite` as `Default` where no ground names it. They're read from the project's information, on
-every release from 2015 to 2027 (`reports/element-framing/RE-646-the-project-and-its-building-by-name.md`).
+every release from 2015 to 2027 (`reports/element-framing/RE-658-the-project-and-its-building-by-name.md`).
 
 **RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
 (#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,

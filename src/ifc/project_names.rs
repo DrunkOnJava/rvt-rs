@@ -1,4 +1,4 @@
-//! What an export calls the project, its site and its building (RE-646).
+//! What an export calls the project, its site and its building (RE-658).
 //!
 //! Revit's exporter takes all three from the project's information: the project's number, name
 //! and status, and the building's name. The site is `Default` where no ground names it (RE-643).
@@ -8,8 +8,16 @@ use super::entities::IfcEntity;
 use crate::RevitFile;
 use crate::built_in_names::Names;
 
-/// Give `model` what the project's information says. Whether there is any: a family has none.
+/// Give `model` what the project's information says. Whether there is any: a family or template
+/// without a `ProjectInformation` stream (or a synthetic fixture) has none.
 pub(super) fn attach(rf: &mut RevitFile, model: &mut IfcModel) -> anyhow::Result<bool> {
+    if !rf
+        .stream_names()
+        .iter()
+        .any(|name| name == crate::streams::PROJECT_INFORMATION)
+    {
+        return Ok(false);
+    }
     let Some(read) = crate::native_project_information::project_information(rf)? else {
         return Ok(false);
     };

@@ -1,4 +1,4 @@
-- **The project, its site and its building have the names of Revit's export** (RE-646). `IfcProject` was named after
+- **The project, its site and its building have the names of Revit's export** (RE-658). `IfcProject` was named after
   the file and the other two were `Default Site` and `Default Building`. Now `IfcProject` has the project's number as its
   `Name`, the project's name as its `LongName` and its status as its `Phase`, `IfcBuilding` has the building's name, and
   `IfcSite` is `Default` or named after the ground. A text that isn't filled in is empty, as Revit writes it. A script

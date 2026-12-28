@@ -6980,7 +6980,7 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         )) + usize::from(information.is_some())
             - usize::from(!step_writer::every_storey_holds_an_element(model))
     };
-    // RE-643, RE-646: the site's `Reference`.
+    // RE-643, RE-658: the site's `Reference`.
     let site = usize::from(
         information.is_some()
             || site_ground::site_name(model)
