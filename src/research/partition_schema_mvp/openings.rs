@@ -126,9 +126,9 @@ pub fn opening_placement_from_stored_host(fields: &[(String, InstanceField)]) ->
 ///
 /// A door or window rvt-rs binds to no such wall gets the same from the wall
 /// its own native record's `m_hostId` names, where that is a curtain wall
-/// whose native record gives a straight level line and a flip: its stored X
-/// reversed where its two flips differ or the curtain wall is flipped
-/// (`m_isFlipped`), but not both, marked
+/// whose native record gives a straight level line and a flip. On Revit 2024
+/// to 2027 its stored X is reversed where its two flips differ or the curtain
+/// wall is flipped (`m_isFlipped`), but not both, and marked
 /// [`OPENING_PLACEMENT_FROM_STORED_HOST_FIELD`] (RE-474). Revit's export cuts
 /// no opening for a door in a curtain wall (RE-357), so rvt-rs binds it to no
 /// wall. On the doors of the BIM4LCA office and RE1 Architecture whose
@@ -137,6 +137,18 @@ pub fn opening_placement_from_stored_host(fields: &[(String, InstanceField)]) ->
 /// flips alone are wrong on 21 to 23 of them per file. The wall's flip is no
 /// part of the rule for an element set in a plain wall: there the flips alone
 /// are exact.
+///
+/// On Revit 2015 to 2022 the stored X is reversed by the two flips alone, as
+/// for a plain wall, and is not marked as placed from a stored host. On the
+/// 2019 and 2020 saves of `rac_basic_sample_project`, Revit's own IFC exports
+/// give the stored X itself on all five doors whose native `m_hostId` names a
+/// curtain wall (four of them on a flipped wall, one on an unflipped one);
+/// reversing by the wall flip would get all four on flipped walls wrong. On
+/// the 2023 save, Revit 2023's own IFC2X3 and IFC4 exports give the reversed
+/// axis on those four doors, as the 2024 file does: Revit 2023 uses the 2024
+/// to 2027 rule (including the wall flip and the stored-host marker). No
+/// same-year export was available for 2015 to 2018, 2021 or 2022; those saves
+/// retain the 2019/2020 rule.
 ///
 /// Run after `attach_cut_loop_sizes`, which gives the flips on Revit 2024 to
 /// 2027 (`CUT_LOOP_REVIT_VERSIONS`) and may rebind the host (RE-245).
@@ -178,7 +190,8 @@ pub(super) fn attach_opening_placement_axes(
         })
     };
     // Each door and window set in such a wall: the wall's direction and
-    // whether its two flips differ.
+    // whether its two flips differ. For an element bound to no plain wall,
+    // the last field is the curtain wall its native record names.
     let mut wanted: BTreeMap<u32, WallAndFlip> = BTreeMap::new();
     // RE-474: the ones bound to no such wall, by whether their flips differ.
     let mut unbound: BTreeMap<u64, bool> = BTreeMap::new();
@@ -211,7 +224,16 @@ pub(super) fn attach_opening_placement_axes(
                 ) else {
                     continue;
                 };
-                wanted.insert(id, (*wall, differ != flip, Some(host)));
+                // Revit 2019 and 2020's own IFC exports write the stored X,
+                // not its reverse, for the doors on flipped curtain walls.
+                // Revit 2023's IFC2X3 and IFC4 exports write the reverse on
+                // those four doors, as 2024 does, so 2023 includes the wall
+                // flip and the stored-host marker below. The other old saves
+                // keep the 2019/2020 rule.
+                let includes_wall_flip = revit_version == 2023
+                    || !CUT_LOOP_32BIT_REVIT_VERSIONS.contains(&revit_version);
+                let reverse = *differ || (*flip && includes_wall_flip);
+                wanted.insert(id, (*wall, reverse, Some(host)));
             }
         }
     }
@@ -219,11 +241,25 @@ pub(super) fn attach_opening_placement_axes(
         return;
     }
     let ids: BTreeSet<u32> = wanted.keys().copied().collect();
-    let Ok(transforms) =
+    let Ok(mut transforms) =
         crate::partition_instance_transforms::scan_instance_transforms(rf, revit_version, &ids)
     else {
         return;
     };
+    // The 2024 to 2027 element-data headers this scan reads a transform from
+    // are not in an older save's; there the instance's own `InstanceInfo.m_Trf`
+    // holds it, as RE-450 reads it for the same doors' and windows' openings.
+    if transforms.is_empty() && CUT_LOOP_32BIT_REVIT_VERSIONS.contains(&revit_version) {
+        let native_ids: BTreeSet<u64> = ids.iter().map(|id| u64::from(*id)).collect();
+        let Ok(cuts) = crate::native_symbol_cuts::instance_cuts_and_symbols(rf, &native_ids) else {
+            return;
+        };
+        transforms = cuts
+            .transforms
+            .into_iter()
+            .filter_map(|(id, transform)| u32::try_from(id).ok().map(|id| (id, transform)))
+            .collect();
+    }
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
         let Some(id) = element.id else {
             continue;
@@ -255,7 +291,9 @@ pub(super) fn attach_opening_placement_axes(
                 .fields
                 .push(((*name).into(), InstanceField::Float { value, size: 8 }));
         }
-        if stored_host.is_some() {
+        let includes_wall_flip =
+            revit_version == 2023 || !CUT_LOOP_32BIT_REVIT_VERSIONS.contains(&revit_version);
+        if stored_host.is_some() && includes_wall_flip {
             element.fields.push((
                 OPENING_PLACEMENT_FROM_STORED_HOST_FIELD.into(),
                 InstanceField::Bool(true),
@@ -996,16 +1034,7 @@ pub(super) fn attach_cut_loop_sizes(
         return;
     };
     // RE-343: the hand flip and facing flip of each door and window.
-    for element in every.iter_mut() {
-        let Some(flips) = element.id.and_then(|id| flips.get(&u64::from(id))) else {
-            continue;
-        };
-        for (name, value) in OPENING_FLIP_FIELDS.iter().zip(*flips) {
-            element
-                .fields
-                .push(((*name).into(), InstanceField::Bool(value)));
-        }
-    }
+    push_opening_flips(&mut every, &flips);
     let mut elements: Vec<&mut DecodedElement> = every
         .into_iter()
         .filter(|element| has_geometry(element))
@@ -1224,9 +1253,23 @@ pub(super) fn attach_cut_loop_openings_32(
     if !CUT_LOOP_32BIT_REVIT_VERSIONS.contains(&revit_version) {
         return;
     }
-    let mut elements: Vec<&mut DecodedElement> = groups
+    let mut every: Vec<&mut DecodedElement> = groups
         .into_iter()
         .flat_map(|group| group.iter_mut())
+        .collect();
+    // As on 2024 to 2027, read every door and window for its flips, the
+    // opening-only ones too (RE-343); their `InstanceInfo` record holds the
+    // same transform and flips on 2015 to 2023 (RE-450).
+    let every_id: BTreeSet<u64> = every
+        .iter()
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(cuts) = crate::native_symbol_cuts::instance_cuts_and_symbols(rf, &every_id) else {
+        return;
+    };
+    push_opening_flips(&mut every, &cuts.flips);
+    let mut elements: Vec<&mut DecodedElement> = every
+        .into_iter()
         .filter(|element| {
             !element
                 .fields
@@ -1234,13 +1277,6 @@ pub(super) fn attach_cut_loop_openings_32(
                 .any(|(name, _)| name == TYPE_WITHOUT_GEOMETRY_FIELD)
         })
         .collect();
-    let ids: BTreeSet<u64> = elements
-        .iter()
-        .filter_map(|element| element.id.map(u64::from))
-        .collect();
-    let Ok(cuts) = crate::native_symbol_cuts::instance_cuts_and_symbols(rf, &ids) else {
-        return;
-    };
     for element in elements.iter_mut() {
         let Some(id) = element.id.map(u64::from) else {
             continue;
@@ -1269,6 +1305,20 @@ pub(super) fn attach_cut_loop_openings_32(
     // The base quantities' size from the same symbol record (#1016, RE-612),
     // as the 2024 to 2027 branch gives it in `attach_cut_loop_sizes`.
     attach_drawn_symbol_sizes(rf, revit_version, &cuts.drawn_by, &mut elements, true);
+}
+
+/// Record the hand flip and facing flip of each door and window (RE-343).
+fn push_opening_flips(elements: &mut [&mut DecodedElement], flips: &BTreeMap<u64, [bool; 2]>) {
+    for element in elements.iter_mut() {
+        let Some(flips) = element.id.and_then(|id| flips.get(&u64::from(id))) else {
+            continue;
+        };
+        for (name, value) in OPENING_FLIP_FIELDS.iter().zip(*flips) {
+            element
+                .fields
+                .push(((*name).into(), InstanceField::Bool(value)));
+        }
+    }
 }
 
 /// Record on an upright door or window the opening its symbol's own cut loop
