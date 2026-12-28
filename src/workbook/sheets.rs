@@ -6,13 +6,14 @@
 
 use super::{Book, Cell, Column, Format, Sheet, WorkbookOptions};
 use crate::RevitFile;
+use crate::builtin_parameter_names::{self, Kind as BuiltIn};
 use crate::ifc::IfcModel;
 use crate::ifc::entities::{IfcEntity, PropertySet, PropertyValue};
 use crate::ifc::export_content::{
     FAMILY_NAME_PROPERTY, ROOM_NAME_PROPERTY, ROOM_NUMBER_PROPERTY, SPACE_KIND_PROPERTY,
     TYPE_NAME_PROPERTY,
 };
-use crate::ifc::schedule_csv::{LengthUnit, MaterialNames};
+use crate::ifc::schedule_csv::{LengthUnit, MaterialNames, room_rows};
 use crate::ifc::step_writer::{Placement, placements, storey_of};
 use crate::native_element_parameters::{self, ElementParameter, ElementParameters, ParameterLevel};
 use crate::parse_mode::{Diagnostics, Warning};
@@ -23,6 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 const MAX_ROWS: usize = 1_000_000;
 const FOOT: f64 = 0.3048;
 const POUND: f64 = 0.45359237;
+/// The parameter that repeats the name of an element's type.
+const TYPE_NAME: i64 = -1_002_001;
 
 /// The classes the export writes, as IFC spells them, and what their sheets
 /// are called, in the order of the sheets. A class that isn't here comes after
@@ -96,11 +99,13 @@ enum Measure {
 enum Key<'a> {
     /// Of a `Qto_` set.
     Quantity(&'a str, Measure),
-    /// A Revit parameter. Two parameters may share a caption.
+    /// A Revit parameter. Each family defines its own, so those of one caption
+    /// are one column. An element that has several of a caption by itself has
+    /// one for each, `nth` counting them.
     Parameter {
         of_type: bool,
         caption: &'a str,
-        id: i64,
+        nth: usize,
         measure: Measure,
     },
     /// Of a `Pset_` set.
@@ -135,6 +140,7 @@ struct Row<'a> {
     room_number: Option<&'a str>,
     room_name: Option<&'a str>,
     room_kind: Option<&'a str>,
+    room_square_feet: Option<f64>,
     level: Option<&'a str>,
     material: String,
     values: BTreeMap<usize, Cell>,
@@ -255,6 +261,10 @@ fn kinds<'a>(
     }
     let placements = placements(model);
     let materials = MaterialNames::new(model);
+    let mut areas: BTreeMap<usize, f64> = BTreeMap::new();
+    for room in room_rows(model) {
+        areas.extend(room.area_square_feet.map(|area| (room.entity_index, area)));
+    }
     let mut kinds: BTreeMap<String, Kind<'a>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -286,14 +296,19 @@ fn kinds<'a>(
             room_number: own(ROOM_NUMBER_PROPERTY),
             room_name: own(ROOM_NAME_PROPERTY),
             room_kind: own(SPACE_KIND_PROPERTY),
+            room_square_feet: areas.get(&index).copied(),
             level: storey.map(|storey| storey.name.as_str()),
-            material: materials.of(
-                index,
-                ifc_type,
-                *material_index,
-                *material_layer_set_index,
-                *material_profile_set_index,
-            ),
+            material: material_layer_set_index
+                .and_then(|set| layers(model, set))
+                .unwrap_or_else(|| {
+                    materials.of(
+                        index,
+                        ifc_type,
+                        *material_index,
+                        *material_layer_set_index,
+                        *material_profile_set_index,
+                    )
+                }),
             values: BTreeMap::new(),
         };
         let sets = further.get(&index).into_iter().flatten().copied();
@@ -303,25 +318,44 @@ fn kinds<'a>(
         let parameters = tag
             .and_then(|tag| tag.parse::<u64>().ok())
             .and_then(|id| saved.elements.get(&id));
+        let mut met: BTreeMap<(bool, &str, Measure), usize> = BTreeMap::new();
         for parameter in parameters.into_iter().flatten() {
+            if parameter.parameter_id == TYPE_NAME && row.type_name.is_some() {
+                continue;
+            }
             let Some(caption) = parameter.name.as_deref().filter(|name| !name.is_empty()) else {
                 unnamed.insert(parameter.parameter_id);
                 continue;
             };
             let (cell, measure) = parameter_cell(parameter, unit);
             if cell != Cell::Empty {
+                let of_type = parameter.level == ParameterLevel::Type;
+                let nth = met.entry((of_type, caption, measure)).or_default();
                 let number = kind.columns.number(Key::Parameter {
-                    of_type: parameter.level == ParameterLevel::Type,
+                    of_type,
                     caption,
-                    id: parameter.parameter_id,
+                    nth: *nth,
                     measure,
                 });
+                *nth += 1;
                 row.values.entry(number).or_insert(cell);
             }
         }
         kind.rows.push(row);
     }
     kinds
+}
+
+/// What the layers of a wall, floor or roof are made of, each material once.
+fn layers(model: &IfcModel, set: usize) -> Option<String> {
+    let mut names: Vec<&str> = Vec::new();
+    for layer in &model.material_layer_sets.get(set)?.layers {
+        let name = model.materials.get(layer.material_index?)?.name.as_str();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    (!names.is_empty()).then(|| names.join("; "))
 }
 
 /// The text of a set's property, where it has one that isn't empty.
@@ -392,6 +426,7 @@ enum Fixed {
     RoomNumber,
     RoomName,
     RoomKind,
+    RoomArea,
     Family,
     Type,
     Name,
@@ -400,11 +435,12 @@ enum Fixed {
 }
 
 impl Fixed {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Id,
         Self::RoomNumber,
         Self::RoomName,
         Self::RoomKind,
+        Self::RoomArea,
         Self::Family,
         Self::Type,
         Self::Name,
@@ -418,6 +454,7 @@ impl Fixed {
             Self::RoomNumber => "Number",
             Self::RoomName => "Room name",
             Self::RoomKind => "Kind",
+            Self::RoomArea => "Area",
             Self::Family => "Family",
             Self::Type => "Type",
             Self::Name => "Name",
@@ -426,9 +463,20 @@ impl Fixed {
         }
     }
 
-    fn cell(self, row: &Row<'_>) -> Cell {
+    fn measure(self) -> Measure {
+        match self {
+            Self::RoomArea => Measure::Area,
+            _ => Measure::Plain,
+        }
+    }
+
+    fn cell(self, row: &Row<'_>, unit: LengthUnit) -> Cell {
         let text = match self {
             Self::Id => return row.id.map_or(Cell::Empty, Cell::Integer),
+            Self::RoomArea => {
+                let area = row.room_square_feet;
+                return area.map_or(Cell::Empty, |area| from_feet(area, 2, unit));
+            }
             Self::RoomNumber => row.room_number,
             Self::RoomName => row.room_name,
             Self::RoomKind => row.room_kind,
@@ -452,11 +500,26 @@ fn sheet(name: &str, columns: &Columns<'_>, rows: &[Row<'_>], unit: LengthUnit) 
     {
         fixed.retain(|column| *column != Fixed::Name);
     }
-    fixed.retain(|column| rows.iter().any(|row| column.cell(row) != Cell::Empty));
+    // A room's name in the export is `Room-ElementId`.
+    if rows
+        .iter()
+        .any(|row| row.room_number.is_some() || row.room_name.is_some())
+    {
+        fixed.retain(|column| *column != Fixed::Name);
+    }
+    fixed.retain(|column| rows.iter().any(|row| column.cell(row, unit) != Cell::Empty));
     // The ElementId and what the element is called stay in view.
     let frozen_columns = fixed
         .iter()
-        .take_while(|column| !matches!(column, Fixed::RoomKind | Fixed::Level | Fixed::Material))
+        .take_while(|column| {
+            let more = [
+                Fixed::RoomKind,
+                Fixed::RoomArea,
+                Fixed::Level,
+                Fixed::Material,
+            ];
+            !more.contains(column)
+        })
         .take(3)
         .count();
 
@@ -478,31 +541,24 @@ fn sheet(name: &str, columns: &Columns<'_>, rows: &[Row<'_>], unit: LengthUnit) 
         Key::Parameter {
             of_type,
             caption,
-            id,
+            nth,
             ..
-        } => (1 + u8::from(*of_type), caption.to_lowercase(), *id, *number),
+        } => (
+            1 + u8::from(*of_type),
+            caption.to_lowercase(),
+            *nth,
+            *number,
+        ),
         Key::Property(..) => (3, String::new(), 0, *number),
     });
 
-    let of_elements: BTreeSet<&str> = brought
-        .iter()
-        .filter_map(|(_, key)| match key {
-            Key::Parameter {
-                of_type: false,
-                caption,
-                ..
-            } => Some(*caption),
-            _ => None,
-        })
-        .collect();
     let mut all: Vec<Column> = fixed
         .iter()
         .map(|column| Column {
-            heading: column.heading().into(),
-            format: if *column == Fixed::Id {
-                Format::Id
-            } else {
-                Format::General
+            heading: format!("{}{}", column.heading(), suffix(column.measure(), unit)),
+            format: match column {
+                Fixed::Id => Format::Id,
+                other => format_of(other.measure()),
             },
         })
         .collect();
@@ -515,16 +571,19 @@ fn sheet(name: &str, columns: &Columns<'_>, rows: &[Row<'_>], unit: LengthUnit) 
             } => ((*caption).to_string(), *measure),
         };
         heading.push_str(&suffix(measure, unit));
-        match key {
-            Key::Parameter {
-                of_type: true,
-                caption,
-                ..
-            } if of_elements.contains(caption) => heading.push_str(" (type)"),
-            Key::Property(..) if taken.contains(&heading.to_lowercase()) => {
-                heading.push_str(" (IFC)");
+        // A parameter often repeats a quantity or a parameter of the type. A
+        // second one of the same caption gets its number from the writer.
+        if taken.contains(&heading.to_lowercase()) {
+            match key {
+                Key::Parameter {
+                    of_type: true,
+                    nth: 0,
+                    ..
+                } => heading.push_str(" (type)"),
+                Key::Parameter { nth: 0, .. } => heading.push_str(" (parameter)"),
+                Key::Property(..) => heading.push_str(" (IFC)"),
+                _ => {}
             }
-            _ => {}
         }
         taken.insert(heading.to_lowercase());
         all.push(Column {
@@ -546,7 +605,11 @@ fn sheet(name: &str, columns: &Columns<'_>, rows: &[Row<'_>], unit: LengthUnit) 
                     let value = row.values.get(number);
                     value.cloned().unwrap_or_default()
                 });
-                fixed.iter().map(|c| c.cell(row)).chain(values).collect()
+                fixed
+                    .iter()
+                    .map(|c| c.cell(row, unit))
+                    .chain(values)
+                    .collect()
             })
             .collect(),
     }
@@ -773,7 +836,9 @@ fn parameter_cell(parameter: &ElementParameter, unit: LengthUnit) -> (Cell, Meas
             let plain = spec
                 .rsplit(':')
                 .next()
-                .is_some_and(|name| name.split('-').next() == Some("number"));
+                .is_some_and(|name| name.split('-').next() == Some("number"))
+                || builtin_parameter_names::lookup(parameter.parameter_id)
+                    .is_some_and(|name| name.kind == BuiltIn::Number);
             let measure = if plain {
                 Measure::Plain
             } else {
