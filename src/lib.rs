@@ -105,6 +105,7 @@
 //! - [`geometry`]: points and curves, and the recovery of element geometry from the typed views
 //! - [`level_bind`]: fail-closed binding of Levels to building storeys
 //! - [`ifc`]: IFC4, glTF, plan SVG and CSV export, with diagnostics
+//! - [`workbook`]: the model as an Excel workbook, a sheet for each kind of element
 //! - [`capability`]: the capability manifest built from `docs/support-matrix.json`
 //! - [`corpus`]: cross-version comparison behind `rvt-corpus`
 //! - [`writer`]: byte-preserving copy and stream-level patching
@@ -204,6 +205,7 @@ pub mod streams;
 pub mod transmission_data;
 mod vector_math;
 pub mod walker;
+pub mod workbook;
 pub mod writer;
 
 #[cfg(feature = "unstable-research")]
