@@ -772,6 +772,23 @@ impl<'a> Cursor<'a> {
         self.items += 1;
         match modifier {
             1..=3 if f.base == 14 => self.pointer::<BUILD>(modifier == 3),
+            // `0e 04` (`VarParam::m_pSubst`, Revit 2015 to 2017): every instance
+            // read is a null token, which the owning and the external layout
+            // write alike (RE-323 §5, #2618). A token that is not 0 has no
+            // measured layout and is refused.
+            4 if f.base == 14 => {
+                let offset = self.pos;
+                let token = self.u32()?;
+                ensure!(
+                    token == 0,
+                    "native modifier 4 pointer {token} has no measured layout"
+                );
+                Ok(if BUILD {
+                    Fv::pointer_value(token, None, offset)
+                } else {
+                    Fv::Null
+                })
+            }
             0x60 if f.base == 8 => {
                 let n = self.u32()? as usize;
                 ensure!(n <= 1_000_000, "native string unit budget exceeded");
