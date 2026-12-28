@@ -6159,8 +6159,20 @@ pub const INSTANCE_ORIENTED_BODY_SOURCE: &str = "partition_family_instance_orien
 /// 3024608 (0.082) to Revit's `Length` within 0.0003 ft (0.3306 against 0.3309,
 /// #1193), and 6 at 0.015, 0.028 and 0.039 keep RE-226's extent along the
 /// model axis their own Z lies on. Those 6 solve to the same half-extents, but
-/// nothing here checks a solve that close to singular (#1193).
+/// nothing in this general path checks a solve that close to singular (#1193).
 const ORIENTED_BOX_MIN_DET: f64 = 0.05;
+
+/// Below this, `|det|` of a curtain mullion's own axes leaves its box
+/// undetermined by the record box for the model-axis fallback (RE-106,
+/// RE-226, #1193). The BIM4LCA concrete and timber office as-built exports
+/// have 9 and 8 mullions still without a box at 0.05, with `|det|` from
+/// 0.00555 to 0.04854 and from 0.01139 to 0.04854. At 0.001 they solve to
+/// positive finite half-extents. That box feeds the kept-end inference that
+/// adds Revit's `NetSurfaceArea` where it was missing (#1798). Only
+/// `mullion_box` uses this floor; every other `oriented_box` caller, including
+/// the box-based span and volume path and body emission, keeps
+/// `ORIENTED_BOX_MIN_DET`.
+pub(crate) const MULLION_ORIENTED_BOX_MIN_DET: f64 = 0.001;
 
 /// The half-extents along `axes` (X, Y and Z, each in model coordinates) of
 /// the box whose axis-aligned box is `size` (RE-106): the box centred on the
@@ -6171,11 +6183,27 @@ pub(crate) fn oriented_box(
     axes: [[f64; 3]; 3],
     size: [f64; 3],
 ) -> Option<([[f64; 3]; 3], [f64; 3])> {
+    oriented_box_with_min_det(axes, size, ORIENTED_BOX_MIN_DET)
+}
+
+/// [`oriented_box`] with its determinant floor given by the caller. A
+/// `min_det` that is not finite and positive returns `None`, so a caller
+/// cannot disable the guard by mistake. All other refusals are unchanged:
+/// a non-finite determinant or one below `min_det`, a non-finite axis
+/// component, or a half-extent that is not finite and positive.
+pub(crate) fn oriented_box_with_min_det(
+    axes: [[f64; 3]; 3],
+    size: [f64; 3],
+    min_det: f64,
+) -> Option<([[f64; 3]; 3], [f64; 3])> {
+    if !min_det.is_finite() || min_det <= 0.0 {
+        return None;
+    }
     let m = |row: usize, col: usize| axes[col][row].abs();
     let det = m(0, 0) * (m(1, 1) * m(2, 2) - m(1, 2) * m(2, 1))
         - m(0, 1) * (m(1, 0) * m(2, 2) - m(1, 2) * m(2, 0))
         + m(0, 2) * (m(1, 0) * m(2, 1) - m(1, 1) * m(2, 0));
-    if !det.is_finite() || det.abs() < ORIENTED_BOX_MIN_DET {
+    if !det.is_finite() || det.abs() < min_det {
         return None;
     }
     let h = size.map(|s| s / 2.0);

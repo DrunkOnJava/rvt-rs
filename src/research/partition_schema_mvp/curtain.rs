@@ -1,6 +1,7 @@
 //! Curtain walls, grids, mullions and panels.
 
 use super::*;
+use crate::ifc::export_content::{MULLION_ORIENTED_BOX_MIN_DET, oriented_box_with_min_det};
 use crate::le_bytes;
 
 const MODEL_AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -25,7 +26,8 @@ fn mullion_box(element: &DecodedElement, kind: u64) -> Option<MullionBox> {
         odd: false,
     };
     if let Some(axes) = curtain_axes_from_fields(&element.fields) {
-        return Some(match crate::ifc::export_content::oriented_box(axes, size) {
+        let solved = oriented_box_with_min_det(axes, size, MULLION_ORIENTED_BOX_MIN_DET);
+        return Some(match solved {
             Some((axes, half)) => MullionBox {
                 axes,
                 half,
