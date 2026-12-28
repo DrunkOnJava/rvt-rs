@@ -102,6 +102,9 @@ pub struct ElementParameters {
     /// Instance parameters a family instance holds no value for, whose
     /// type holds the family's default, counted for each element listed.
     pub instance_parameters_without_value: usize,
+    /// The elements that such a slot is of, or whose type it is of: a family
+    /// parameter that they don't list may have a value.
+    pub unresolved: BTreeSet<u64>,
 }
 
 impl ElementParameters {
@@ -449,7 +452,11 @@ fn read_selected(
         };
         let mut values = record.own.clone();
         result.unresolved_family_slots += record.unresolved_slots;
-        if let Some(symbol) = record.master_symbol.and_then(|id| records.get(&id)) {
+        let symbol = record.master_symbol.and_then(|id| records.get(&id));
+        if record.unresolved_slots + symbol.map_or(0, |symbol| symbol.unresolved_slots) > 0 {
+            result.unresolved.insert(element_id);
+        }
+        if let Some(symbol) = symbol {
             result.unresolved_family_slots += symbol.unresolved_slots;
             let held: BTreeSet<i64> = values.iter().map(|value| value.parameter_id).collect();
             for value in &symbol.own {

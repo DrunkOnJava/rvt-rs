@@ -38,6 +38,8 @@ pub struct Schedules {
     /// Each level's elevation in feet, by its ElementId. Rows sorted by level
     /// go by elevation, not by name.
     pub elevations: BTreeMap<i64, f64>,
+    /// The area scheme of each area, by its ElementId.
+    pub area_schemes: BTreeMap<u64, i64>,
 }
 
 /// Whether a phase filter shows an element, by the element's status in the
@@ -58,6 +60,8 @@ pub struct Schedule {
     pub category: i64,
     pub phase: Option<i64>,
     pub phase_filter: Option<i64>,
+    /// The area scheme whose areas it lists.
+    pub area_scheme: Option<i64>,
     /// Whether each element has a row. If not, elements that are alike in
     /// every field it is sorted by share one.
     pub itemized: bool,
@@ -205,7 +209,6 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
             "m_famId",
             "m_pParamValueSetElementId",
             "m_paramSet",
-            "m_oTableData",
             "m_SectionData",
             "m_index",
             "m_tableCells",
@@ -229,6 +232,7 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
             "m_grandTotalTitle",
             "m_titleBlockInstId",
             "m_familyId",
+            "m_areaSchemeId",
             "m_headerSet",
             "m_headerIds",
             "m_fieldIds",
@@ -254,6 +258,7 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
         ]),
         "PhaseFilterElem" => Some(&["m_id", "m_phaseStatusPresentation"]),
         "Level" => Some(&["m_id", "m_origin"]),
+        "RoomElem" => Some(&["m_id", "m_areaSchemeId"]),
         _ => None,
     }
 }
@@ -262,7 +267,7 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
 /// included. Read on Revit 2015 to 2027.
 pub fn read(file: &mut RevitFile) -> Result<Schedules> {
     let options = Options {
-        selected_classes: ["DBViewSchedule", "PhaseFilterElem", "Level"]
+        selected_classes: ["DBViewSchedule", "PhaseFilterElem", "Level", "RoomElem"]
             .map(String::from)
             .into(),
         releases: NATIVE_RELEASES,
@@ -272,6 +277,7 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
     let mut schedules = BTreeMap::new();
     let mut phase_filters = BTreeMap::new();
     let mut elevations = BTreeMap::new();
+    let mut area_schemes = BTreeMap::new();
     extract_graphs(file, &options, |record| {
         let Some(graph) = &record.graph else {
             return Ok(());
@@ -281,6 +287,10 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
             Some("DBViewSchedule") => agree(&mut schedules, id, schedule(graph)),
             Some("PhaseFilterElem") => agree(&mut phase_filters, id, phase_filter(graph)),
             Some("Level") => agree(&mut elevations, id, elevation(graph)),
+            Some("RoomElem") => {
+                let scheme = Object { graph, at: 0 }.id("m_areaSchemeId");
+                agree(&mut area_schemes, id, scheme.filter(|id| *id >= 0));
+            }
             _ => {}
         }
         Ok(())
@@ -292,6 +302,10 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
             .collect(),
         phase_filters: known(phase_filters),
         elevations: known(elevations),
+        area_schemes: area_schemes
+            .into_iter()
+            .filter_map(|(id, scheme)| Some((id, scheme?)))
+            .collect(),
     })
 }
 
@@ -454,6 +468,7 @@ fn schedule(graph: &ObjectGraph) -> Option<Schedule> {
         category: schema.id("m_categoryId")?,
         phase: named(VIEW_PHASE),
         phase_filter: named(VIEW_PHASE_FILTER),
+        area_scheme: schema.id("m_areaSchemeId").filter(|id| *id >= 0),
         itemized: schema.get("m_bInstanceSchedule")?.as_bool()?,
         fields,
         filters: filters.into_iter().map(filter).collect::<Option<_>>()?,
@@ -559,10 +574,12 @@ fn sort(object: Object<'_>) -> Option<Sort> {
 
 /// The cells of the table's body: the section after the title's.
 fn rows(root: Object<'_>) -> Option<Vec<Vec<Cell>>> {
-    let sections = root
-        .follow(root.get("m_oTableData")?)?
-        .list("m_SectionData")?;
-    let body = sections
+    let graph = root.graph;
+    let table = (0..graph.objects.len())
+        .find(|at| graph.objects[*at].class_name == "ScheduleData")
+        .map(|at| Object { graph, at })?;
+    let body = table
+        .list("m_SectionData")?
         .into_iter()
         .find(|section| section.get("m_index").and_then(Fv::as_i64) == Some(1))?;
     let rows = body.list("m_tableCells")?;

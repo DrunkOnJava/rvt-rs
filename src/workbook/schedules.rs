@@ -11,28 +11,27 @@
 //! what they are checked against. It fills a cell only where the element's
 //! value isn't read and the row can't be another element's.
 
+use super::sheets::is_plain_number;
 use super::{Cell, Column, Format, Sheet};
 use crate::RevitFile;
 use crate::ifc::schedule_csv::LengthUnit;
-use crate::native_element_parameters::{ElementParameter, ElementParameters};
-use crate::native_phases::PhaseFilter;
+use crate::native_element_parameters::{ElementParameter, ElementParameters, ParameterLevel};
 use crate::native_project_units::{ProjectUnits, unversioned};
 use crate::native_schedules::{
     self, Apart, Cell as Drawn, Field, Filter, FilterValue, Rule, Schedule, Schedules, Sort, Source,
 };
+use crate::partition_area_records::OST_AREAS;
 use crate::partition_element_records::{
-    OST_ROOMS, PartitionElementRecord, scan_category_records_multi,
+    OST_MEP_SPACES, OST_ROOMS, PartitionElementRecord, scan_category_records_multi,
 };
 use crate::{elem_table, partition_element_records_2023};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
-const OST_AREAS: i64 = -2_003_200;
-const OST_MEP_SPACES: i64 = -2_003_600;
 const OST_REVISIONS: i64 = -2_006_070;
 const FAMILY_AND_TYPE: i64 = -1_002_052;
 const FAMILY: i64 = -1_002_051;
+const TYPE: i64 = -1_002_050;
 
 /// Built-in texts that are saved only where they were given one: an element
 /// without one has none. Any other built-in parameter that an element's
@@ -47,6 +46,7 @@ const GIVEN: [i64; 22] = [
 /// how many of it make one of the SI unit.
 struct Unit {
     id: &'static str,
+    /// The first one is what a heading gets.
     signs: &'static [&'static str],
     measures: &'static str,
     in_si: f64,
@@ -67,8 +67,6 @@ const fn unit(
 }
 
 const FOOT: f64 = 0.3048;
-
-/// The first sign is the one a heading gets.
 const UNITS: [Unit; 20] = [
     unit("millimeters", &["mm"], "m", 1e3),
     unit("centimeters", &["cm"], "m", 1e2),
@@ -102,6 +100,9 @@ const UNITS: [Unit; 20] = [
     unit("degrees", &["°"], "rad", 180.0 / std::f64::consts::PI),
 ];
 
+/// The family and the type of elements, by ElementId.
+pub(super) type Names<'a> = BTreeMap<u64, (&'a str, &'a str)>;
+
 /// What the workbook says of one schedule.
 pub(super) enum Outcome {
     Written(Sheet),
@@ -114,7 +115,11 @@ pub(super) struct Saved {
     schedules: Schedules,
     /// Every placed element of a category that a schedule lists.
     members: BTreeMap<i64, BTreeSet<u64>>,
-    phases: Arc<PhaseFilter>,
+    /// The project's phases in their order.
+    phases: Vec<i64>,
+    /// The phases that each element was created and demolished in.
+    phased: BTreeMap<u64, (i64, i64)>,
+    room_phases: BTreeMap<u64, i64>,
     units: Option<ProjectUnits>,
 }
 
@@ -158,10 +163,17 @@ impl Saved {
                 of.insert(record.element_id.into());
             }
         }
+        let phases = file.memoised_phase_filter();
         Ok(Self {
             schedules,
             members,
-            phases: file.memoised_phase_filter(),
+            phases: phases.order.clone(),
+            phased: phases
+                .phased
+                .iter()
+                .map(|(id, created, demolished)| (*id, (*created, *demolished)))
+                .collect(),
+            room_phases: phases.room_phases.clone(),
             units: file.project_units().as_ref().clone().ok().flatten(),
         })
     }
@@ -171,8 +183,14 @@ impl Saved {
         self.members.values().flatten().copied()
     }
 
-    /// Every schedule by its name, with its sheet or why it has none.
-    pub(super) fn outcomes(&self, values: &ElementParameters, unit: LengthUnit) -> Vec<Outcome> {
+    /// Every schedule by its name, with its sheet or why it has none. `names`
+    /// has the elements of the export.
+    pub(super) fn outcomes(
+        &self,
+        values: &ElementParameters,
+        names: &Names<'_>,
+        unit: LengthUnit,
+    ) -> Vec<Outcome> {
         let mut schedules: Vec<&Schedule> = self.schedules.schedules.values().collect();
         schedules.sort_by(|a, b| natural(&a.name, &b.name));
         schedules
@@ -182,6 +200,7 @@ impl Saved {
                     saved: self,
                     schedule,
                     values,
+                    names,
                     unit,
                 };
                 match table.sheet() {
@@ -196,6 +215,16 @@ impl Saved {
     }
 }
 
+/// What a number is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Of {
+    /// A quantity, in this SI unit.
+    Si(&'static str),
+    Plain,
+    /// A quantity as Revit saves it, in a unit that isn't known here.
+    Internal,
+}
+
 /// What an element has for a field.
 #[derive(Debug, Clone, PartialEq)]
 enum Value {
@@ -204,8 +233,7 @@ enum Value {
     Text(String),
     Integer(i64),
     Flag(bool),
-    /// With the SI unit it is in, or as Revit saves it.
-    Number(f64, Option<&'static str>),
+    Number(f64, Of),
     /// A level's name and elevation.
     Level(String, f64),
 }
@@ -241,13 +269,12 @@ impl Value {
     /// can't be told.
     fn says(&self, shown: &str) -> Option<bool> {
         match self {
-            Self::Unread => None,
+            // A flag is "Yes" in the language of the file.
+            Self::Unread | Self::Flag(_) => None,
             Self::Empty => Some(shown.is_empty()),
             Self::Text(text) | Self::Level(text, _) => Some(text == shown),
-            // "Yes" in the language of the file.
-            Self::Flag(_) => None,
-            Self::Integer(value) => number_says(*value as f64, None, shown),
-            Self::Number(value, measures) => number_says(*value, *measures, shown),
+            Self::Integer(value) => number_says(*value as f64, Of::Plain, shown),
+            Self::Number(value, of) => number_says(*value, *of, shown),
         }
     }
 }
@@ -271,15 +298,26 @@ impl<'a> Shown<'a> {
             .find(|(_, c)| !matches!(c, '0'..='9' | '.' | ',' | '-' | '+'))
             .map_or(text.len(), |(at, _)| at);
         let (digits, sign) = text.split_at(end);
-        // A comma or a point may part thousands or decimals.
+        // A comma or a point may part thousands or decimals. Thousands have
+        // three digits after each mark, and don't begin with a zero.
         let mut readings = Vec::new();
         let mut places = 0;
         for (thousands, decimal) in [(',', '.'), ('.', ',')] {
+            let whole = digits.split(decimal).next().unwrap_or_default();
+            let mut parts = whole.trim_start_matches(['-', '+']).split(thousands);
+            let first = parts.next().unwrap_or_default();
+            let rest: Vec<&str> = parts.collect();
+            let begins = !first.is_empty() && first.len() <= 3 && !first.starts_with('0');
+            if !rest.is_empty() && !(begins && rest.iter().all(|part| part.len() == 3)) {
+                continue;
+            }
             let plain = digits.replace(thousands, "").replace(decimal, ".");
             if let Ok(value) = plain.parse::<f64>() {
                 let after = plain.split_once('.').map_or(0, |(_, after)| after.len());
                 places = places.max(after);
-                readings.push(value);
+                if !readings.contains(&value) {
+                    readings.push(value);
+                }
             }
         }
         (!readings.is_empty()).then(|| Self {
@@ -287,6 +325,14 @@ impl<'a> Shown<'a> {
             within: 0.5001 * 0.1f64.powi(i32::try_from(places).unwrap_or(9)),
             sign: sign.trim(),
         })
+    }
+
+    /// The one number that it can only mean.
+    fn certain(&self) -> Option<f64> {
+        match self.readings.as_slice() {
+            [value] => Some(*value),
+            _ => None,
+        }
     }
 }
 
@@ -321,24 +367,26 @@ fn feet_and_inches(text: &str) -> Option<Shown<'_>> {
     })
 }
 
-/// Whether `shown` is `value`, which is in the SI unit `measures`.
-fn number_says(value: f64, measures: Option<&str>, shown: &str) -> Option<bool> {
-    let shown = Shown::read(shown)?;
+/// Whether a text says the same as a number.
+fn number_says(value: f64, of: Of, text: &str) -> Option<bool> {
+    let shown = Shown::read(text)?;
     let near = |value: f64| {
         let mut readings = shown.readings.iter();
         readings.any(|reading| (reading - value).abs() <= shown.within)
     };
-    let Some(measures) = measures else {
-        // Without a unit a number is itself. With one, its factor isn't known.
-        return shown.sign.is_empty().then(|| near(value));
-    };
-    let mut units = UNITS
-        .iter()
-        .filter(|unit| unit.measures == measures)
-        .filter(|unit| shown.sign.is_empty() || unit.signs.contains(&shown.sign))
-        .peekable();
-    units.peek()?;
-    Some(units.any(|unit| near(value * unit.in_si)))
+    match of {
+        Of::Plain => shown.sign.is_empty().then(|| near(value)),
+        Of::Internal => None,
+        Of::Si(measures) => {
+            let mut units = UNITS
+                .iter()
+                .filter(|unit| unit.measures == measures)
+                .filter(|unit| shown.sign.is_empty() || unit.signs.contains(&shown.sign))
+                .peekable();
+            units.peek()?;
+            Some(units.any(|unit| near(value * unit.in_si)))
+        }
+    }
 }
 
 /// Text by its letters, and numbers in it by their value: `W8x10` before
@@ -370,6 +418,9 @@ fn natural(a: &str, b: &str) -> Ordering {
     a.len().cmp(&b.len())
 }
 
+/// Each element's values of the fields that a schedule is sorted by.
+type Keys = BTreeMap<u64, Vec<Value>>;
+
 /// A row that the definition gives.
 enum Row {
     /// One element, or several that share a row.
@@ -386,6 +437,7 @@ struct Table<'a> {
     saved: &'a Saved,
     schedule: &'a Schedule,
     values: &'a ElementParameters,
+    names: &'a Names<'a>,
     unit: LengthUnit,
 }
 
@@ -407,17 +459,16 @@ impl Table<'_> {
         if drawn.is_empty() {
             return Err("Revit saved no rows to check it against".into());
         }
-        let members = self.members()?;
+        let mut members = self.members()?;
         let keys = self.keys(&members)?;
-        let mut order: Vec<u64> = members;
-        order.sort_by(|a, b| self.compare(&keys, *a, *b).then_with(|| a.cmp(b)));
+        members.sort_by(|a, b| self.compare(&keys, *a, *b).then_with(|| a.cmp(b)));
         let mut rows = Vec::new();
-        self.group(&order, 0, &keys, &mut rows);
+        self.group(&members, 0, &keys, &mut rows);
         if schedule.grand_total.is_some() {
-            rows.push(Row::Total(order.clone()));
+            rows.push(Row::Total(members));
         }
-        self.check(&rows, drawn)?;
-        Ok(self.write(&rows, drawn, &keys))
+        let agreeing = self.check(&rows, drawn)?;
+        Ok(self.write(&rows, drawn, &keys, agreeing))
     }
 
     fn field(&self, id: i64) -> Result<&Field, String> {
@@ -432,21 +483,28 @@ impl Table<'_> {
         let Some(all) = self.saved.members.get(&self.schedule.category) else {
             return Err("its elements aren't read".into());
         };
+        let schemes = &self.saved.schedules.area_schemes;
+        let in_scheme = |id: &u64| match &self.schedule.area_scheme {
+            Some(scheme) => schemes.get(id) == Some(scheme),
+            None => true,
+        };
         let mut members: Vec<u64> = all
             .iter()
             .copied()
-            .filter(|id| self.in_phase(*id))
+            .filter(|id| in_scheme(id) && self.in_phase(*id))
             .collect();
         for filter in &self.schedule.filters {
             let field = self.field(filter.field)?;
             let mut kept = Vec::with_capacity(members.len());
             for id in members {
-                let passes = passes(self.raw(id, field), &self.value(id, field), filter)
-                    .ok_or_else(|| {
-                        format!("it is filtered by {}, which isn't read", field.heading)
-                    })?;
-                if passes {
-                    kept.push(id);
+                let passes = passes(self.raw(id, field), &self.value(id, field), filter);
+                match passes {
+                    Some(true) => kept.push(id),
+                    Some(false) => {}
+                    None => {
+                        let field = &field.heading;
+                        return Err(format!("it is filtered by {field}, which isn't read"));
+                    }
                 }
             }
             members = kept;
@@ -456,28 +514,26 @@ impl Table<'_> {
 
     /// Whether the schedule's phase and phase filter show an element.
     fn in_phase(&self, id: u64) -> bool {
-        let phases = &self.saved.phases;
+        let saved = self.saved;
         let Some(phase) = self.schedule.phase else {
             return true;
         };
         match self.schedule.category {
             OST_AREAS => return true,
             OST_ROOMS | OST_MEP_SPACES => {
-                return phases.room_phases.get(&id).is_none_or(|of| *of == phase);
+                return saved.room_phases.get(&id).is_none_or(|of| *of == phase);
             }
             _ => {}
         }
-        let filter = self
-            .schedule
-            .phase_filter
-            .and_then(|filter| self.saved.schedules.phase_filters.get(&filter));
-        let at = |phase: i64| phases.order.iter().position(|of| *of == phase);
-        let own = phases.phased.binary_search_by_key(&id, |(id, ..)| *id);
-        let (Some(filter), Some(now), Ok(own)) = (filter, at(phase), own) else {
+        let filter = self.schedule.phase_filter;
+        let filter = filter.and_then(|filter| saved.schedules.phase_filters.get(&filter));
+        let at = |phase: i64| saved.phases.iter().position(|of| *of == phase);
+        let (Some(filter), Some(now), Some((created, demolished))) =
+            (filter, at(phase), saved.phased.get(&id))
+        else {
             return true;
         };
-        let (_, created, demolished) = phases.phased[own];
-        let (Some(created), demolished) = (at(created), at(demolished)) else {
+        let (Some(created), demolished) = (at(*created), at(*demolished)) else {
             return true;
         };
         let gone_now = demolished == Some(now);
@@ -496,14 +552,13 @@ impl Table<'_> {
         own.find(|own| own.parameter_id == field.parameter_id)
     }
 
+    /// What `id` has for `field`.
     fn value(&self, id: u64, field: &Field) -> Value {
         if !matches!(field.source, Source::Element | Source::Type) {
             return Value::Unread;
         }
         let Some(own) = self.raw(id, field) else {
-            let none = self.values.elements.contains_key(&id)
-                && (field.parameter_id > 0 || GIVEN.contains(&field.parameter_id));
-            return if none { Value::Empty } else { Value::Unread };
+            return self.missing(id, field);
         };
         let value = &own.value;
         if let Some(flag) = value.as_bool() {
@@ -540,14 +595,42 @@ impl Table<'_> {
             return value.as_i64().map_or(Value::Unread, Value::Integer);
         }
         match (own.si_value, own.si_unit, value.as_f64()) {
-            (Some(si), Some(unit), _) => Value::Number(si, Some(unit)),
-            (_, _, Some(saved)) => Value::Number(saved, None),
+            (Some(si), Some(unit), _) => Value::Number(si, Of::Si(unit)),
+            (_, _, Some(saved)) if is_plain_number(own) => Value::Number(saved, Of::Plain),
+            (_, _, Some(saved)) => Value::Number(saved, Of::Internal),
             _ => Value::Unread,
         }
     }
 
-    /// Each element's values of the fields that the schedule is sorted by.
-    fn keys(&self, members: &[u64]) -> Result<BTreeMap<u64, Vec<Value>>, String> {
+    /// What an element has that doesn't list the parameter: nothing, but only
+    /// where a value would have been read if there were one.
+    fn missing(&self, id: u64, field: &Field) -> Value {
+        if let Some((family, name)) = self.names.get(&id) {
+            match field.parameter_id {
+                FAMILY => return Value::Text((*family).into()),
+                TYPE => return Value::Text((*name).into()),
+                FAMILY_AND_TYPE => return Value::Text(format!("{family}: {name}")),
+                _ => {}
+            }
+        }
+        let Some(all) = self.values.elements.get(&id) else {
+            return Value::Unread;
+        };
+        let of_type = |own: &ElementParameter| own.level == ParameterLevel::Type;
+        let read = field.source == Source::Element || all.iter().any(of_type);
+        let listed = if field.parameter_id > 0 {
+            !self.values.unresolved.contains(&id)
+        } else {
+            GIVEN.contains(&field.parameter_id)
+        };
+        if read && listed {
+            Value::Empty
+        } else {
+            Value::Unread
+        }
+    }
+
+    fn keys(&self, members: &[u64]) -> Result<Keys, String> {
         let mut keys = BTreeMap::new();
         for id in members {
             let mut key = Vec::with_capacity(self.schedule.sorts.len());
@@ -555,10 +638,8 @@ impl Table<'_> {
                 let field = self.field(sort.field)?;
                 let value = self.value(*id, field);
                 if value == Value::Unread {
-                    return Err(format!(
-                        "it is sorted by {}, which isn't read",
-                        field.heading
-                    ));
+                    let field = &field.heading;
+                    return Err(format!("it is sorted by {field}, which isn't read"));
                 }
                 key.push(value);
             }
@@ -567,7 +648,7 @@ impl Table<'_> {
         Ok(keys)
     }
 
-    fn compare(&self, keys: &BTreeMap<u64, Vec<Value>>, a: u64, b: u64) -> Ordering {
+    fn compare(&self, keys: &Keys, a: u64, b: u64) -> Ordering {
         let sorts = self.schedule.sorts.iter();
         let pairs = keys[&a].iter().zip(&keys[&b]).zip(sorts);
         pairs
@@ -584,13 +665,7 @@ impl Table<'_> {
     }
 
     /// The rows of `members`, which are alike in the first `depth` fields.
-    fn group(
-        &self,
-        members: &[u64],
-        depth: usize,
-        keys: &BTreeMap<u64, Vec<Value>>,
-        rows: &mut Vec<Row>,
-    ) {
+    fn group(&self, members: &[u64], depth: usize, keys: &Keys, rows: &mut Vec<Row>) {
         let Some(sort) = self.schedule.sorts.get(depth) else {
             if self.schedule.itemized {
                 rows.extend(members.iter().map(|id| Row::Elements(vec![*id])));
@@ -620,30 +695,38 @@ impl Table<'_> {
         self.schedule.fields.iter().filter(|field| !field.hidden)
     }
 
-    /// The value of a field for all elements of a row together.
+    /// The value of a field for all elements of a row together, or `None`
+    /// where they differ.
     fn shared(&self, members: &[u64], field: &Field) -> Option<Value> {
         if field.source == Source::Count {
             return Some(Value::Integer(i64::try_from(members.len()).ok()?));
         }
-        let mut values = members.iter().map(|id| self.value(*id, field));
-        let first = values.next()?;
-        if members.len() > 1 && field.totals {
-            let Value::Number(mut sum, unit) = first else {
-                return Some(Value::Unread);
-            };
-            for value in values {
-                let Value::Number(value, _) = value else {
-                    return Some(Value::Unread);
-                };
-                sum += value;
-            }
-            return Some(Value::Number(sum, unit));
+        let values: Vec<Value> = members.iter().map(|id| self.value(*id, field)).collect();
+        let first = values.first()?;
+        if values.contains(&Value::Unread) {
+            return Some(Value::Unread);
         }
-        values.all(|value| value == first).then_some(first)
+        if values.len() > 1 && field.totals {
+            let mut sum = None;
+            for value in &values {
+                match (value, &mut sum) {
+                    (Value::Empty, _) => {}
+                    (Value::Number(value, of), None) => sum = Some((*value, *of)),
+                    (Value::Number(value, of), Some((sum, all))) if of == all => *sum += value,
+                    _ => return Some(Value::Unread),
+                }
+            }
+            return Some(sum.map_or(Value::Empty, |(sum, of)| Value::Number(sum, of)));
+        }
+        values
+            .iter()
+            .all(|value| value == first)
+            .then(|| first.clone())
     }
 
-    /// Whether the rows are those that Revit drew.
-    fn check(&self, rows: &[Row], drawn: &[Vec<Drawn>]) -> Result<(), String> {
+    /// How many texts of Revit's table say the same as the rows, where they
+    /// are its rows and no text says something else.
+    fn check(&self, rows: &[Row], drawn: &[Vec<Drawn>]) -> Result<usize, String> {
         if rows.len() != drawn.len() {
             return Err(format!(
                 "it comes out with {} rows, and Revit's table has {}",
@@ -651,98 +734,98 @@ impl Table<'_> {
                 drawn.len()
             ));
         }
-        let differs = |at: usize| {
-            Err(format!(
-                "row {} of its table comes out unlike the one that Revit saved",
-                at + 1
-            ))
-        };
+        let mut agreeing = 0;
         for (at, (row, cells)) in rows.iter().zip(drawn).enumerate() {
-            let of_elements = cells
-                .iter()
-                .any(|cell| matches!(cell, Drawn::Editable | Drawn::Computed(_)));
-            let texts: Vec<&str> = cells
-                .iter()
-                .map(|cell| match cell {
-                    Drawn::Text(text) | Drawn::Computed(text) => text.as_str(),
-                    _ => "",
-                })
-                .collect();
-            let line = |title: Option<String>, members: &[u64]| {
-                let first = texts.first().copied().unwrap_or_default();
-                if title.is_some_and(|title| title != first) {
-                    return false;
+            match self.row_agrees(row, cells) {
+                Some(texts) => agreeing += texts,
+                None => {
+                    return Err(format!(
+                        "row {} comes out unlike the one that Revit saved",
+                        at + 1
+                    ));
                 }
-                self.shown_fields()
-                    .zip(&texts)
-                    .skip(1)
-                    .all(|(field, text)| {
-                        let adds = field.totals || field.source == Source::Count;
-                        if text.is_empty() || !adds {
-                            return true;
-                        }
-                        let total = match self.shared(members, field) {
-                            // One element has nothing to add up.
-                            Some(value) => value,
-                            None => Value::Unread,
-                        };
-                        total.says(text) != Some(false)
-                    })
-            };
-            let agrees = match row {
-                Row::Elements(members) => {
-                    of_elements
-                        && self.shown_fields().zip(cells).all(|(field, cell)| {
-                            let Drawn::Computed(text) = cell else {
-                                return true;
-                            };
-                            match self.shared(members, field) {
-                                Some(value) => text.is_empty() || value.says(text) != Some(false),
-                                // Several elements that differ: Revit says so or nothing.
-                                None => text.is_empty() || text.starts_with('<'),
-                            }
-                        })
-                }
-                Row::Header(name) => {
-                    !of_elements
-                        && match name {
-                            Value::Empty => texts.iter().all(|text| text.is_empty()),
-                            name => name.says(texts.first().unwrap_or(&"")) != Some(false),
-                        }
-                }
-                Row::Footer(name, sort, members) => {
-                    let title = match (sort.footer_title, sort.footer_count, name) {
-                        (false, false, _) => Some(None),
-                        (false, true, _) => Some(Some(members.len().to_string())),
-                        (true, count, Value::Text(name) | Value::Level(name, _)) => {
-                            Some(Some(if count {
-                                format!("{name}: {}", members.len())
-                            } else {
-                                name.clone()
-                            }))
-                        }
-                        // How a number or an empty name is written isn't known.
-                        _ => Some(None),
-                    };
-                    !of_elements && line(title.flatten(), members)
-                }
-                Row::Total(members) => {
-                    let total = self.schedule.grand_total.as_ref();
-                    let title = total.and_then(|total| match (&total.title, total.count) {
-                        (Some(title), true) => Some(format!("{title}: {}", members.len())),
-                        (Some(title), false) => Some(title.clone()),
-                        (None, true) => Some(members.len().to_string()),
-                        (None, false) => None,
-                    });
-                    !of_elements && line(title, members)
-                }
-                Row::Blank => !of_elements && texts.iter().all(|text| text.is_empty()),
-            };
-            if !agrees {
-                return differs(at);
             }
         }
-        Ok(())
+        Ok(agreeing)
+    }
+
+    /// How many texts of a drawn row say the same as `row`, or `None` where
+    /// one says something else or it is another kind of row.
+    fn row_agrees(&self, row: &Row, cells: &[Drawn]) -> Option<usize> {
+        let of_elements = cells
+            .iter()
+            .any(|cell| matches!(cell, Drawn::Editable | Drawn::Computed(_)));
+        let texts: Vec<&str> = cells
+            .iter()
+            .map(|cell| match cell {
+                Drawn::Text(text) | Drawn::Computed(text) => text.as_str(),
+                _ => "",
+            })
+            .collect();
+        let first = texts.first().copied().unwrap_or_default();
+        // What can't be told counts for nothing, and against nothing.
+        let one = |says: Option<bool>| match says {
+            Some(true) => Some(1),
+            Some(false) => None,
+            None => Some(0),
+        };
+        let totals = |title: Option<String>, members: &[u64]| {
+            let mut agreeing = one(title.map(|title| title == first))?;
+            for (field, text) in self.shown_fields().zip(&texts).skip(1) {
+                if !text.is_empty() && (field.totals || field.source == Source::Count) {
+                    let total = self.shared(members, field);
+                    agreeing += one(total.and_then(|total| total.says(text)))?;
+                }
+            }
+            Some(agreeing)
+        };
+        let count = |members: &[u64]| members.len().to_string();
+        match row {
+            Row::Elements(members) if of_elements => {
+                let mut agreeing = 0;
+                for (field, cell) in self.shown_fields().zip(cells) {
+                    let Drawn::Computed(text) = cell else {
+                        continue;
+                    };
+                    if !text.is_empty() {
+                        agreeing += match self.shared(members, field) {
+                            Some(value) => one(value.says(text))?,
+                            // Elements that differ: Revit says so.
+                            None => one(Some(text.starts_with('<')))?,
+                        };
+                    }
+                }
+                Some(agreeing)
+            }
+            _ if of_elements => None,
+            Row::Elements(_) => None,
+            Row::Blank | Row::Header(Value::Empty) => {
+                texts.iter().all(|text| text.is_empty()).then_some(0)
+            }
+            Row::Header(name) => one(name.says(first)),
+            Row::Footer(name, sort, members) => {
+                let title = match (sort.footer_title, sort.footer_count, name) {
+                    (false, true, _) => Some(count(members)),
+                    (true, true, Value::Text(name) | Value::Level(name, _)) => {
+                        Some(format!("{name}: {}", count(members)))
+                    }
+                    (true, false, Value::Text(name) | Value::Level(name, _)) => Some(name.clone()),
+                    // How a number or an empty name is written isn't known.
+                    _ => None,
+                };
+                totals(title, members)
+            }
+            Row::Total(members) => {
+                let total = self.schedule.grand_total.as_ref()?;
+                let title = match (&total.title, total.count) {
+                    (Some(title), true) => Some(format!("{title}: {}", count(members))),
+                    (Some(title), false) => Some(title.clone()),
+                    (None, true) => Some(count(members)),
+                    (None, false) => None,
+                };
+                totals(title, members)
+            }
+        }
     }
 
     /// The unit that a column shows numbers of `measures` in, and its places.
@@ -753,11 +836,8 @@ impl Table<'_> {
             "m3" => "autodesk.spec.aec:volume",
             _ => "autodesk.spec.aec:angle",
         };
-        let project = self
-            .saved
-            .units
-            .as_ref()
-            .and_then(|units| units.unit_of(spec));
+        let project = self.saved.units.as_ref();
+        let project = project.and_then(|units| units.unit_of(spec));
         let named = match &field.format {
             Some(format) => Some((format.unit.as_str(), Some(format.accuracy))),
             None => project.map(|unit| (unit.unit.as_str(), unit.accuracy)),
@@ -775,33 +855,22 @@ impl Table<'_> {
                 return (unit, places);
             }
         }
-        // Before Revit 2021 the unit isn't named, but the cells may show it.
+        // Before Revit 2021 no unit is named, but the cells may show it.
         let shown = texts.iter().find_map(|text| {
-            let shown = Shown::read(text).filter(|shown| !shown.sign.is_empty())?;
+            let shown = Shown::read(text)?;
             known.clone().find(|unit| unit.signs.contains(&shown.sign))
         });
         let feet = self.unit == LengthUnit::Feet;
-        let fallback = known.find(|unit| match unit.id {
+        let usual = known.find(|unit| match unit.id {
             "feet" | "squareFeet" | "cubicFeet" => feet,
             "meters" | "squareMeters" | "cubicMeters" => !feet,
             "degrees" => true,
             _ => false,
         });
-        (shown.or(fallback).unwrap_or(&UNITS[3]), 3)
+        (shown.or(usual).unwrap_or(&UNITS[3]), 3)
     }
 
-    fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &BTreeMap<u64, Vec<Value>>) -> Sheet {
-        // Rows of elements only: lines between them would be in the way of
-        // sorting and filtering. What a line names becomes a column.
-        let mut above: Vec<(usize, &Field)> = Vec::new();
-        for (depth, sort) in self.schedule.sorts.iter().enumerate() {
-            if let Ok(field) = self.field(sort.field) {
-                if field.hidden && (sort.header || sort.footer_title) {
-                    above.push((depth, field));
-                }
-            }
-        }
-        let shown: Vec<&Field> = self.shown_fields().collect();
+    fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &Keys, agreeing: usize) -> Sheet {
         let of_elements: Vec<(&[u64], &[Drawn])> = rows
             .iter()
             .zip(drawn)
@@ -811,7 +880,7 @@ impl Table<'_> {
             })
             .collect();
         // A row is one element's for certain where no other has its key.
-        let mut alone: Vec<bool> = vec![true; of_elements.len()];
+        let mut alone = vec![true; of_elements.len()];
         if self.schedule.itemized {
             for at in 1..of_elements.len() {
                 let (a, b) = (of_elements[at - 1].0[0], of_elements[at].0[0]);
@@ -825,14 +894,22 @@ impl Table<'_> {
         let mut columns = Vec::new();
         let mut cells: Vec<Vec<Cell>> = vec![Vec::new(); of_elements.len()];
         let mut unread = Vec::new();
-        for (depth, field) in &above {
-            let values = of_elements
-                .iter()
-                .map(|(members, _)| (Some(keys[&members[0]][*depth].clone()), None))
-                .collect();
-            self.column(field, values, &mut columns, &mut cells);
+        // The sheet has the rows of elements only: lines between them would
+        // be in the way of sorting and filtering. What they name becomes a
+        // column, where it isn't one already.
+        for (depth, sort) in self.schedule.sorts.iter().enumerate() {
+            let Ok(field) = self.field(sort.field) else {
+                continue;
+            };
+            if field.hidden && (sort.header || sort.footer_title) {
+                let values = of_elements
+                    .iter()
+                    .map(|(members, _)| (Some(keys[&members[0]][depth].clone()), None))
+                    .collect();
+                self.column(field, values, &mut columns, &mut cells);
+            }
         }
-        for (at, field) in shown.iter().enumerate() {
+        for (at, field) in self.shown_fields().enumerate() {
             let values: Vec<(Option<Value>, Option<&str>)> = of_elements
                 .iter()
                 .zip(&alone)
@@ -846,18 +923,36 @@ impl Table<'_> {
                     (self.shared(members, field), text)
                 })
                 .collect();
-            let none = |(value, text): &(Option<Value>, Option<&str>)| {
-                *value == Some(Value::Unread) && text.is_none()
-            };
-            if !values.is_empty() && values.iter().all(none) {
+            let first = columns.len();
+            let read = values
+                .iter()
+                .any(|(value, _)| *value != Some(Value::Unread));
+            self.column(field, values, &mut columns, &mut cells);
+            let filled = |row: &Vec<Cell>| row.get(first).is_some_and(|cell| *cell != Cell::Empty);
+            if !read && !cells.iter().any(filled) {
                 unread.push(field.heading.as_str());
             }
-            self.column(field, values, &mut columns, &mut cells);
         }
-        let mut notes = vec![match self.schedule.itemized {
-            true => "A schedule of the project, one row for each element.".to_string(),
-            false => "A schedule of the project. Elements that are alike share a row.".to_string(),
-        }];
+        let mut notes = vec![
+            if self.schedule.itemized {
+                "A schedule saved in the project, with a row for each element.".to_string()
+            } else {
+                "A schedule saved in the project. Elements that are alike share a row, as in Revit."
+                    .to_string()
+            },
+            match agreeing {
+                0 => "It has as many rows as the table that Revit saved with it. That table has \
+                      no value to compare."
+                    .to_string(),
+                1 => "It has the rows of the table that Revit saved with it. The one value that \
+                      can be compared is the same."
+                    .to_string(),
+                some => format!(
+                    "It has the rows of the table that Revit saved with it. The {some} values \
+                     that can be compared are the same."
+                ),
+            },
+        ];
         if !unread.is_empty() {
             notes.push(format!(
                 "Not read, and so left empty: {}.",
@@ -883,38 +978,49 @@ impl Table<'_> {
         columns: &mut Vec<Column>,
         rows: &mut [Vec<Cell>],
     ) {
-        let measures = values.iter().find_map(|(value, _)| match value {
-            Some(Value::Number(_, Some(measures))) => Some(*measures),
+        let kind = values.iter().find_map(|(value, _)| match value {
+            Some(Value::Number(_, of)) => Some(*of),
             _ => None,
         });
         let texts: Vec<&str> = values.iter().filter_map(|(_, text)| *text).collect();
-        let unit = measures.map(|measures| self.unit_of(field, measures, &texts));
-        // A column with nothing but shown numbers of one unit is of numbers.
-        let sign = match unit {
-            Some((unit, _)) => unit.signs[0],
-            None => {
-                let mut signs = texts.iter().map(|text| Shown::read(text).map(|s| s.sign));
-                match signs.next().flatten() {
-                    Some(sign) if signs.all(|other| other == Some(sign)) => sign,
-                    _ => "",
-                }
-            }
+        let unit = match kind {
+            Some(Of::Si(measures)) => Some(self.unit_of(field, measures, &texts)),
+            _ => None,
         };
-        let of_numbers = texts.iter().all(|text| {
-            Shown::read(text).is_some_and(|shown| match unit {
-                Some((unit, _)) => shown.sign.is_empty() || unit.signs.contains(&shown.sign),
-                None => shown.sign == sign,
-            })
-        });
+        // The unit of all texts, where they are numbers of one unit.
+        let one_sign = || {
+            let sign = |text: &&str| {
+                let shown = Shown::read(text)?;
+                shown.certain().map(|_| shown.sign)
+            };
+            let mut signs = texts.iter().map(sign);
+            let first = signs.next()??;
+            signs.all(|sign| sign == Some(first)).then_some(first)
+        };
+        // Numbers in Revit's own unit say little. Its texts take their place
+        // where every number has one.
+        let has_text = |(value, text): &(Option<Value>, Option<&str>)| {
+            text.is_some() || !matches!(value, Some(Value::Number(..)))
+        };
+        let as_shown = match kind {
+            None => one_sign(),
+            Some(Of::Internal) if values.iter().all(has_text) => one_sign(),
+            _ => None,
+        };
+        let suffix = match (unit, as_shown, kind) {
+            (Some((unit, _)), ..) => unit.signs[0],
+            (None, Some("'"), _) => "ft",
+            (None, Some(sign), _) => sign,
+            (None, None, Some(Of::Internal)) => "Revit's own unit",
+            _ => "",
+        };
         let mut heading = field.groups.join(": ");
         if !heading.is_empty() {
             heading.push_str(": ");
         }
         heading.push_str(&field.heading);
-        let unitless = unit.is_none() && (!of_numbers || sign.is_empty());
-        if !unitless {
-            let sign = if sign == "'" { "ft" } else { sign };
-            heading.push_str(&format!(" ({sign})"));
+        if !suffix.is_empty() {
+            heading.push_str(&format!(" ({suffix})"));
         }
         columns.push(Column {
             heading,
@@ -923,26 +1029,34 @@ impl Table<'_> {
                 None => Format::General,
             },
         });
+        let number = |value: f64| Cell::Number((value * 1e9).round() / 1e9);
+        // What a text says, where the column is of what it says.
+        let said = |text: &str| match (unit, as_shown, kind) {
+            (Some((unit, _)), ..) => {
+                let shown = Shown::read(text)?;
+                let mut known = UNITS.iter().filter(|of| of.measures == unit.measures);
+                let of = known.find(|of| of.signs.contains(&shown.sign))?;
+                Some(number(shown.certain()? / of.in_si * unit.in_si))
+            }
+            (None, Some(_), _) => Some(number(Shown::read(text)?.certain()?)),
+            (None, None, None) => Some(Cell::Text(text.into())),
+            _ => None,
+        };
         for ((value, text), row) in values.into_iter().zip(rows) {
-            let cell = match value {
-                Some(Value::Unread) => match text {
-                    Some(text) if of_numbers => Shown::read(text)
-                        .and_then(|shown| shown.readings.first().copied())
-                        .map_or(Cell::Empty, Cell::Number),
-                    Some(text) => Cell::Text(text.into()),
-                    None => Cell::Empty,
-                },
+            row.push(match value {
+                Some(Value::Unread) => text.and_then(said).unwrap_or_default(),
+                Some(Value::Number(..)) if as_shown.is_some() => {
+                    text.and_then(said).unwrap_or_default()
+                }
+                Some(Value::Number(value, _)) => {
+                    number(value * unit.map_or(1.0, |(unit, _)| unit.in_si))
+                }
                 Some(Value::Empty) => Cell::Empty,
                 Some(Value::Text(text) | Value::Level(text, _)) => Cell::Text(text),
                 Some(Value::Integer(value)) => Cell::Integer(value),
                 Some(Value::Flag(value)) => Cell::Flag(value),
-                Some(Value::Number(value, _)) => {
-                    let value = value * unit.map_or(1.0, |(unit, _)| unit.in_si);
-                    Cell::Number((value * 1e9).round() / 1e9)
-                }
                 None => Cell::Text("<varies>".into()),
-            };
-            row.push(cell);
+            });
         }
     }
 }

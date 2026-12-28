@@ -196,7 +196,25 @@ pub(super) fn book(
     let mut sheets = vec![Sheet::default()];
     let mut overview = Vec::new();
     let mut left_out = Vec::new();
-    for outcome in schedules.outcomes(values, unit) {
+    let names = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                type_guid: Some(id),
+                property_set: Some(set),
+                ..
+            } => Some((
+                id.parse().ok()?,
+                (
+                    text_of(set, FAMILY_NAME_PROPERTY)?,
+                    text_of(set, TYPE_NAME_PROPERTY)?,
+                ),
+            )),
+            _ => None,
+        })
+        .collect();
+    for outcome in schedules.outcomes(values, &names, unit) {
         match outcome {
             Outcome::Written(sheet) => {
                 overview.push(vec![
@@ -861,15 +879,7 @@ fn parameter_cell(parameter: &ElementParameter, unit: LengthUnit) -> (Cell, Meas
         (Some("m3"), Some(si)) => (from_metres(si, 3, unit), Measure::Volume),
         (Some("rad"), Some(si)) => (number(si.to_degrees()), Measure::Angle),
         _ => {
-            let spec = parameter.spec_type_id.as_deref().unwrap_or_default();
-            // `autodesk.spec.aec:number-1.0.0`: a number and nothing more.
-            let plain = spec
-                .rsplit(':')
-                .next()
-                .is_some_and(|name| name.split('-').next() == Some("number"))
-                || builtin_parameter_names::lookup(parameter.parameter_id)
-                    .is_some_and(|name| name.kind == BuiltIn::Number);
-            let measure = if plain {
+            let measure = if is_plain_number(parameter) {
                 Measure::Plain
             } else {
                 Measure::Internal
@@ -877,6 +887,17 @@ fn parameter_cell(parameter: &ElementParameter, unit: LengthUnit) -> (Cell, Meas
             (number(saved), measure)
         }
     }
+}
+
+/// Whether a saved number has no unit. Any other is in one of Revit's own.
+pub(super) fn is_plain_number(parameter: &ElementParameter) -> bool {
+    let spec = parameter.spec_type_id.as_deref().unwrap_or_default();
+    // `autodesk.spec.aec:number-1.0.0`: a number and nothing more.
+    spec.rsplit(':')
+        .next()
+        .is_some_and(|name| name.split('-').next() == Some("number"))
+        || builtin_parameter_names::lookup(parameter.parameter_id)
+            .is_some_and(|name| name.kind == BuiltIn::Number)
 }
 
 /// `NetSideArea` as `Net side area`. Capitals that stand together stay so.
