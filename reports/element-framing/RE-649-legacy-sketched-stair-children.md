@@ -49,12 +49,13 @@ primitive. It converts raw symbol points by subtracting the stair's
 from the original stair, before the storey-split copies are attached; both
 copies inherit the same local geometry and receive their own placement.
 
-After the fix tag 172987's flights occupy local x `[-0.81252, 0.81250]` m and
-y `[-4.41250, 4.41250]` m; its landing uses the same section. They lie inside
-its body's local x `[-3.48302, -1.75802]` m, y `[4.34706, 13.17206]` m,
-z `[0, 3.8]` m. In world coordinates the original body and new children
-occupy x `[-0.8625, 0.8625]`, y `[-4.4125, 4.4125]`, z `[0, 3.8]` m; the
-storey copy is the same shape at z + 3.8 m. All 20 flights and all 10
+After the fix tag 172987's flights occupy local x `[-0.8125, 0.8125]` m and
+y `[-4.4125, 4.4125]` m; its landing uses the same x section and y
+`[-0.8125, 0.8375]` m. They lie inside its body's local x
+`[-0.8625, 0.8625]` m, y `[-4.4125, 4.4125]` m, z `[0, 3.8]` m. The
+original stair's body, flights and landing occupy world x
+`[1.75802, 3.48302]` m, y `[-13.172061, -4.347061]` m, z `[0, 3.8]` m;
+the storey copy has the same shape at z + 3.8 m. All 20 flights and all 10
 landings are inside their respective stair's world bounding box after the fix.
 Switchback stairs are included in that count.
 
