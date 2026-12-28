@@ -250,9 +250,10 @@ class RevitFile:
     ) -> bytes:
         """The decoded model as an Excel workbook (``.xlsx``).
 
-        An overview sheet, then a sheet for each kind of element the IFC
-        export writes, with every element's quantities and the parameters
-        saved on it and on its type. ``metric=None`` takes feet
+        An overview sheet, then the schedules saved in the project whose
+        rows are those of Revit's own table, then a sheet for each kind of
+        element the IFC export writes, with every element's quantities and
+        the parameters saved on it and on its type. ``metric=None`` takes feet
         where the project shows feet or inches and metres otherwise, ``True``
         writes metres and ``False`` feet. A value that was not
         read is an empty cell. ``phase`` is ``write_ifc``'s.

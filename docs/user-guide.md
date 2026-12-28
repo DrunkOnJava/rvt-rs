@@ -246,10 +246,13 @@ file to file. For a table with fixed columns, use the CSV below.
 a sheet of its own (RE-652). rvt-rs works out the rows from the schedule's own
 definition, its filters, its order and its phase, and compares them with the
 table that Revit saved with it. A schedule is written only where its rows are
-those of Revit's table and no value that Revit saved says something else. The
-overview names every other one, with what stood in the way: a field that isn't
-read, elements of a linked file, or no table to compare with. A sheet list is a
-schedule as well. The lines that Revit draws around groups are left out, so that the sheet can be sorted and
+those of Revit's table and no value that Revit saved says something else.
+Revit draws that table again only when the schedule is opened, so elements may
+have been added since. Then the rows have to agree without them, and the sheet
+has them and says how many they are. The overview names every other schedule,
+with what stood in the way: a field that isn't read, elements of a linked file,
+or no table to compare with. Sheet lists are schedules, too. The lines that
+Revit draws around groups are left out, so that a sheet can be sorted and
 filtered. What they name is a column.
 
 Without `--schedule`, an output whose name ends in `.xlsx` writes a workbook,

@@ -745,8 +745,10 @@ impl Table<'_> {
             let Some(target) = value.as_i64() else {
                 return Value::Unread;
             };
+            // Revit shows something here, such as `<By Category>` for a
+            // material or the level that an element's host is on.
             if target == -1 {
-                return Value::Empty;
+                return Value::Unread;
             }
             let Some(name) = own.target_name.clone() else {
                 return Value::Unread;
@@ -915,8 +917,9 @@ impl Table<'_> {
     /// What of Revit's table says the same as the rows of `members`. Revit
     /// draws the table again only when the schedule is opened, so elements
     /// that were added since aren't in it. They are the newest, those with
-    /// the highest ElementIds. Without them, the rows have to be those of the
-    /// table, and each has to have a text that says the same.
+    /// the highest ElementIds, and were made in other sessions than all the
+    /// rest. Without them, the rows have to be those of the table, and each
+    /// has to have a text that says the same.
     fn agreement(
         &self,
         members: &[u64],
@@ -927,11 +930,17 @@ impl Table<'_> {
             Ok(agreeing) => return Ok(agreeing),
             Err(why) => why,
         };
+        let sessions = &self.values.sessions;
         let mut newest = members.to_vec();
         newest.sort_unstable_by(|a, b| b.cmp(a));
         newest.truncate((members.len() / 10).clamp(1, MOST_ADDED));
+        let mut later: BTreeSet<Option<&u32>> = BTreeSet::from([None]);
         for (at, first) in newest.iter().enumerate() {
+            later.insert(sessions.get(first));
             let older: Vec<u64> = members.iter().copied().filter(|id| id < first).collect();
+            if older.iter().any(|id| later.contains(&sessions.get(id))) {
+                continue;
+            }
             let rows = self.rows(&older, keys);
             if rows.len() != drawn.len() {
                 continue;
@@ -1238,13 +1247,8 @@ impl Table<'_> {
         ];
         if agreeing.added > 0 {
             notes.push(match agreeing.added {
-                1 => "That is without the newest element, which was added after Revit last drew \
-                      the table."
-                    .to_string(),
-                added => format!(
-                    "That is without the {added} newest elements, which were added after Revit \
-                     last drew the table."
-                ),
+                1 => "The newest element isn't in that table.".to_string(),
+                added => format!("The {added} newest elements aren't in that table."),
             });
         }
         if !unread.is_empty() {

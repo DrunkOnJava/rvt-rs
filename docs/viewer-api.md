@@ -54,14 +54,15 @@ with `excel = true`, since most people open them in Excel.
 ## Excel workbook
 
 `workbookXlsx(bytes, model, options, limits)` returns the model as an Excel
-workbook (`.xlsx`; `rvt::workbook::workbook_lossy`): an overview sheet, then a
+workbook (`.xlsx`; `rvt::workbook::workbook_lossy`): an overview sheet, then the
+schedules saved in the project whose rows are those of Revit's own table, then a
 sheet for each kind of element the IFC export writes, one row per element with
 its ElementId, family, type, level and material, its quantities, the Revit
 parameters saved on it and on its type, and last the standard properties of the
 IFC export. Only what the file holds is written; cells the file does not answer are
 empty, and the overview says what was left out. `bytes` is the whole file and is
 opened for the call alone, under the limits the file was opened with, to read
-the saved parameters; `model` is the exported model as `scheduleCsv` takes it.
+the saved parameters and schedules; `model` is the exported model as `scheduleCsv` takes it.
 `options` is `null` or `{ unit?: "m" | "ft", title?: string }`: `unit` puts
 lengths in that unit (areas and volumes in its square and cube), otherwise feet
 where the project shows feet or inches and metres where it doesn't or that isn't
