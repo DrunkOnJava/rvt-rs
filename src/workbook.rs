@@ -1,7 +1,9 @@
 //! The model as an Excel workbook (`.xlsx`).
 //!
 //! An overview first, then a sheet for each kind of element the IFC export
-//! writes: rooms, walls, doors and so on. A sheet has one row per element,
+//! writes: rooms, walls, doors and so on. Before those come the schedules
+//! that the project's author saved in it, where their rows are those of
+//! Revit's own table (RE-652). A sheet of a kind has one row per element,
 //! with its ElementId, family, type, level and material, its quantities, the
 //! Revit parameters saved on it and on its type, and last the standard
 //! properties of the IFC export.

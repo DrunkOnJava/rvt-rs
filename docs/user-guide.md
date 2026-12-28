@@ -242,6 +242,16 @@ The browser viewer has the same workbook under **Schedule**, made in the tab.
 The columns are the parameters a file happens to have, so they differ from
 file to file. For a table with fixed columns, use the CSV below.
 
+**The schedules saved in the project** come right after the overview, each on
+a sheet of its own (RE-652). rvt-rs works out the rows from the schedule's own
+definition, its filters, its order and its phase, and compares them with the
+table that Revit saved with it. A schedule is written only where its rows are
+those of Revit's table and no value that Revit saved says something else. The
+overview names every other one, with what stood in the way: a field that isn't
+read, elements of a linked file, or no table to compare with. The lines that
+Revit draws around groups are left out, so that the sheet can be sorted and
+filtered. What they name is a column.
+
 Without `--schedule`, an output whose name ends in `.xlsx` writes a workbook,
 and any other output writes the elements as CSV. Naming `--schedule elements`
 or `--schedule rooms` with an `.xlsx` output is an error that says to pass
