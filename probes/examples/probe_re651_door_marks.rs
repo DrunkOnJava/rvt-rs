@@ -21,7 +21,7 @@
 use anyhow::Result;
 use rvt::RevitFile;
 use rvt::research::graph_value::Fv;
-use rvt::research::native_document::{Options, extract};
+use rvt::research::native_document::{NATIVE_RELEASES, Options, extract};
 
 /// The built-in parameter Mark.
 const MARK: i64 = -1_001_203;
@@ -42,6 +42,7 @@ fn main() -> Result<()> {
 fn doors(file: &mut RevitFile, list: bool) -> Result<()> {
     let options = Options {
         selected_classes: ["FamilyInstance".to_string()].into(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     let (mut numbered, mut empty, mut both, mut agree) = (0, 0, 0, 0);
