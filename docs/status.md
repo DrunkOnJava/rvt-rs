@@ -2661,6 +2661,17 @@ among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
 
+**RE-653 (2026-12-27)** reads the levels of walls, columns and beams as parameters: a wall's Base and Top Constraint,
+a column's Base and Top Level with their offsets, and the Reference Level of a beam that names one. They equal Revit's
+on all 964 walls, 282 columns and 8 beams of its exports with property sets
+(`reports/element-framing/RE-653-levels-of-walls-columns-and-beams.md`).
+
+**RE-652 (2026-12-27)** reads the schedules saved in a project, for the Excel workbook. Each one's rows are worked
+out from its definition and held against the table that Revit saved with it. It gets a sheet only where they agree,
+and the overview names the others with the reason. Schedules of views, levels and grids, material takeoffs, key
+schedules and those with elements of linked files are left out
+(`reports/element-framing/RE-652-saved-schedules.md`).
+
 **RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
 (#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,
 signage and the parts of bridges. A project with one family of each of the 61 that take one was made

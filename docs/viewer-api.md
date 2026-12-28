@@ -51,6 +51,27 @@ writes, each on the storey it puts it on, so a piece the export folds into
 another element's body has no row. The viewer's Schedule panel downloads both
 with `excel = true`, since most people open them in Excel.
 
+## Excel workbook
+
+`workbookXlsx(bytes, model, options, limits)` returns the model as an Excel
+workbook (`.xlsx`; `rvt::workbook::workbook_lossy`): an overview sheet, then the
+schedules saved in the project whose rows are those of Revit's own table, then a
+sheet for each kind of element the IFC export writes, one row per element with
+its ElementId, family, type, level and material, its quantities, the Revit
+parameters saved on it and on its type, and last the standard properties of the
+IFC export. Only what the file holds is written; cells the file does not answer are
+empty, and the overview says what was left out. `bytes` is the whole file and is
+opened for the call alone, under the limits the file was opened with, to read
+the saved parameters and schedules; `model` is the exported model as `scheduleCsv` takes it.
+`options` is `null` or `{ unit?: "m" | "ft", title?: string }`: `unit` puts
+lengths in that unit (areas and volumes in its square and cube), otherwise feet
+where the project shows feet or inches and metres where it doesn't or that isn't
+read (Revit 2020 and earlier), and `title` heads the overview, otherwise the project's name. A
+file whose saved parameters cannot be read still gives a workbook, without them
+and with the overview saying so. The viewer's Schedule panel offers it as
+"Download Excel workbook" and writes `<file stem>.xlsx` from a worker of its own
+(`viewer/src/workbook-worker.ts`), with the overview headed by the file's name.
+
 ## Scene graph
 
 ```rust
@@ -693,6 +714,7 @@ describing the error.
 | `quickSummary` | `bytes` | `Summary` | Release, build, PartAtom and the stream inventory, read without decoding the model |
 | `fileMetadata` | `bytes` | `FileMetadata` | Document identity (release, worksharing, last save, GUID, save counter), from the two identity streams only |
 | `scheduleCsv` | `model`, `kind: string`, `metric: boolean`, `excel: boolean` | `string` | The element (`kind` `"elements"`: the elements the IFC export writes, each on the storey it puts it on) or room (`"rooms"`) schedule as CSV, the columns of the [user guide](user-guide.md#get-a-schedule-into-excel) |
+| `workbookXlsx` | `bytes`, `model`, `options: { unit?: "m" \| "ft", title?: string }` or `null`, `limits: { largeModel?, maxStreamBytes?, maxInflateBytes? }` or `null` | `Uint8Array` | The model as an Excel workbook (`.xlsx`): an overview, then a sheet for each kind of element the IFC export writes, with each element's quantities and the saved parameters read from `bytes` (`rvt::workbook::workbook_lossy`); see [Excel workbook](#excel-workbook). Opens `bytes` for the call alone, under the limits the file was opened with, and keeps nothing of them |
 | `buildSceneGraph` | `model` | scene tree | The model's scene graph |
 | `distinctIfcTypes` | `scene` | `string[]` | The IFC types in a scene, for the layer toggles |
 | `elementInfoPanel` | `model`, `entity_index: number` | info panel | What the info panel shows for one element, on the storey the IFC export puts it in |

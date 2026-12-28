@@ -216,8 +216,58 @@ user name everywhere it appears (Revit names a local copy
 
 ## Get A Schedule Into Excel
 
-`rvt-schedule` writes the elements the IFC export writes, or the rooms, as a
-CSV file that Excel, Google Sheets and LibreOffice open directly:
+`rvt-schedule` writes the model as an Excel workbook (`.xlsx`): an overview
+sheet first, then a sheet for each kind of element the IFC export writes,
+such as walls, doors and rooms.
+
+```bash
+rvt-schedule model.rvt -o model.xlsx             # the model as a workbook
+rvt-schedule model.rvt --schedule workbook       # model.xlsx next to the model
+rvt-schedule model.rvt --schedule workbook --metric -o model.xlsx
+rvt-schedule model.rvt --schedule workbook --feet -o model.xlsx
+rvt-schedule model.rvt --schedule workbook -o -  # the workbook bytes to stdout
+```
+
+Each sheet has one row per element, storey by storey: its Revit ElementId,
+family, type, level and material, its quantities, the Revit parameters saved
+on it and on its type, and last the standard properties of the IFC export. A
+room has its number and name first. Only what the file holds is written: a
+value that was not read is an empty cell, never a guess, and the overview says
+what was left out. Numbers are numbers, in the unit the column heading names,
+such as `Net side area (m²)`, so they add up and sort. Text from the file is
+written as text, so a spreadsheet does not run a cell that begins with `=`.
+
+The browser viewer has the same workbook under **Schedule**, made in the tab.
+
+The columns are the parameters a file happens to have, so they differ from
+file to file. For a table with fixed columns, use the CSV below.
+
+**The schedules saved in the project** come right after the overview, each on
+a sheet of its own (RE-652). rvt-rs works out the rows from the schedule's own
+definition, its filters, its order and its phase, and compares them with the
+table that Revit saved with it. A schedule is written only where its rows are
+those of Revit's table and no value that Revit saved says something else.
+Revit draws that table again only when the schedule is opened, so elements may
+have been added since. Then the rows have to agree without them, and the sheet
+has them and says how many they are. The overview names every other schedule,
+with what stood in the way: a field that isn't read, elements of a linked file,
+or no table to compare with. Sheet lists are schedules, too. The lines that
+Revit draws around groups are left out, so that a sheet can be sorted and
+filtered. What they name is a column.
+
+Without `--schedule`, an output whose name ends in `.xlsx` writes a workbook,
+and any other output writes the elements as CSV. Naming `--schedule elements`
+or `--schedule rooms` with an `.xlsx` output is an error that says to pass
+`--schedule workbook` instead. `--metric` writes lengths in metres and
+`--feet` in feet; the two cannot be given together. For the workbook, neither
+flag means feet where the project shows lengths in feet or inches, and metres
+otherwise. That is read from Revit 2021 on, so an older file gets metres
+unless you say `--feet`. `--excel` is about the CSV's byte-order mark and
+does nothing to a workbook. `--phase` chooses the phase for either, and
+`-o -` writes either to standard output. Neither overwrites the input file:
+`rvt-schedule` refuses that.
+
+Or a CSV file that Excel, Google Sheets and LibreOffice open directly:
 
 ```bash
 rvt-schedule model.rvt                          # model.elements.csv next to the model
@@ -249,10 +299,10 @@ is not the area of a room. The room schedule lists every `IfcSpace` the export
 writes, Areas, Revit Spaces and family instances written as spaces among the
 rooms, and its last column, `space_kind`, says which each is.
 
-The columns, in order. Lengths are in feet; with `--metric` they are in
-metres and `_ft` in a column's name becomes `_m`. A later release may add
-columns after these, but will not rename, drop or reorder one without
-calling it a breaking change.
+The columns, in order. Lengths are in feet, the default (`--feet` writes the
+same); with `--metric` they are in metres and `_ft` in a column's name
+becomes `_m`. A later release may add columns after these, but will not
+rename, drop or reorder one without calling it a breaking change.
 
 <!-- element-columns -->
 | Column | What it holds |
