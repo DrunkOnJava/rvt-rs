@@ -670,7 +670,6 @@ pub(super) fn name_ground_surfaces(
     let saved_by = rf
         .basic_file_info()
         .map_or(revit_version, |info| info.version);
-
     let is_ground = |element: &DecodedElement| element.class == "TopographySurface";
     let candidates: BTreeSet<u64> = products
         .iter()
@@ -697,7 +696,6 @@ pub(super) fn name_ground_surfaces(
         let mut before = candidates.range(..ground);
         before.all(|id| surfaces.contains_key(id))
     });
-
     let mut unread = Vec::new();
     products.retain_mut(|element| {
         if !is_ground(element) {
