@@ -332,7 +332,7 @@ fn flights_from_graph(graph: &crate::native_parameters::ObjectGraph) -> Option<V
             let dx = array.first()?.as_f64()?;
             let dy = array.get(1)?.as_f64()?;
             let length = (dx * dx + dy * dy).sqrt();
-            (length > 1e-6).then(|| [dx / length, dy / length, 0.0])
+            (length > 1e-6).then_some([dx / length, dy / length, 0.0])
         })?;
         // The rise is the typical step between consecutive tread origins.
         let mut steps: Vec<f64> = origins
