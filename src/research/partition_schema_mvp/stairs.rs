@@ -772,6 +772,9 @@ pub(super) fn attach_railing_lengths(
                 },
             ));
         }
+        if !crate::native_stairs::STAIR_RAILING_REVIT_VERSIONS.contains(&revit_version) {
+            continue;
+        }
         let stair = records
             .stairs
             .get(&id)

@@ -451,6 +451,8 @@ pub fn recover_partition_schema_mvp(
         // --- A railing's type's top rail height (#1158), read from the type's
         // native record as on 2024 saves (RE-231) ---
         attach_railing_heights(rf, revit_version, &mut out.products);
+        // --- A railing's Length, which its symbol stores (RE-637) ---
+        attach_railing_lengths(rf, revit_version, &mut out.products);
         // --- A wall foundation's material, which its type names (RE-547) ---
         attach_foundation_materials(rf, &mut out.products);
         // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
@@ -894,7 +896,7 @@ pub fn recover_partition_schema_mvp(
     // --- Railings' heights (RE-231) ---
     attach_railing_heights(rf, revit_version, &mut out.products);
     rf.report_recovery_section(39, RECOVERY_SECTIONS);
-    // --- Stair railings' Length (RE-254) ---
+    // --- Railings' Length (RE-637), and the stairs they belong to ---
     attach_railing_lengths(rf, revit_version, &mut out.products);
     rf.report_recovery_section(40, RECOVERY_SECTIONS);
     // --- Each element's type Function (RE-158) ---

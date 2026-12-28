@@ -774,8 +774,8 @@ pub const WALL_END_JOINS_FIELDS: [&str; 2] = ["m_wall_end_joins_start", "m_wall_
 /// (RE-231).
 pub const RAILING_HEIGHT_FIELD: &str = "m_railing_height";
 
-/// Field holding a stair railing's `Length`, its path along its stair,
-/// feet (RE-254).
+/// Field holding a railing's `Length`, its path's length in 3D as its symbol
+/// stores it, feet (RE-637).
 pub const RAILING_LENGTH_FIELD: &str = "m_railing_length";
 
 /// Field recording that [`FAMILY_NAME_FIELD`] is a system family's name
