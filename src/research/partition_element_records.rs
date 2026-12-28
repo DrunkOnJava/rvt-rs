@@ -1913,7 +1913,8 @@ pub fn unread_category(category: i64) -> Option<&'static str> {
 #[derive(Debug, Default)]
 pub struct InstancesNotWritten {
     /// Those of the [`RECOVERED_CATEGORIES`] whose bounding box has no volume
-    /// ([`PartitionElementRecord::has_volume`]). Revit's export leaves them out, too (#309).
+    /// ([`PartitionElementRecord::has_volume`]). Revit's export leaves them out, too (#309). A flat
+    /// surface of the ground is none of them: it is written (RE-643).
     pub volumeless: Vec<LeftOutElement>,
     /// Those of the [`UNREAD_CATEGORIES`] that have a volume.
     pub unread: Vec<LeftOutElement>,
