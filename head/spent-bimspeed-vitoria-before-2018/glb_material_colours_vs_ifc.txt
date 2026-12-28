@@ -1,0 +1,6 @@
+13 ('IfcBuildingElementProxy', 'name =', 'colour =')
+114 ('IfcColumn', 'name =', 'colour =')
+2 ('IfcDoor', 'name =', 'colour =')
+2 ('IfcWindow', 'name =', 'colour =')
+330 ('revit', 'no colour')
+exit 0

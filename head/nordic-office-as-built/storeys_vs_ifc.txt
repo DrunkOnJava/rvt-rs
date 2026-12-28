@@ -1,0 +1,13 @@
+12667 elements, 440 not on a storey
+    144  IfcSanitaryTerminal
+     98  IfcFurniture
+     60  IfcWasteTerminal
+     51  IfcElectricAppliance
+     43  IfcLightFixture
+     40  IfcFireSuppressionTerminal
+      2  IfcBuildingElementProxy
+      1  IfcFlowTerminal
+      1  IfcAirTerminal
+against Revit's export:
+  12667  same storey as Revit's
+exit 0

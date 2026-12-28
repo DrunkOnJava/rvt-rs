@@ -1,0 +1,3 @@
+854 elements in both files, 116 spaces
+     854  in none, as in Revit's
+exit 0

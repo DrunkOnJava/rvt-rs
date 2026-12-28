@@ -1,0 +1,14 @@
+    461  layer names: Revit's, in Revit's order
+    460  layer sets written
+      1  positions compared
+    459  positions not comparable
+    460  set name = Revit's Family:Type
+  layer spans within 0.001 ft of Revit's: 1 of 1
+  layer spans within 0.01 ft of Revit's: 1 of 1
+  layer spans within 0.1 ft of Revit's: 1 of 1
+  worst [(0.0, '22756', 'IfcSlab')]
+  whole layer sets within 0.001 ft of Revit's: 460 of 460
+  whole layer sets within 0.01 ft of Revit's: 460 of 460
+  whole layer sets within 0.1 ft of Revit's: 460 of 460
+  worst [(0.0, '59373', 'IfcWall'), (0.0, '60254', 'IfcWall'), (0.0, '61135', 'IfcWall'), (0.0, '62016', 'IfcWall'), (0.0, '62897', 'IfcWall')]
+exit 0

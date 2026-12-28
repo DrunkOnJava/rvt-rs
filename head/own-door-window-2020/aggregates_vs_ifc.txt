@@ -1,0 +1,3 @@
+      2  IfcDoor: neither aggregates
+      2  IfcWindow: neither aggregates
+exit 0

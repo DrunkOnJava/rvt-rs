@@ -1,0 +1,18 @@
+IfcOpenShell cannot mesh: RuntimeError: No suitable IfcRepresentation found
+      1  IfcOpenShell cannot mesh Revit's element
+      1  layer count: Revit's export names no layers
+   1023  layer names: Revit's, in Revit's order
+      1  layer sets whose count differs from Revit's
+    496  layer sets written
+    228  positions compared
+    267  positions not comparable
+    496  set name = Revit's Family:Type
+  layer spans within 0.001 ft of Revit's: 226 of 228
+  layer spans within 0.01 ft of Revit's: 226 of 228
+  layer spans within 0.1 ft of Revit's: 228 of 228
+  worst [(0.0, '1538867', 'IfcWall'), (0.0, '1534703', 'IfcWall'), (0.0, '1675229', 'IfcWall'), (0.0656, '1407283', 'IfcSlab'), (0.0656, '1683955', 'IfcSlab')]
+  whole layer sets within 0.001 ft of Revit's: 495 of 495
+  whole layer sets within 0.01 ft of Revit's: 495 of 495
+  whole layer sets within 0.1 ft of Revit's: 495 of 495
+  worst [(0.0, '1567990', 'IfcStair'), (0.0, '1567905', 'IfcStair'), (0.0, '2180853', 'IfcWall'), (0.0, '1567962', 'IfcStair'), (0.0, '1863740', 'IfcStair')]
+exit 0

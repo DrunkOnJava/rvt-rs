@@ -1,0 +1,20 @@
+straight and angled walls in both: 355; both ends within 0.001 ft: 347
+BodySource | start (Revit's joins there) | end (Revit's joins there) | walls; short/long = rvt-rs's wall shorter/longer there
+    222  partition_wall_centreline_layer_joins | start ok [free] | end ok [free]
+    102  partition_element_record_join_trimmed | start ok [free] | end ok [free]
+     18  partition_wall_centreline | start ok [free] | end ok [free]
+      5  saved_graphics_mesh | start ok [free] | end ok [free]
+      3  partition_wall_centreline_layer_joins | start ok [free] | end short [free]
+      3  partition_wall_centreline_layer_joins | start long [free] | end ok [free]
+      1  saved_graphics_mesh | start short [free] | end short [free]
+      1  partition_wall_centreline_layer_joins | start short [free] | end ok [free]
+the 8 walls with an end off by more than 0.001 ft, largest first (tag, BodySource, type, start and end shortfall ft, Revit's joins at start, at end, walls meeting its path):
+  1424094 saved_graphics_mesh 'US-1' start +1.1745 end +1.1745 start[] end[] path 0
+  1346686 partition_wall_centreline_layer_joins 'US-1' start +0.0000 end +1.1745 start[] end[] path 0
+  2305875 partition_wall_centreline_layer_joins 'US-1' start -1.1745 end -0.0000 start[] end[] path 0
+  1675229 partition_wall_centreline_layer_joins 'US-3.Hissi' start -0.0000 end +1.0171 start[] end[] path 0
+  1734877 partition_wall_centreline_layer_joins 'VS-3' start +0.9383 end -0.0000 start[] end[] path 0
+  1566551 partition_wall_centreline_layer_joins 'VS-5' start -0.8891 end +0.0000 start[] end[] path 0
+  1346777 partition_wall_centreline_layer_joins 'US-1' start +0.0000 end +0.4774 start[] end[] path 0
+  1445919 partition_wall_centreline_layer_joins 'VS-6' start -0.0427 end -0.0000 start[] end[] path 0
+exit 0

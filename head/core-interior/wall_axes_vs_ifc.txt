@@ -1,0 +1,3 @@
+wall axes: of 360 walls in both files, Revit gives 360 an Axis and rvt-rs 360; only Revit 0, only rvt-rs 0
+wall axes: line, the same: 360
+exit 0

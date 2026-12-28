@@ -1,0 +1,5 @@
+model groups: Revit 2, rvt-rs 2; same GlobalId 2
+model groups the same by: name 2, ObjectType 2, elements 2, openings 2, groups 2
+model group elements: Revit 11, only Revit's 0, of these in rvt-rs's file 0; only rvt-rs's 0, of these in Revit's file 0
+model group openings: Revit 0, rvt-rs 0
+exit 0

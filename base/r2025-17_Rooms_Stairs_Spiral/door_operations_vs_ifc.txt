@@ -1,0 +1,5 @@
+doors: Revit 1, rvt-rs 1; both 1
+door operations: the same 1, another 0, only Revit's 0, only rvt-rs's 0, neither 0
+door operations, Revit: {'SINGLE_SWING_RIGHT': 1}
+door operations, rvt-rs: {'SINGLE_SWING_RIGHT': 1}
+exit 0

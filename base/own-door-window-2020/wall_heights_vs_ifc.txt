@@ -1,0 +1,11 @@
+walls in both files: 1 (rvt-rs 1, Revit 1); offset -0.000000 ft
+  base and top Revit's: 1
+plan turn Revit - rvt-rs: 0.000000 degrees (median wall-middle residual 0.0000 ft)
+surfaces rvt-rs: 0 bodies, 0 triangles
+surfaces Revit: 0 bodies, 0 triangles
+cut by the 0 floors, roofs and footings whose plan box overlaps the wall:
+  base: uncut and Revit's: 1
+  top: uncut and Revit's: 1
+wall tag:2472 rvt-rs 0.0000 3.0000 0.0000 16.0000 -0.3281 0.3281 Revit 0.0000 3.0000
+
+exit 0

@@ -1,0 +1,39 @@
+saved_graphics_mesh bodies scored: 128; in Revit's export 128
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcGeographicElement            101     101        2      101       10          18  0.9979
+       83      83        0       83        0           0  U2BicyclePost:KAL-2
+        8       8        0        8        0           8  Park Bench:KAL-1
+        7       7        0        7        7           7  Pavement Stripe:3000x500
+        2       2        2        2        2           2  Toposolid:Toposolid 1
+        1       1        0        1        1           1  RPC Tree - Deciduous:Red Maple - 30'
+IfcWasteTerminal                 17      17        0       11        0          17  1.0008
+       11      11        0       11        0          11  Hulevesikaivo:HVK-1
+        6       6        0        0        0           6  Lehtovuori_Modul:JÄ-1
+IfcRampFlight                     5       5        5        5        4           5  1.0000
+        4       4        4        4        3           4  Ramp:AP-ajoramppi
+        1       1        1        1        1           1  Ramp:AP-ulkoluiska
+IfcWall                           2       2        2        2        2           2  1.0000
+        1       1        1        1        1           1  Basic Wall:MS-1
+        1       1        1        1        1           1  Basic Wall:MS-2
+IfcBuildingElementProxy           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Kohdistuskappale:3x2x1
+IfcRailing                        1       1        0        1        1           1  1.0003
+        1       1        0        1        1           1  Railing:KAI-3
+IfcRamp                           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Ramp:AP-ajoramppi
+  1360922 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1360950 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1360892 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1360862 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1360832 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1360562 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+  1386050 IfcRampFlight 'Ramp:AP-ajoramppi': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0.0008773 ft, rvt-rs's to Revit's 0.004776 ft
+  1376751 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376763 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376750 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376767 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376749 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376769 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376761 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376748 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+exit 0

@@ -1,0 +1,10 @@
+elements Revit gives materials: 1521
+of those, rvt-rs gives materials: 1521, the same set: 1505
+different sets by Revit entity: {'IfcCovering': 15, 'IfcRoof': 1}
+no materials from rvt-rs, by Revit entity: {}
+different sets, how: apart 1, inside Revit's 15
+elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {'IfcRampFlight': 1}
+elements sharing an earlier element's Tag, not compared, Revit by entity: {'IfcRampFlight': 1, 'IfcSlab': 1}
+sharing a Tag, paired by Tag and entity, where Revit gives materials: IfcRampFlight same 1
+  IfcRampFlight 1347699: Revit ['M21.30 Paikallavalubetonit'], rvt-rs ['M21.30 Paikallavalubetonit']
+exit 0

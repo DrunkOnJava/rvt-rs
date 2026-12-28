@@ -1,0 +1,33 @@
+space profiles: matched by globalid
+space profiles: IfcSpace in rvt-rs 305, in Revit 306, with a body 305 and 306
+space profiles: in both 305, only in rvt-rs 0, only in Revit 1
+space profiles: only in Revit and in rvt-rs without a body 0, paired where the Revit top surface has no area 0
+space profiles: area within 0.1% 305, within 1% 305, off 0
+space profiles: outline within 0.01 ft 305, off 0
+space profiles: vertices within 0.01 ft 183, off 122
+space profiles: boundary within 0.01 ft 305, off 0
+space profiles: area within 0.1% and outline within 0.01 ft 305
+space profiles: lowest and highest vertex within 0.01 ft 305, off 0
+space profiles: body within 0.1% 305, within 1% 305, off 0
+space profiles: rvt-rs area area plan topology: 28, area within 0.1% 28, outline within 0.01 ft 28, both 28, boundary within 0.01 ft 28
+space profiles: rvt-rs area area plan topology unchecked: 2, area within 0.1% 2, outline within 0.01 ft 2, both 2, boundary within 0.01 ft 2
+space profiles: rvt-rs family instance saved mesh: 44, area within 0.1% 44, outline within 0.01 ft 44, both 44, boundary within 0.01 ft 44
+space profiles: rvt-rs room saved mesh: 1, area within 0.1% 1, outline within 0.01 ft 1, both 1, boundary within 0.01 ft 1
+space profiles: rvt-rs room stored solid: 228, area within 0.1% 228, outline within 0.01 ft 228, both 228, boundary within 0.01 ft 228
+space profiles: rvt-rs room stored solid edges: 1, area within 0.1% 1, outline within 0.01 ft 1, both 1, boundary within 0.01 ft 1
+space profiles: rvt-rs room stored solid faces: 1, area within 0.1% 1, outline within 0.01 ft 1, both 1, boundary within 0.01 ft 1
+space profiles: rvt-rs area area plan topology height: 28, lowest and highest vertex within 0.01 ft 28
+space profiles: rvt-rs area area plan topology body: 28, within 0.1% 28
+space profiles: rvt-rs area area plan topology unchecked height: 2, lowest and highest vertex within 0.01 ft 2
+space profiles: rvt-rs area area plan topology unchecked body: 2, within 0.1% 2
+space profiles: rvt-rs family instance saved mesh height: 44, lowest and highest vertex within 0.01 ft 44
+space profiles: rvt-rs family instance saved mesh body: 44, within 0.1% 44
+space profiles: rvt-rs room saved mesh height: 1, lowest and highest vertex within 0.01 ft 1
+space profiles: rvt-rs room saved mesh body: 1, within 0.1% 1
+space profiles: rvt-rs room stored solid height: 228, lowest and highest vertex within 0.01 ft 228
+space profiles: rvt-rs room stored solid body: 228, within 0.1% 228
+space profiles: rvt-rs room stored solid edges height: 1, lowest and highest vertex within 0.01 ft 1
+space profiles: rvt-rs room stored solid edges body: 1, within 0.1% 1
+space profiles: rvt-rs room stored solid faces height: 1, lowest and highest vertex within 0.01 ft 1
+space profiles: rvt-rs room stored solid faces body: 1, within 0.1% 1
+exit 0

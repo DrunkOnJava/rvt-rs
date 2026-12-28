@@ -1,0 +1,6 @@
+8 ('IfcBeam', 'name =', 'colour =')
+5 ('IfcColumn', 'name =', 'colour =')
+414 ('IfcMember', 'name =', 'colour =')
+2 ('IfcRailing', 'name =', 'colour =')
+6 ('revit', 'multi')
+exit 0

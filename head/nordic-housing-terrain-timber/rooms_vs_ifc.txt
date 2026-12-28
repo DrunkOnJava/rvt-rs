@@ -1,0 +1,4 @@
+551 elements in both files, 8 spaces
+     544  in none, as in Revit's
+       7  in Revit's space: IfcGeographicElement 7
+exit 0

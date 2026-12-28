@@ -1,0 +1,9 @@
+view of Revit's export: ReferenceView_V1.2
+surface styles in both files, by name: 0
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcMember                        6       0       0       0       0       0       0       0
+IfcRailing                       6       0       0       0       0       0       0       0
+IfcStairFlight                   3       0       0       0       0       0       0       0
+total                           15       0       0       0       0       0       0       0
+exit 0

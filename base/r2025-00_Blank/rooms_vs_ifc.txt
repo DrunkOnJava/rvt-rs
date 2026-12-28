@@ -1,0 +1,2 @@
+0 elements in both files, 0 spaces
+exit 0

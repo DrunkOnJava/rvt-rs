@@ -1,0 +1,10 @@
+elements Revit gives materials: 514
+of those, rvt-rs gives materials: 507, the same set: 498
+different sets by Revit entity: {'IfcGeographicElement': 9}
+no materials from rvt-rs, by Revit entity: {'IfcGeographicElement': 7}
+different sets, how: inside Revit's 9
+elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {'IfcRampFlight': 1}
+elements sharing an earlier element's Tag, not compared, Revit by entity: {'IfcSlab': 6, 'IfcRampFlight': 1}
+sharing a Tag, paired by Tag and entity, where Revit gives materials: IfcRampFlight same 1
+  IfcRampFlight 1354425: Revit ['M15.10 Asfalttipäällysteet, määrittelemätön'], rvt-rs ['M15.10 Asfalttipäällysteet, määrittelemätön']
+exit 0

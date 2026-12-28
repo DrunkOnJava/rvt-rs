@@ -1,0 +1,30 @@
+straight and angled walls in both: 589; both ends within 0.001 ft: 572
+BodySource | start (Revit's joins there) | end (Revit's joins there) | walls; short/long = rvt-rs's wall shorter/longer there
+    253  partition_wall_centreline_layer_joins | start ok [free] | end ok [free]
+    246  partition_element_record_join_trimmed | start ok [free] | end ok [free]
+     50  saved_graphics_mesh | start ok [free] | end ok [free]
+     23  partition_wall_centreline | start ok [free] | end ok [free]
+      5  partition_wall_centreline_layer_joins | start long [free] | end ok [free]
+      5  partition_wall_centreline_layer_joins | start ok [free] | end long [free]
+      4  partition_wall_centreline_layer_joins | start short [free] | end ok [free]
+      2  partition_wall_centreline_layer_joins | start ok [free] | end short [free]
+      1  saved_graphics_mesh | start short [free] | end ok [free]
+the 17 walls with an end off by more than 0.001 ft, largest first (tag, BodySource, type, start and end shortfall ft, Revit's joins at start, at end, walls meeting its path):
+  1429758 partition_wall_centreline_layer_joins 'US-1' start +1.3287 end -0.0000 start[] end[] path 0
+  1348536 partition_wall_centreline_layer_joins 'US-1' start -1.3287 end -0.0000 start[] end[] path 0
+  1348463 partition_wall_centreline_layer_joins 'US-1' start -1.3287 end -0.0000 start[] end[] path 0
+  1341937 partition_wall_centreline_layer_joins 'US-1' start +1.3287 end +0.0000 start[] end[] path 0
+  1348537 partition_wall_centreline_layer_joins 'US-1' start -1.3287 end +0.0000 start[] end[] path 0
+  1348325 partition_wall_centreline_layer_joins 'US-1' start -1.3287 end +0.0000 start[] end[] path 0
+  1348462 partition_wall_centreline_layer_joins 'US-1' start -0.0000 end -1.3287 start[] end[] path 0
+  1348326 partition_wall_centreline_layer_joins 'US-1' start -1.3287 end -0.0000 start[] end[] path 0
+  2500465 partition_wall_centreline_layer_joins 'VS-11' start +0.0000 end -1.3123 start[] end[] path 0
+  1621552 partition_wall_centreline_layer_joins 'US-5' start -0.0000 end +1.1647 start[] end[] path 0
+  1660027 partition_wall_centreline_layer_joins 'VS-11' start +0.0000 end -1.1188 start[] end[] path 0
+  2992096 partition_wall_centreline_layer_joins 'US-2' start +0.8694 end -0.0000 start[] end[] path 0
+  2182047 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end -0.8202 start[] end[] path 0
+  1344124 partition_wall_centreline_layer_joins 'US-1' start +0.0000 end +0.7136 start[] end[] path 0
+  1494012 partition_wall_centreline_layer_joins 'US-6' start +0.5741 end +0.0000 start[] end[] path 0
+  2181501 partition_wall_centreline_layer_joins 'VS-11' start +0.0000 end -0.3281 start[] end[] path 0
+  2177212 saved_graphics_mesh 'VS-11' start +0.3018 end -0.0000 start[] end[] path 0
+exit 0

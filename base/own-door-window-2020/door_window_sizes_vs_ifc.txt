@@ -1,0 +1,3 @@
+IfcDoor: 2 matched by Tag, OverallWidth and OverallHeight equal 2  differ 0  $ 0
+IfcWindow: 2 matched by Tag, OverallWidth and OverallHeight equal 2  differ 0  $ 0
+exit 0

@@ -1,0 +1,5 @@
+1 walls in the GLB
+      1  compared, axis-parallel
+faces (across), axis-parallel: 1 walls; within 0.001 ft: 1 0.01 ft: 1 0.1 ft: 1 1.0 ft: 1; max 0.000 ft
+ends (along), axis-parallel: 1 walls; within 0.001 ft: 1 0.01 ft: 1 0.1 ft: 1 1.0 ft: 1; max 0.000 ft
+exit 0

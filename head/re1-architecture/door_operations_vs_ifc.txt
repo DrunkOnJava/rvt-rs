@@ -1,0 +1,5 @@
+doors: Revit 5, rvt-rs 5; both 5
+door operations: the same 2, another 0, only Revit's 0, only rvt-rs's 0, neither 3
+door operations, Revit: {'NOTDEFINED': 3, 'SINGLE_SWING_LEFT': 1, 'SINGLE_SWING_RIGHT': 1}
+door operations, rvt-rs: {'NOTDEFINED': 3, 'SINGLE_SWING_LEFT': 1, 'SINGLE_SWING_RIGHT': 1}
+exit 0

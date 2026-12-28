@@ -1,0 +1,13 @@
+saved_graphics_mesh bodies scored: 4; in Revit's export 4
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcDoor                           2       2        2        2        2           2  1.0000
+        1       1        1        1        1           1  RE612-Door-A:RE612 Door 800x2100
+        1       1        1        1        1           1  RE612-Door-B:RE612 Door 900x2000
+IfcWindow                         2       2        2        2        2           2  1.0000
+        1       1        1        1        1           1  RE612-Window-A:RE612 Window 1000x1000
+        1       1        1        1        1           1  RE612-Window-B:RE612 Window 1200x1200
+  3540 IfcDoor 'RE612-Door-A:RE612 Door 800x2100': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.11e-16 ft, rvt-rs's to Revit's 1.11e-16 ft
+  6322 IfcWindow 'RE612-Window-B:RE612 Window 1200x1200': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0 ft, rvt-rs's to Revit's 0 ft
+  5417 IfcWindow 'RE612-Window-A:RE612 Window 1000x1000': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0 ft, rvt-rs's to Revit's 0 ft
+  4503 IfcDoor 'RE612-Door-B:RE612 Door 900x2000': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0 ft, rvt-rs's to Revit's 0 ft
+exit 0

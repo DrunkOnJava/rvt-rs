@@ -1,0 +1,8 @@
+IfcOpenShell cannot mesh: RuntimeError: No suitable IfcRepresentation found
+15 floors, roofs and ceilings drawn in layers in the GLB
+      8  IFCROOF in both
+      7  IFCSLAB in both
+      6  IfcOpenShell cannot mesh the IFC element
+      9  layer count differs from Revit's
+compared layers' colours against Revit's surface styles:
+exit 0

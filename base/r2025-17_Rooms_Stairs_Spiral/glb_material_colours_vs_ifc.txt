@@ -1,0 +1,3 @@
+6 ('IfcBuildingElementProxy', 'name =', 'colour =')
+14 ('revit', 'multi')
+exit 0

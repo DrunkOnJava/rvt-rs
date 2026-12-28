@@ -1,0 +1,3 @@
+49 elements in both files, 0 spaces
+      49  in none, as in Revit's
+exit 0

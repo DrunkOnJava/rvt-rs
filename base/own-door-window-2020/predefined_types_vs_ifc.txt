@@ -1,0 +1,9 @@
+IfcDoorType PredefinedType: rvt-rs {'DOOR': 2}, Revit {'DOOR': 2}
+IfcWallType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {'NOTDEFINED': 1}
+IfcWindowType PredefinedType: rvt-rs {'WINDOW': 2}, Revit {'WINDOW': 2}
+other classes (every IfcElement class with a PredefinedType not read above):
+IfcDoor: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 2}
+IfcWall: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1}
+IfcWindow: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 2}
+  not paired by Tag: in Revit's only {}, in rvt-rs's only {'IfcOpeningElement': 4}
+exit 0

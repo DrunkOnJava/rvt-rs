@@ -1,0 +1,13 @@
+Revit's export: 141 paired elements and spaces, 0 untagged and 5 repeated Tags left out
+rvt-rs's export: 141 paired elements and spaces, 0 untagged and 5 repeated Tags left out
+class                             revit   same  other absent  other classes
+IfcBuildingElementProxy               1      1      0      0  
+IfcGeographicElement                105    105      0      0  
+IfcRailing                            1      1      0      0  
+IfcRamp                               6      6      0      0  
+IfcSpace                              9      9      0      0  
+IfcWall                               2      2      0      0  
+IfcWasteTerminal                     17     17      0      0  
+written as another class, by Revit's category and export value, and rvt-rs's:
+extra in rvt-rs's export, by class:
+exit 0

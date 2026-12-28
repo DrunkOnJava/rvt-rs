@@ -1,0 +1,12 @@
+class                          Revit   right           split  corner   close   wrong    none   extra      off
+IfcFlowFitting                    35      32   91.4%       0       0       0       3       0       0    0.00%
+IfcFlowSegment                    31      31  100.0%       0       0       0       0       0       0    0.00%
+IfcFlowTerminal                    7       7  100.0%       0       0       0       0       0       0    0.00%
+IfcBuildingElementProxy            1       1  100.0%       0       0       0       0       0       0    0.00%
+total                             74      71   95.9%       0       0       0       3       0       0    0.00%
+wrong IfcFlowFitting 442040 box 0.002 volume 0.002 0.002 area 0.111 0.105
+wrong IfcFlowFitting 442191 box 0.002 volume 0.002 0.002 area 0.111 0.105
+wrong IfcFlowFitting 442037 box 0.002 volume 0.002 0.002 area 0.111 0.105
+surfaces apart: IfcFlowFitting 3: 1 mm 0, 5 mm 0, 50 mm 3, further 0
+surfaces apart: total 3: 1 mm 0, 5 mm 0, 50 mm 3, further 0
+exit 0

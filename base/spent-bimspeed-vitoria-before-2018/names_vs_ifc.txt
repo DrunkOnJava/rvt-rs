@@ -1,0 +1,23 @@
+    247  family instance | IfcWall | Name equal | ObjectType equal
+    206  family instance | IfcMember | Name equal | ObjectType equal
+    140  family instance | IfcPipeSegment | Name equal | ObjectType equal
+    128  family instance | IfcPipeFitting | Name equal | ObjectType equal
+    114  family instance | IfcColumn | Name equal | ObjectType equal
+    102  family instance | IfcCableCarrierSegment | Name equal | ObjectType equal
+     74  family instance | IfcCableCarrierFitting | Name equal | ObjectType equal
+     70  family instance | IfcWindow | Name equal | ObjectType equal
+     68  family instance | IfcDoor | Name equal | ObjectType equal
+     67  family instance | IfcPlate | Name equal | ObjectType equal
+     43  family instance | IfcBuildingElementProxy | Name equal | ObjectType equal
+     14  family instance | IfcRailing | Name equal | ObjectType equal
+     13  family instance | IfcCurtainWall | Name equal | ObjectType equal
+      9  family instance | IfcSlab | Name equal | ObjectType equal
+      7  family instance | IfcRoof | Name equal | ObjectType equal
+      7  storey | IfcBuildingStorey | Name equal | ObjectType equal
+      6  family instance | IfcStair | Name equal | ObjectType equal
+      6  family instance | IfcStairFlight | Name equal | ObjectType equal
+      3  family instance | IfcElementAssembly | Name equal | ObjectType equal
+      2  family instance | IfcFlowSegment | Name equal | ObjectType equal
+      1  family instance | IfcBeam | Name equal | ObjectType equal
+      1  family instance | IfcRoof | Name differs | ObjectType equal
+exit 0

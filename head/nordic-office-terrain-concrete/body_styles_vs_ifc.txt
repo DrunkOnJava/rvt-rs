@@ -1,0 +1,13 @@
+view of Revit's export: ReferenceView_V1.2
+surface styles in both files, by name: 13
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcGeographicElement           101       0      98      98      98      98       0       0
+IfcWasteTerminal                17       0       6       6       6       6       0       0
+IfcRampFlight                    5       0       0       0       0       0       0       0
+IfcWall                          2       0       2       2       2       2       0       0
+IfcBuildingElementProxy          1       0       0       0       0       0       0       0
+IfcRailing                       1       0       1       1       1       1       0       0
+IfcRamp                          1       0       0       0       0       0       0       0
+total                          128       0     107     107     107     107       0       0
+exit 0

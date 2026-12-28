@@ -1,0 +1,13 @@
+space overlaps: stored solid: 73 rooms; walls: above 0.1% of the area on 9, above 1% on 1, above 5% on 0, largest 1.24%; other rooms: above 0.1% on 0, above 1% on 0, above 5% on 0, largest 0.00%
+space overlaps: upward faces, stored solid: 73 paired rooms, area within 0.1% of Revit's on 72
+space overlaps: downward faces, stored solid: 73 paired rooms, area within 0.1% of Revit's on 73
+space overlaps: every face, stored solid: 73 paired rooms, area within 0.1% of Revit's on 73
+  38S41RSWL4DRSmkNPZeJcT: stored_solid, up 820.34, floor 820.34, every face 820.34 ft2 (Revit up 820.34, floor 820.34, every face 820.34 ft2), inside walls 10.18 ft2 (1.24%), inside other rooms 0.00 ft2 (0.00%)
+  38S41RSWL4DRSmkNPZeJen: stored_solid, up 123.10, floor 123.10, every face 123.10 ft2 (Revit up 123.10, floor 123.10, every face 123.10 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  38S41RSWL4DRSmkNPZeJeo: stored_solid, up 123.10, floor 123.10, every face 123.10 ft2 (Revit up 123.10, floor 123.10, every face 123.10 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  05wgfhjsv9D89ksCy8Zsnd: stored_solid, up 123.13, floor 123.13, every face 123.13 ft2 (Revit up 123.13, floor 123.13, every face 123.13 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  05wgfhjsv9D89ksCy8Zsm8: stored_solid, up 123.13, floor 123.13, every face 123.13 ft2 (Revit up 123.13, floor 123.13, every face 123.13 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  05wgfhjsv9D89ksCy8Zsno: stored_solid, up 123.13, floor 123.13, every face 123.13 ft2 (Revit up 123.13, floor 123.13, every face 123.13 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  05wgfhjsv9D89ksCy8Zsm9: stored_solid, up 123.13, floor 123.13, every face 123.13 ft2 (Revit up 123.13, floor 123.13, every face 123.13 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+  05wgfhjsv9D89ksCy8Zsnp: stored_solid, up 123.13, floor 123.13, every face 123.13 ft2 (Revit up 123.13, floor 123.13, every face 123.13 ft2), inside walls 0.13 ft2 (0.11%), inside other rooms 0.00 ft2 (0.00%)
+exit 0

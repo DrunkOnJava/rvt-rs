@@ -1,0 +1,25 @@
+IfcStairFlight in Revit's export with a body: 6; rvt-rs writes one for 6 of them
+  vertices within 0.001 ft and volume within 0.0001 of Revit's: 6 of 6
+  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 6 of 6
+    566533: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.26e-06 ft, volume rvt-rs 52.830226 ft3, Revit 52.830247 ft3, z rvt-rs 14.4357 to 23.7314, Revit 14.4357 to 23.7314
+    569255: match, Revit 28 vertices, farthest 3e-06 ft, from rvt-rs's surface at most 1.95e-06 ft, volume rvt-rs 21.014763 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 2.2209, Revit 0.0000 to 2.2209
+    569667: match, Revit 133 vertices, farthest 3.74e-06 ft, from rvt-rs's surface at most 2.48e-06 ft, volume rvt-rs 61.777738 ft3, Revit 61.777742 ft3, z rvt-rs 2.2009 to 13.8803, Revit 2.2009 to 13.8803
+    572179: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.65e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 24.2782 to 33.5739, Revit 24.2782 to 33.5739
+    572318: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.4e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 34.1207 to 43.4164, Revit 34.1207 to 43.4164
+    572448: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.23e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 43.9633 to 53.2590, Revit 43.9633 to 53.2590
+IfcStair in Revit's export with a body: 6; rvt-rs writes one for 6 of them
+  vertices within 0.001 ft and volume within 0.0001 of Revit's: 1 of 6
+  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 1 of 6
+    566529: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928707 ft3, Revit 53.903965 ft3, z rvt-rs 14.4357 to 27.8871, Revit 14.4357 to 27.8795
+      farthest Revit vertex (5.6711, -6.1342, 22.9593), nearest rvt-rs vertex (5.6711, -6.1408, 22.9659) of 937
+    569234: match, Revit 28 vertices, farthest 3e-06 ft, from rvt-rs's surface at most 1.95e-06 ft, volume rvt-rs 21.014763 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 2.2209, Revit 0.0000 to 2.2209
+    569656: differs, Revit 1527 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 65.088311 ft3, Revit 65.015475 ft3, z rvt-rs 2.2009 to 18.0444, Revit 2.2009 to 18.0367
+      farthest Revit vertex (6.5202, -5.944, 12.9556), nearest rvt-rs vertex (6.5268, -5.944, 12.949) of 1849
+    572176: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928853 ft3, Revit 53.903965 ft3, z rvt-rs 24.2782 to 37.7297, Revit 24.2782 to 37.7220
+      farthest Revit vertex (5.6711, -6.1342, 32.8018), nearest rvt-rs vertex (5.6711, -6.1408, 32.8084) of 937
+    572315: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928998 ft3, Revit 53.903965 ft3, z rvt-rs 34.1207 to 47.5722, Revit 34.1207 to 47.5645
+      farthest Revit vertex (5.6711, -6.1342, 42.6443), nearest rvt-rs vertex (5.6711, -6.1408, 42.6509) of 937
+    572445: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.929143 ft3, Revit 53.903965 ft3, z rvt-rs 43.9633 to 57.4147, Revit 43.9633 to 57.4070
+      farthest Revit vertex (5.6711, -6.1342, 52.4868), nearest rvt-rs vertex (5.6711, -6.1408, 52.4934) of 937
+IfcSlab .LANDING. in Revit's export with a body: 0; rvt-rs writes one for 0 of them
+exit 0

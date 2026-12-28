@@ -1,0 +1,4 @@
+1434 elements in both files, 145 spaces
+    1226  in none, as in Revit's
+     208  in Revit's space: IfcFurniture 107, IfcSanitaryTerminal 43, IfcElectricAppliance 41, IfcWasteTerminal 14, IfcBuildingElementProxy 2, IfcTransportElement 1
+exit 0

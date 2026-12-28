@@ -1,0 +1,15 @@
+   1590  layer names: Revit's, in Revit's order
+     20  layer names: none written
+    739  layer sets written
+    408  positions compared
+    331  positions not comparable
+    739  set name = Revit's Family:Type
+  layer spans within 0.001 ft of Revit's: 388 of 408
+  layer spans within 0.01 ft of Revit's: 402 of 408
+  layer spans within 0.1 ft of Revit's: 402 of 408
+  worst [(0.4265, '1498471', 'IfcSlab'), (0.4265, '1457693', 'IfcSlab'), (0.4265, '1474132', 'IfcSlab'), (0.4265, '1384047', 'IfcSlab'), (0.4265, '1451421', 'IfcSlab')]
+  whole layer sets within 0.001 ft of Revit's: 738 of 739
+  whole layer sets within 0.01 ft of Revit's: 738 of 739
+  whole layer sets within 0.1 ft of Revit's: 738 of 739
+  worst [(0.0, '3477649', 'IfcCovering'), (0.0, '1347198', 'IfcWall'), (0.0, '1493966', 'IfcWall'), (0.0, '1727053', 'IfcWall'), (1.1161, '3490650', 'IfcWall')]
+exit 0

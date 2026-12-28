@@ -1,0 +1,5 @@
+137 elements, 82 not on a storey
+     82  IfcGeographicElement
+against Revit's export:
+    137  same storey as Revit's
+exit 0

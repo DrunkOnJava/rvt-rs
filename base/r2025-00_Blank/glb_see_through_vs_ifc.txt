@@ -1,0 +1,2 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+exit 0

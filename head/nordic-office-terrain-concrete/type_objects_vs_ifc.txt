@@ -1,0 +1,12 @@
+Revit types 126 elements; 126 of them are in ours
+typed in ours: 123 of 126
+  entity agrees: 123 of 123
+  name agrees: 0 of 123
+  tag agrees: 123 of 123
+  global_id agrees: 123 of 123
+typed in ours but not in Revit's export: 6
+untyped in ours, by class: {'IfcGeographicElement': 3}
+disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcWall'): 2, ('name', 'IfcGeographicElement'): 102, ('name', 'IfcWasteTerminal'): 17, ('name', 'IfcRamp'): 1}
+TypeName carried: 123 of 126; equal to Revit's type: 123
+type objects in ours: 22
+exit 0

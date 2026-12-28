@@ -1,0 +1,10 @@
+saved_graphics_mesh bodies scored: 5; in Revit's export 5
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcWall                           5       5        5        5        5           5  1.0000
+        5       5        5        5        5           5  Basic Wall:Wall 1
+  3795 IfcWall 'Basic Wall:Wall 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.633e-06 ft, rvt-rs's to Revit's 1.624e-06 ft
+  3753 IfcWall 'Basic Wall:Wall 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.633e-06 ft, rvt-rs's to Revit's 1.624e-06 ft
+  2790 IfcWall 'Basic Wall:Wall 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.624e-06 ft, rvt-rs's to Revit's 1.624e-06 ft
+  2788 IfcWall 'Basic Wall:Wall 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.624e-06 ft, rvt-rs's to Revit's 1.624e-06 ft
+  2787 IfcWall 'Basic Wall:Wall 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.624e-06 ft, rvt-rs's to Revit's 1.624e-06 ft
+exit 0

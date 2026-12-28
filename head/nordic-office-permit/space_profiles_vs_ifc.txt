@@ -1,0 +1,47 @@
+space profiles: matched by globalid
+space profiles: IfcSpace in rvt-rs 308, in Revit 308, with a body 308 and 308
+space profiles: in both 308, only in rvt-rs 0, only in Revit 0
+space profiles: only in Revit and in rvt-rs without a body 0, paired where the Revit top surface has no area 0
+space profiles: area within 0.1% 306, within 1% 306, off 2
+space profiles: outline within 0.01 ft 306, off 2
+space profiles: vertices within 0.01 ft 158, off 150
+space profiles: boundary within 0.01 ft 306, off 2
+space profiles: area within 0.1% and outline within 0.01 ft 306
+space profiles: lowest and highest vertex within 0.01 ft 308, off 0
+space profiles: body within 0.1% 293, within 1% 298, off 10
+space profiles: rvt-rs area area plan topology: 30, area within 0.1% 30, outline within 0.01 ft 30, both 30, boundary within 0.01 ft 30
+space profiles: rvt-rs family instance saved mesh: 44, area within 0.1% 44, outline within 0.01 ft 44, both 44, boundary within 0.01 ft 44
+space profiles: rvt-rs room saved mesh: 2, area within 0.1% 2, outline within 0.01 ft 2, both 2, boundary within 0.01 ft 2
+space profiles: rvt-rs room stored solid: 222, area within 0.1% 221, outline within 0.01 ft 221, both 221, boundary within 0.01 ft 221
+space profiles: rvt-rs room stored solid approximate: 9, area within 0.1% 8, outline within 0.01 ft 8, both 8, boundary within 0.01 ft 8
+space profiles: rvt-rs room stored solid edges: 1, area within 0.1% 1, outline within 0.01 ft 1, both 1, boundary within 0.01 ft 1
+space profiles: rvt-rs area area plan topology height: 30, lowest and highest vertex within 0.01 ft 30
+space profiles: rvt-rs area area plan topology body: 30, within 0.1% 30
+space profiles: rvt-rs family instance saved mesh height: 44, lowest and highest vertex within 0.01 ft 44
+space profiles: rvt-rs family instance saved mesh body: 44, within 0.1% 44
+space profiles: rvt-rs room saved mesh height: 2, lowest and highest vertex within 0.01 ft 2
+space profiles: rvt-rs room saved mesh body: 2, within 0.1% 2
+space profiles: rvt-rs room stored solid height: 222, lowest and highest vertex within 0.01 ft 222
+space profiles: rvt-rs room stored solid body: 222, within 0.1% 216
+space profiles: rvt-rs room stored solid approximate height: 9, lowest and highest vertex within 0.01 ft 9
+space profiles: rvt-rs room stored solid approximate body: 9, within 0.1% 0
+space profiles: rvt-rs room stored solid edges height: 1, lowest and highest vertex within 0.01 ft 1
+space profiles: rvt-rs room stored solid edges body: 1, within 0.1% 1
+  body 3xtnrBUgHBCwRh$xfyB626: volume 57487.66 vs 42995.76 ft3, surface 14255.35 vs 9799.86 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0Q4MSUQx531vKL_w06AgEr: volume 21314.22 vs 17748.30 ft3, surface 6482.16 vs 6003.17 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 2T7gRjEFvBgRaNLZHAfExM: volume 2153.92 vs 1873.53 ft3, surface 1050.29 vs 1054.16 ft2, room, rvt-rs outline from stored_solid
+  body 0Q4MSUQx531vKL_w06Ag5$: volume 19309.84 vs 17933.50 ft3, surface 6116.74 vs 5947.76 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0Q4MSUQx531vKL_w06AgEp: volume 25827.19 vs 24148.10 ft3, surface 8306.82 vs 8187.96 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0dEbiQb1r6fw7CerSu3TPG: volume 881.12 vs 826.45 ft3, surface 609.88 vs 628.49 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0UP3u1jcLAoucZnULlRg3r: volume 150.35 vs 150.01 ft3, surface 179.32 vs 191.39 ft2, room, rvt-rs outline from stored_solid
+  body 0Q4MSUQx531vKL_w06AgFH: volume 41399.88 vs 39138.54 ft3, surface 12020.85 vs 11891.69 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 1mvwF0Vfb88Ad0u_CxGh8v: volume 512.40 vs 510.33 ft3, surface 451.67 vs 477.27 ft2, room, rvt-rs outline from stored_solid
+  body 1mvwF0Vfb88Ad0u_CxGhB1: volume 515.92 vs 514.27 ft3, surface 453.03 vs 475.03 ft2, room, rvt-rs outline from stored_solid
+  body 0qZtwNut1C6QT5uDplIc_N: volume 7030.40 vs 7028.21 ft3, surface 3026.39 vs 3053.07 ft2, room, rvt-rs outline from stored_solid
+  body 1xBFBS5N18MfdblikYnUB5: volume 37495.10 vs 37495.10 ft3, surface 11508.63 vs 11599.04 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 1xBFBS5N18MfdblikYnHqd: volume 23575.87 vs 23575.87 ft3, surface 7965.23 vs 8025.51 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 3JI0SE8z59FBfLCYYLZpFT: volume 1690.59 vs 1690.46 ft3, surface 932.13 vs 939.11 ft2, room, rvt-rs outline from stored_solid
+  body 1xBFBS5N18MfdblikYnHqn: volume 17268.47 vs 17268.47 ft3, surface 5822.65 vs 5852.79 ft2, room, rvt-rs outline from stored_solid_approximate
+  3xtnrBUgHBCwRh$xfyB626: area 5153.60 vs 1145.89 ft2 (349.75%), vertices 11.559 ft, outline 1.642 ft, boundary 1.642 ft, room, rvt-rs outline from stored_solid_approximate, pieces and holes 1 and 6 in rvt-rs, 8 and 1 in Revit, centroids 17.155 ft apart
+  2T7gRjEFvBgRaNLZHAfExM: area 172.77 vs 103.90 ft2 (66.28%), vertices 7.787 ft, outline 7.726 ft, boundary 7.726 ft, room, rvt-rs outline from stored_solid, pieces and holes 1 and 0 in rvt-rs, 1 and 0 in Revit, centroids 3.818 ft apart
+exit 0

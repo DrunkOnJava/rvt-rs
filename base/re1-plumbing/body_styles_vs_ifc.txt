@@ -1,0 +1,9 @@
+view of Revit's export: CoordinationView_V2.0
+surface styles in both files, by name: 0
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcFlowSegment                  63       0       0       0       0       0       0       0
+IfcFlowFitting                  54       0       0       0       0       0       0       0
+IfcFlowTerminal                  6       0       0       0       0       0       0       0
+total                          123       0       0       0       0       0       0       0
+exit 0

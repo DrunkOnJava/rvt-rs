@@ -1,0 +1,12 @@
+Revit types 5 elements; 5 of them are in ours
+typed in ours: 5 of 5
+  entity agrees: 5 of 5
+  name agrees: 1 of 5
+  tag agrees: 3 of 5
+  global_id agrees: 5 of 5
+typed in ours but not in Revit's export: 0
+untyped in ours, by class: {}
+disagreements: {('name', 'IfcDoor'): 2, ('name', 'IfcWindow'): 2, ('tag', 'IfcWindow'): 2}
+TypeName carried: 5 of 5; equal to Revit's type: 5
+type objects in ours: 5
+exit 0
