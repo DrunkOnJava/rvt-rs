@@ -23,11 +23,11 @@ How far the farthest point of either surface is from the other's, for every elem
 | `rac_basic` 2024 | 2024 | 21 | 17 | 3 | | 1 |
 | Snowdon Towers Architectural 2024 | 2024 | 127 | 123 | 2 | 2 | |
 | `rac_advanced` 2019 | 2021 | 33 | 33 | | | |
-| `rac_basic` 2018 | 2018 | 10 | 10 | | | |
+| `rac_basic` 2018 | 2017 | 10 | 10 | | | |
 
 The 33 against Revit 2021 are the same triangle for triangle, on both saves. Later exporters join neighbouring triangles into polygons, of up to 491 corners and not in one plane, and each program that reads them cuts them into triangles in its own way. That's what is off on the rest: face by face, the corners of a hawthorn, two people and two oaks are Revit's within 0.003 mm, and on the three of them that are off a single polygon is cut differently.
 
-Revit 2018's export has only ten of the 21, and wrote them 304.8 times too small, a foot as a millimetre. Made that much larger and turned with the site, all ten have the same triangles and the same corners within 0.001 mm.
+Revit 2017's export has only ten of the 21, and wrote them 304.8 times too small, a foot as a millimetre. Made that much larger and turned with the site, all ten have the same triangles and the same corners within 0.001 mm.
 
 `rac_basic`'s saves of 2015 and 2022 have a mesh for all 21, too. No export of those is at hand.
 

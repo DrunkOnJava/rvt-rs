@@ -22,8 +22,8 @@ Usage:
     python3 tools/ci/gen_standard_property_sets.py [PSET_DEFINITIONS.csv] > src/ifc/standard_property_sets/table.rs
     rustfmt --edition 2024 src/ifc/standard_property_sets/table.rs
 
-Without a path the file is read from GitHub at SOURCE_COMMIT. Either way its
-sha256 must be SOURCE_SHA256.
+Without a path the file is read from GitHub at SOURCE_COMMIT, or from a mirror of
+it. Either way its sha256 must be SOURCE_SHA256.
 """
 
 import ast
@@ -61,18 +61,24 @@ def source_text(path):
     if path:
         data = open(path, "rb").read()
     else:
-        url = f"https://raw.githubusercontent.com/{SOURCE_REPOSITORY}/{SOURCE_COMMIT}/{SOURCE_PATH}"
-        # A transient network failure is retried, so it does not fail CI;
-        # the pinned sha256 still decides what is read.
-        for attempt in range(1, 4):
+        # The second is a public mirror of GitHub's files. On 2026-12-25 the first answered 503 to
+        # three tries in 45 s, which failed main's CI. Whichever answers, the pinned sha256 decides
+        # what is read.
+        urls = [
+            f"https://raw.githubusercontent.com/{SOURCE_REPOSITORY}/{SOURCE_COMMIT}/{SOURCE_PATH}",
+            f"https://cdn.jsdelivr.net/gh/{SOURCE_REPOSITORY}@{SOURCE_COMMIT}/{SOURCE_PATH}",
+        ]
+        tries = 3 * len(urls)
+        for attempt in range(tries):
+            url = urls[attempt % len(urls)]
             try:
                 data = urllib.request.urlopen(url, timeout=120).read()
                 break
             except (urllib.error.URLError, TimeoutError) as error:
-                if attempt == 3:
+                if attempt == tries - 1:
                     raise
-                print(f"retrying {url} after: {error}", file=sys.stderr)
-                time.sleep(15 * attempt)
+                print(f"{url}: {error}; trying the other", file=sys.stderr)
+                time.sleep(5 * attempt)
     digest = hashlib.sha256(data).hexdigest()
     if digest != SOURCE_SHA256:
         sys.exit(f"error: {SOURCE_PATH} has sha256 {digest}, pinned {SOURCE_SHA256}")

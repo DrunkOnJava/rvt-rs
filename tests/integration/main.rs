@@ -175,6 +175,8 @@ mod old_wall_types;
 mod older_walls;
 #[path = "../one_member_partitions.rs"]
 mod one_member_partitions;
+#[path = "../open_difat_chain.rs"]
+mod open_difat_chain;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
 #[path = "../opening_solids.rs"]
@@ -203,6 +205,8 @@ mod project_count_fixtures;
 mod proxy_ports;
 #[path = "../railing_bodies.rs"]
 mod railing_bodies;
+#[path = "../railing_height_before_2024.rs"]
+mod railing_height_before_2024;
 #[path = "../railing_type.rs"]
 mod railing_type;
 #[path = "../re15_geometry_invariants.rs"]
@@ -221,6 +225,10 @@ mod resource_limits_cli;
 mod revit_global_ids;
 #[path = "../revit_property_sets.rs"]
 mod revit_property_sets;
+#[path = "../room_height_before_2024.rs"]
+mod room_height_before_2024;
+#[path = "../room_net_volume_before_2024.rs"]
+mod room_net_volume_before_2024;
 #[path = "../rooms_by_their_solid.rs"]
 mod rooms_by_their_solid;
 #[path = "../rooms_floors_from_records_only.rs"]

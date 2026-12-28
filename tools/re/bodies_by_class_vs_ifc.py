@@ -21,6 +21,11 @@ internal feet, and says:
 - `wrong`: none of these;
 - `none`: rvt-rs writes no body for it.
 
+IfcOpenShell cuts a circle into flat sides, and into another number of them than the four
+arcs that Revit writes for one, which alone is more than 0.1%. So a pair that isn't `right`
+and is drawn with true curves in both exports (`true_curves.py`) is judged with both cut
+finely, as the other body scorers do (#1355).
+
 A body that is not closed has no volume to compare; its box and area decide. Two
 bodies that agree in box, volume and area can still differ, a notch moved along a
 side for one, so `right` is what these three can show and no more.
@@ -63,11 +68,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import ITEM_FAILURES, body_leaves, report_lost_items, site_frame  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 from surface_distance import likeness, surfaces_apart  # noqa: E402
+from true_curves import is_true_curve_body  # noqa: E402
 
 # Two pairs of bodies are the same pair in two places where no length in them is further off than this.
 ALIKE_FT = 1e-4
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
+# How far the direction may turn from one side of a finely cut circle to the next, radians: some
+# 120 sides, which leave out 0.05% of it.
+FINE_ANGLE = 0.1
 # How near two planes are one: their unit normals, and their offsets in feet.
 SAME_PLANE = 1e-3
 # How far a layer may end from where Revit's one piece does, at a corner: in thicknesses of
@@ -132,6 +141,47 @@ def verdict(ours, revit, split):
     return "close" if box_off(ours, revit) <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
 
 
+def word_for(pair, ours, revit):
+    """The verdict on two bodies by their measures and, where only their areas are apart, by
+    their triangles."""
+    if same_box_and_volume(*pair) and verdict(*pair, False) != "right":
+        middle = (pair[1][0] + pair[1][1]) / 2
+        split = apart(outer_area(ours - middle), outer_area(revit - middle)) <= RIGHT_SHARE
+        return verdict(*pair, split)
+    return verdict(*pair, False)
+
+
+def drawn_with_curves(model, tags):
+    """Of these Tags, those whose body is made of true curves."""
+    found = {}
+    for element in model.by_type("IfcElement"):
+        if element.Tag in tags and not element.is_a("IfcOpeningElement"):
+            found[element.Tag] = found.get(element.Tag, True) and is_true_curve_body(element)
+    return {tag for tag, curved in found.items() if curved}
+
+
+def judged_as_curves(our_path, their_path, tags):
+    """Each of these Tags that both exports draw with true curves: the word for the pair and its
+    measures, with both cut finely."""
+    models = [(path, ifcopenshell.open(path)) for path in (our_path, their_path)]
+    for _, model in models:
+        tags = drawn_with_curves(model, tags)
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    settings.set("mesher-angular-deflection", FINE_ANGLE)
+    tags = sorted(tags)
+    for first in range(0, len(tags), BATCH):
+        sides = []
+        for path, model in models:
+            ITEM_FAILURES.clear()
+            batch = set(tags[first : first + BATCH])
+            sides.append(meshes(path, tags=batch, model=model, settings=settings, parts_read=[]))
+        for tag in sorted(sides[0].keys() & sides[1].keys()):
+            ours, revit = (side[tag][2] for side in sides)
+            pair = measures(ours), measures(revit)
+            yield tag, word_for(pair, ours, revit), pair
+
+
 class Kept:
     """The triangles of each body, as files in `folder`, or held where there is none."""
 
@@ -177,12 +227,9 @@ def read(our_path, their_path):
         if words[tag] == "right":
             continue
         mine = kept.take(tag)
-        if same_box_and_volume(*pair):
-            middle = (pair[1][0] + pair[1][1]) / 2
-            if apart(outer_area(mine - middle), outer_area(triangles - middle)) <= RIGHT_SHARE:
-                words[tag] = "split"
-                continue
-        far[tag] = distance(mine, triangles, known)
+        words[tag] = word_for(pair, mine, triangles)
+        if words[tag] != "split":
+            far[tag] = distance(mine, triangles, known)
     return ours, revit, words, far
 
 
@@ -301,6 +348,12 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     ours, revit, words, apart_ = read(sys.argv[1], sys.argv[2])
+    unlike = {tag for tag, word in words.items() if word in ("close", "wrong")}
+    for tag, word, pair in judged_as_curves(sys.argv[1], sys.argv[2], unlike):
+        words[tag] = word
+        ours[tag], revit[tag] = (ours[tag][0], pair[0]), (revit[tag][0], pair[1])
+        if word not in ("close", "wrong"):
+            del apart_[tag]
     unlike = {
         tag
         for tag, word in words.items()

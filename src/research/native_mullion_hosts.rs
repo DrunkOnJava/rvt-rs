@@ -27,20 +27,6 @@ use std::collections::{BTreeMap, BTreeSet};
 /// for a profile family's section, `SysCustMullionProfile`.
 pub const BOX_SECTION_CLASSES: [&str; 2] = ["SysRectMullionProfile", "SysQuadMullionProfile"];
 
-/// The older releases this reader is measured on (#1158).
-///
-/// The plain-host classification was measured on the architectural samples
-/// of these releases: every mullion naming a host and a type is linked, and
-/// the host, type and section fields of those samples are read in both
-/// ElementId shapes. The releases outside this list and the default range
-/// remain unmeasured and are refused.
-pub const MEASURED_OLD_RELEASES: [u32; 2] = [2019, 2020];
-
-/// The releases the default measurement covers (Revit 2024 to 2027's
-/// shape); its range is named explicitly so a refusal says which releases
-/// were measured.
-const MEASURED_DEFAULT_RELEASES: std::ops::RangeInclusive<u32> = 2023..=2027;
-
 /// The first id `field` of any of `graph`'s objects names, where positive.
 fn linked(graph: &crate::native_parameters::ObjectGraph, field: &str) -> Option<u64> {
     graph
@@ -73,23 +59,15 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
     if mullions.is_empty() {
         return Ok(MullionHosts::default());
     }
-    let release = rf.layout_release()?;
-    // Revit 2019, 2020 and 2023 save an ElementId's value as a 4-byte
-    // `m_id`; 2024 to 2027 save it as `m_id64`. `identifier_u64` reads
-    // either shape. Admit the older releases one at a time, only where
-    // this reader was measured; the remaining default keeps 2023 to 2027.
-    let releases = if MEASURED_OLD_RELEASES.contains(&release) {
-        release..=release
-    } else {
-        MEASURED_DEFAULT_RELEASES
-    };
     let options = native_document::Options {
         selected_ids: mullions.clone(),
         selected_classes: ["SWall", "ArcWall", "SysMullionFamSym"]
             .map(String::from)
             .into_iter()
             .collect(),
-        releases,
+        // Up to Revit 2023 an ElementId's value is saved as a 4-byte `m_id`, and
+        // since as `m_id64`. `identifier_u64` reads either (#1158).
+        releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     let mut links: BTreeMap<u64, Option<(u64, u64)>> = BTreeMap::new();

@@ -43,7 +43,7 @@ Pipe Accessories (`IfcValve`) and Fire Alarm Devices (`IfcAlarm`) were written w
 
 Revit writes the type's name as the `Reference` of the sets that apply to a class, and rvt-rs does so in each set that an export of Revit's confirms. The exports by Revit 2024, 2025 and 2027 confirm eight more (that by Revit 2026 has no property sets, which is how the cloud runs that release): those of alarms, audiovisual appliances, cable carrier fittings, controllers, medical devices, switching devices, transport elements and valves. Two of them are in Revit's exports of other projects too: a cable carrier fitting's on all 364 of `rme_basic` 2024, `rme_advanced` 2024 and Snowdon Towers Electrical, and a transport element's on Snowdon Towers' two lifts (local only).
 
-System furniture has `Pset_EnvironmentalImpactIndicators.Reference` again. RE-352 left it out because Revit 2018's export of `rac_basic` had no such set on its three. That exporter wrote the set on nothing, and Revit 2024's has it on the same three.
+System furniture has `Pset_EnvironmentalImpactIndicators.Reference` again. RE-352 left it out because Revit 2017's export of `rac_basic` had no such set on its three. That exporter wrote the set on nothing, and Revit 2024's has it on the same three.
 
 ## 4. Framing that isn't a beam
 

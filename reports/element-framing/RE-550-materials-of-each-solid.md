@@ -23,8 +23,8 @@ Each family element, but for the parts of a curtain wall, has the material of ea
 - **One material on a solid's faces** is the solid's. The faces are measured only where a solid has several, by their triangles.
 - **A plane with no boundary** doesn't count. It's what a cut leaves of a face it takes away. 58 cut beams of `rst_advanced` and 22 of the housing have one, in the material under their paint.
 - **A solid with none** has the element's Structural Material, its own or its type's. No solid of these files has a duct or pipe system whose type has a material. In a file where one does, such an element keeps what it had.
-- **Without that** it's `<Unnamed>` from Revit 2024 on. In both Revit 2018 exports it isn't listed, but for a solid in a material of Revit's own (an id below -1), which is.
-- **Trees and people** are `<Unnamed>` from Revit 2024 on (RE-202), and have none in Revit 2018's export.
+- **Without that** it's `<Unnamed>` from Revit 2024 on. In the exports by Revit 2017 and 2018 it isn't listed, but for a solid in a material of Revit's own (an id below -1), which is.
+- **Trees and people** are `<Unnamed>` from Revit 2024 on (RE-202), and have none in Revit 2017's export.
 - **A covering** has its material where all its solids have the same one, else none.
 - **A part drawn in some views alone**, a nested detail item for one, is passed over. An element with a part that isn't read keeps what it had.
 
@@ -57,9 +57,9 @@ Elements in rvt-rs's export and in Revit's, and those with exactly Revit's mater
 | `Projeto1` | 2 | 2 | 2 |
 | all | 46,237 | 43,061 | 46,106 |
 
-Of the family elements that aren't parts of a curtain wall, all but one of those in the exports are read. 14,516 of 14,531 have Revit's materials. 32 of them are coverings that Revit gives none. The other 15 are 12 solar panels in Revit 2018's export of `rac_basic`; two potted plants, whose plant is a nested part that isn't read; and a door with a solid Revit doesn't draw.
+Of the family elements that aren't parts of a curtain wall, all but one of those in the exports are read. 14,516 of 14,531 have Revit's materials. 32 of them are coverings that Revit gives none. The other 15 are 12 solar panels in Revit 2017's export of `rac_basic`; two potted plants, whose plant is a nested part that isn't read; and a door with a solid Revit doesn't draw.
 
-The 12 panels are drawn at another level of detail there, not in other materials. Revit 2018's export lists three materials for each, where Revit 2024's lists five. Read at Medium, the file gives those three, and then all 303 of its family elements that are in the export have Revit 2018's materials. At Fine 291 do. So that export was made from a view at Medium, where the panels' cells and rack aren't drawn. rvt-rs reads every element at Fine, as Revit's exporter does where no view says otherwise.
+The 12 panels are drawn at another level of detail there, not in other materials. Revit 2017's export lists three materials for each, where Revit 2024's lists five. Read at Medium, the file gives those three, and then all 303 of its family elements that are in the export have Revit 2017's materials. At Fine 291 do. So that export was made from a view at Medium, where the panels' cells and rack aren't drawn. rvt-rs reads every element at Fine, as Revit's exporter does where no view says otherwise.
 
 No element that had Revit's materials has others now, but for 9 roofs that Revit splits into pieces (RE-548).
 

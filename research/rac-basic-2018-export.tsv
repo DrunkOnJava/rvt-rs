@@ -1,6 +1,6 @@
-# A Revit 2018 export of Autodesk's rac_basic_sample_project: rac_basic_sample_project.ifc, attached by a
+# An export by Revit 2017 of Autodesk's rac_basic_sample_project: rac_basic_sample_project.ifc, attached by a
 # user to the discussion of the IFC for Revit wiki's "Exporting Zones" page (SourceForge `ifcexporter`,
-# 2018-01-04), beside the .rvt it was made from. Its header names exporter 17.4.0.0 for Revit 2018, IFC4
+# 2018-01-04), beside the .rvt it was made from. Its header names `Autodesk Revit 2017 (ENU)` and exporter 17.4.0.0, IFC4
 # and `ViewDefinition [ReferenceView_V1.0]`; it holds 17 `IfcSpace`, 14 rooms and 3 MEP Spaces (RE-326
 # section 5). Its provenance is a forum user's, not Autodesk's, and it carries no licence, so it is
 # fetched for a Measure run by tools/ci/fetch-rac-basic-2018-export.sh, pinned by sha256 and byte count,

@@ -178,9 +178,8 @@ fn re1_curtain_mullions_and_panels_take_revits_materials() {
 }
 
 // ---------------------------------------------------------------------------
-// #1158: plain-host mullions measured on Revit 2019, 2020 and 2023 samples.
-// The 2021 test asserts that an unmeasured release exports but says so. These
-// tests use RVT_SAMPLE_PROJECTS_DIR and skip when the samples are absent.
+// #1158: plain-host mullions on the Revit 2019 to 2023 samples. These tests
+// use RVT_SAMPLE_PROJECTS_DIR and skip when the samples are absent.
 // ---------------------------------------------------------------------------
 
 const ARCHITECTURAL_MULLIONS: usize = 144;
@@ -271,40 +270,16 @@ fn revit_2020_mullion_hosts_are_measured() {
 }
 
 #[test]
-fn revit_2023_mullion_hosts_are_measured() {
-    check_measured_sample("2023-racbasicsampleproject.rvt", 2023);
+fn revit_2021_mullion_hosts_are_measured() {
+    check_measured_sample("2021-racbasicsampleproject.rvt", 2021);
 }
 
 #[test]
-fn unmeasured_revit_2021_mullion_hosts_refusal_is_reported() {
-    let Some(path) = sample("2021-racbasicsampleproject.rvt") else {
-        return;
-    };
-    let mut rf = RevitFile::open(&path).expect("open unmeasured sample");
-    assert_eq!(rf.layout_release().expect("layout release"), 2021);
-    let result = RvtDocExporter
-        .export_with_diagnostics(&mut rf)
-        .expect("export still writes the file");
-    let expected = format!(
-        "{ARCHITECTURAL_MULLIONS} curtain mullion(s) could not be checked against their host and type"
-    );
-    let warning = result
-        .diagnostics
-        .warnings
-        .iter()
-        .find(|warning| warning.contains(&expected))
-        .unwrap_or_else(|| {
-            panic!(
-                "no warning for the refused plain-host reader: {:?}",
-                result.diagnostics.warnings
-            )
-        });
-    assert!(
-        warning.contains("not measured on Revit 2021"),
-        "warning does not name the refused release: {warning}"
-    );
-    assert!(
-        warning.contains("written without the plain-host classification"),
-        "warning does not say what the export lacks: {warning}"
-    );
+fn revit_2022_mullion_hosts_are_measured() {
+    check_measured_sample("2022-racbasicsampleproject.rvt", 2022);
+}
+
+#[test]
+fn revit_2023_mullion_hosts_are_measured() {
+    check_measured_sample("2023-racbasicsampleproject.rvt", 2023);
 }

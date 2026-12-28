@@ -29,7 +29,7 @@ import ifcopenshell.util.element as element_util
 
 def material_names(material):
     """The names of an element's material or material set, the white space around each
-    dropped: Revit 2018's exports write " <Unnamed>", later ones "<Unnamed>"."""
+    dropped: Revit 2017 and 2018 write " <Unnamed>", later ones "<Unnamed>"."""
     if material is None:
         return set()
     if material.is_a("IfcMaterial"):

@@ -70,3 +70,17 @@ Entity types are Revit's except for 4 spread footings on `modelo_bim` (`Sapata d
 Einhoven (magnetar, Revit 2023, no Revit export available) goes from 24 walls (the 2023 ArcWall path) to 26 walls, 9 curtain panels and 2 windows. The additions are unverified.
 
 The export diagnostics carry a warning listing what a 2023 export does not read.
+
+## Since 2026-12-25: what's nested in a door or window
+
+No rule told the 8 frames and sill cuts of `Exemplo_data` from the muntins nested in the same windows, so all were left out. The rule is in their saved graphics.
+
+| nested in the 4 windows | elements | solids it's drawn with | in Revit's export |
+|---|---:|---|---:|
+| `M_Moldura-janela-interior-plana`, `M_Recorte-Janela-Exterior-Plana` | 8 | at every detail level | 8 |
+| `M_Padrão do montante_2x2` | 14 | from the medium level on | 0 |
+
+Revit's exporter draws an element at the detail level of the view that's exported, and at fine without a view (revit-ifc, `GeometryUtil.GetIFCExportGeometryOptions`; CLEANROOM.md source 5). It writes a family instance that is no door or window only if there's a body then (RE-557). This export was made from a coarse view: its door `337211` lacks the handle too, 63 mm deep, which the family draws at the fine level alone. So the muntins are missing for the view's sake. Revit 2024's export of Snowdon Towers Architectural (local only) does have such muntins, `Muntin Pattern_3x1` among them.
+
+rvt-rs draws every element at the fine level. It writes all 22 now, and has every element of this export: 45 of 45. The 8 have Revit's body, to 0.1% of its volume. What's nested in a door or window and draws nothing at the fine level is left out by RE-557, as on files from Revit 2024 on, where this rule never was. Without the saved graphics (`--no-saved-meshes`) all 22 are written, each as its record's box, like any other element.
+

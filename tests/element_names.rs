@@ -12,7 +12,7 @@
 //! their exports. Skips what is absent.
 
 use rvt::RevitFile;
-use rvt::ifc::{RvtDocExporter, write_step};
+use rvt::ifc::{ExportOptions, run_export, write_step};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -115,10 +115,8 @@ fn names_by_tag(step: &str) -> BTreeMap<u64, (String, String)> {
 /// checking each against the reference.
 fn check(rvt: &Path, reference: &Path) -> usize {
     let mut rf = RevitFile::open(rvt).expect("open");
-    let result = RvtDocExporter
-        .export_with_diagnostics(&mut rf)
-        .expect("export");
-    let ours = names_by_tag(&write_step(&result.model));
+    let export = run_export(&mut rf, &ExportOptions::default()).expect("export");
+    let ours = names_by_tag(&write_step(&export.model));
     let theirs = names_by_tag(&std::fs::read_to_string(reference).expect("reference IFC"));
     let mut named = 0;
     for (tag, (name, object_type)) in &ours {
