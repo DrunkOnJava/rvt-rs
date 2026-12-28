@@ -4127,7 +4127,19 @@ fn apply_record_level_reference_storeys(
     if level_storey_bind.is_empty() {
         return;
     }
-    for entity in entities.iter_mut() {
+    let in_site: std::collections::HashSet<usize> = entities
+        .iter()
+        .find_map(|entity| match entity {
+            entities::IfcEntity::SiteGround { surfaces, .. } => Some(surfaces.iter().copied()),
+            _ => None,
+        })
+        .into_iter()
+        .flatten()
+        .collect();
+    for (entity_index, entity) in entities.iter_mut().enumerate() {
+        if in_site.contains(&entity_index) {
+            continue;
+        }
         let Some(level_id) = record_level_element_id(entity) else {
             continue;
         };
@@ -5453,12 +5465,19 @@ pub(crate) fn build_export_diagnostics_and_decisions(
             })
             .flatten()
             .collect();
+        let placements = step_writer::placements(model);
         let mut storey_binds = StoreyBindCounts::default();
         for (index, entity) in model.entities.iter().enumerate() {
             let entities::IfcEntity::BuildingElement { storey_index, .. } = entity else {
                 continue;
             };
-            if parts.contains(&index) {
+            if parts.contains(&index)
+                || placements
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .is_some_and(|placement| !placement.is_element())
+            {
                 continue;
             }
             match (storey_index, storey_bind_source(entity)) {
