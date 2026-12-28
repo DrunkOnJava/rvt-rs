@@ -107,6 +107,9 @@ pub struct ElementParameters {
     pub unresolved: BTreeSet<u64>,
     /// The type of each element whose record names one.
     pub types: BTreeMap<u64, i64>,
+    /// The session that each element was made in: its creation episode, which
+    /// its `UniqueId` begins with.
+    pub sessions: BTreeMap<u64, u32>,
 }
 
 impl ElementParameters {
@@ -131,6 +134,7 @@ struct RecordParameters {
     instance_defaults: BTreeSet<i64>,
     unresolved_slots: usize,
     master_symbol: Option<i64>,
+    session: u32,
 }
 
 /// The system-family element records that name their type, as (element
@@ -421,6 +425,7 @@ fn read_selected(
                         .find(|link| link.0 == class_name)
                         .and_then(|link| root.fields.get(link.1))
                         .and_then(|value| crate::native_metadata::identifier(value).ok()),
+                    session: record.identity.creation_episode,
                 },
             );
             Ok(())
@@ -453,6 +458,7 @@ fn read_selected(
             continue;
         };
         let mut values = record.own.clone();
+        result.sessions.insert(element_id, record.session);
         if let Some(of) = record.master_symbol.filter(|of| *of >= 0) {
             result.types.insert(element_id, of);
         }
