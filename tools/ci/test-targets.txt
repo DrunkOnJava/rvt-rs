@@ -158,6 +158,7 @@ real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
 local     older_area_is_external
 real      older_walls                      corpus=none
+real      opening_placement_axes_before_2024 corpus=sample-projects
 real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
