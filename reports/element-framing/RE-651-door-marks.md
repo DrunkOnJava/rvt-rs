@@ -2,11 +2,11 @@
 
 **Date:** 2026-12-27. **Status:** positive.
 
-**Result:** the Mark of a door placed in a wall is `m_doorNumber`, a field of the `FamInstDoor` object in the door's own record. rvt-rs read a Mark only where a record holds it among its text parameters, as a window does, so it had none for these doors. It has them now. Measured on saves of Revit 2015 to 2027.
+**Result:** the Mark of a door placed in a wall is `m_doorNumber`, a field of the `FamInstDoor` object in the door's own record. rvt-rs read a Mark only where a record holds it among its text parameters, as a window does, so it had none for these doors. It has them now.
 
 ## 1. How it was found
 
-Revit keeps the finished table of a schedule in the file. On Autodesk's `rac_advanced` the door schedule is sorted by Mark and has 100 rows. For the 17 doors in curtain walls the table also holds the width as text (`915` or `1830`), so it shows in which rows those doors are. rvt-rs read a Mark for 14 of the 100 doors, all of them in curtain walls. With those alone the 17 widths are not in the rows where Revit has them.
+Revit keeps the finished table of a schedule in the file. On Autodesk's `rac_advanced` the door schedule is sorted by Mark and has 100 rows. For the 17 doors in curtain walls the table also holds the width as text (`915` or `1830`), so it shows in which rows those doors are. rvt-rs read a Mark for 14 of the 100 doors, all of them in curtain walls. With those alone the 17 widths don't come out in the rows where Revit has them.
 
 The record of any other door holds an object that rvt-rs did not read:
 
@@ -14,7 +14,7 @@ The record of any other door holds an object that rvt-rs did not read:
 FamInstDoor {"m_doorNumber":"122", ...}
 ```
 
-86 of the 100 doors have one, and the 14 others have the Mark parameter. Sorted by these, all 100 rows have the width text exactly where Revit has it.
+86 of the 100 doors have one, and the 14 others have the Mark parameter. Sorted by these, the 17 widths are in exactly the rows where Revit has them. The other 83 rows have no text to compare.
 
 ## 2. Against Revit's exports
 
@@ -37,9 +37,15 @@ On 13 more such panels of the office the number is empty, and Revit writes no `M
 
 A value that is empty is not listed. Where a door had both, the parameter would be used, as for any other parameter that is read in two places. On the files below no door has both.
 
-| file | doors with a number | empty | with a Mark parameter too |
-|---|---:|---:|---:|
-NUMBERSTABLE
+| project | releases | doors with a number | empty | with a Mark parameter too |
+|---|---|---:|---:|---:|
+| `rac_advanced` | 2015 to 2018, 2020 to 2022, 2025, 2027 | 90 | 4 | 0 |
+| `rac_basic` | 2016, 2017, 2019 to 2022, 2024 to 2027 | 11 | 0 | 0 |
+| `rme_advanced` | 2015, 2025 | 109 | 2 | 0 |
+| Core Interior | 2024 | 185 | 0 | 0 |
+| BIM4LCA office, as built | 2024 | 359 | 25 | 0 |
+
+Revit's exports in §2 are of 2024 and 2025 files. On the other releases the numbers were compared with the same project's 2025 save: every door with a number has the same one there, by ElementId.
 
 ## 4. Not covered
 
