@@ -471,12 +471,14 @@ pub(super) fn attach_stair_names(
     }
 }
 
-/// Give each Revit 2025, 2026 or 2027 stair its actual risers, riser height
-/// and tread depth, and each run its risers, its height over its risers, its
-/// stair's tread depth and its number of treads, from their native records
-/// ([`crate::native_stairs::native_stair_counts`]). On 2026 and 2027 these
-/// are the values of the standard stair property sets and quantities
-/// (RE-341).
+/// Give each stair and run of a save whose native records the stair reader
+/// covers (Revit 2016 to 2023 and 2025 to 2027) its actual risers, riser
+/// height and tread depth, and each run its risers, its height over its
+/// risers, its stair's tread depth and its number of treads, from those
+/// records ([`crate::native_stairs::native_stair_counts`]). On 2026 and 2027
+/// these are the values of the standard stair property sets and quantities
+/// (RE-341); on 2016 to 2023 they give the stairs the dimensions their saved
+/// records hold, in place of the 2024 byte anchors those saves lack (#1158).
 pub(super) fn attach_native_stair_dimensions(rf: &mut RevitFile, products: &mut [DecodedElement]) {
     let ids = |class: &str| -> BTreeSet<u64> {
         products
@@ -511,10 +513,7 @@ pub(super) fn attach_native_stair_dimensions(rf: &mut RevitFile, products: &mut 
         } else if element.class == "StairsRun" {
             if let Some(run) = run_counts.get(&id) {
                 fields.push((STAIR_RISER_COUNT_FIELD, integer(run.risers)));
-                fields.push((
-                    STAIR_RISER_HEIGHT_FIELD,
-                    scalar(run.height_feet / run.risers as f64),
-                ));
+                fields.push((STAIR_RISER_HEIGHT_FIELD, scalar(run.riser_height_feet)));
                 if let Some(stair) = stair_counts.get(&run.stair) {
                     fields.push((STAIR_TREAD_DEPTH_FIELD, scalar(stair.tread_depth_feet)));
                 }

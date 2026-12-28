@@ -230,6 +230,75 @@ pub(super) fn attach_stair_run_bodies(
     }
 }
 
+/// Give each stair run of a 32-bit save (Revit 2016 to 2023,
+/// [`crate::native_stairs::NATIVE_RUN_REVIT_VERSIONS`]) the length of its
+/// native stairs path and its run type's nosing length. The path is the
+/// run's left boundary offset by half its width, with mitred turns, straight
+/// or wound; it is the length Revit's `StairsRun.GetStairsPath` gives and
+/// revit-ifc exports as `Length` (RE-648). Neither value is a saved base
+/// quantity, so this reads the native records even though the run keeps the
+/// body and NetVolume of the mesh saved in the file (RE-603), which a drawn
+/// body would replace with its own. `references` is the run id to saved
+/// reference list map read with the 32-bit element records; its
+/// OST_StairsRuns type definitions come from
+/// [`crate::native_stairs::component_type_ids`]. A run whose references name
+/// no one run type, or whose native records do not give its stairs path,
+/// gets neither field.
+pub(super) fn attach_saved_stair_run_lengths(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    references: &BTreeMap<u32, Vec<u64>>,
+    products: &mut [DecodedElement],
+) {
+    use crate::partition_type_records as ptr;
+    if !crate::native_stairs::NATIVE_RUN_REVIT_VERSIONS.contains(&revit_version) {
+        return;
+    }
+    let Ok([run_types, _]) = crate::native_stairs::component_type_ids(rf) else {
+        return;
+    };
+    let mut runs: BTreeMap<u64, u64> = BTreeMap::new();
+    for element in products
+        .iter()
+        .filter(|element| element.class == "StairsRun")
+    {
+        let Some(id) = element.id else {
+            continue;
+        };
+        let Some(saved) = references.get(&id) else {
+            continue;
+        };
+        if let Some(type_id) = ptr::unique_type_reference(saved, &run_types) {
+            runs.insert(u64::from(id), u64::from(type_id));
+        }
+    }
+    let Ok(native) = crate::native_stairs::native_run_lengths(rf, &runs) else {
+        return;
+    };
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "StairsRun")
+    {
+        let Some(run) = element.id.and_then(|id| native.get(&u64::from(id))) else {
+            continue;
+        };
+        element.fields.push((
+            STAIR_RUN_LENGTH_FIELD.into(),
+            InstanceField::Float {
+                value: run.length_feet,
+                size: 8,
+            },
+        ));
+        element.fields.push((
+            STAIR_NOSING_LENGTH_FIELD.into(),
+            InstanceField::Float {
+                value: run.nosing_length_feet,
+                size: 8,
+            },
+        ));
+    }
+}
+
 /// Give each stair the nosing length every one of its runs has, where they
 /// all have one and it is the same: revit-ifc's `NosingLengthCalculator`
 /// (CLEANROOM.md source 5) takes a stair's from the type of its first run.

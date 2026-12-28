@@ -454,6 +454,14 @@ pub fn recover_partition_schema_mvp(
         attach_old_stair_names(rf, &references, &mut out.products);
         // --- Stair parts' and railings' materials (RE-548) ---
         attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
+        // --- Stair dimensions and a run's length from the saved native
+        // records, as on Revit 2025+ saves (#1158): a 32-bit save's element
+        // records keep the references to its run types, which the native
+        // reader takes instead of the 2024 record layout. The run keeps the
+        // body and NetVolume of its saved mesh. ---
+        attach_stair_dimensions(rf, revit_version, &mut out.products);
+        attach_saved_stair_run_lengths(rf, revit_version, &references, &mut out.products);
+        attach_stair_nosing_lengths(&mut out.products);
         // --- Beam systems, trusses and assemblies, with their parts under them (RE-537, RE-600) ---
         attach_assemblies(
             rf,
