@@ -156,6 +156,7 @@ real      notched_stairs                   corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
+local     older_area_is_external
 real      older_walls                      corpus=none
 real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
