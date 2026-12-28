@@ -175,6 +175,8 @@ mod old_wall_types;
 mod older_walls;
 #[path = "../one_member_partitions.rs"]
 mod one_member_partitions;
+#[path = "../open_difat_chain.rs"]
+mod open_difat_chain;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
 #[path = "../opening_solids.rs"]

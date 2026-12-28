@@ -588,7 +588,7 @@ impl RevitFile {
     /// ));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn open_bytes_with_limits(bytes: Vec<u8>, limits: OpenLimits) -> Result<Self> {
+    pub fn open_bytes_with_limits(mut bytes: Vec<u8>, limits: OpenLimits) -> Result<Self> {
         if (bytes.len() as u64) > limits.max_file_bytes {
             return Err(Error::TooLarge {
                 what: "the in-memory buffer".into(),
@@ -599,6 +599,7 @@ impl RevitFile {
         if bytes.len() < 8 || bytes[..8] != [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
             return Err(Error::NotACfbFile);
         }
+        crate::difat::end_chain(&mut bytes);
         let cfb = CompoundFile::open(Cursor::new(bytes)).map_err(|e| Error::Cfb {
             op: "open",
             path: None,
