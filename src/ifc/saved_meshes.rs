@@ -1082,10 +1082,12 @@ fn attach_impl(
     let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     let mut reshaped: BTreeMap<usize, mesh_outlines::SavedShape> = BTreeMap::new();
     let mut open_floors: BTreeSet<usize> = BTreeSet::new();
-    // The floors whose sketch isn't read, which take their area from their saved mesh. A
-    // foundation slab is a `Floor` of another category, and has no area either way.
+    // The floors whose sketch isn't read, which take their area from their saved mesh.
     let mut unread_floors: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     let mut floor_shapes: Vec<(usize, mesh_outlines::SavedShape)> = Vec::new();
+    // RE-657: the slabs and wall foundations of the Structural Foundations category.
+    let mut foundations: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let mut foundation_shapes: Vec<(usize, mesh_outlines::SavedShape)> = Vec::new();
     let cut: BTreeSet<usize> = model
         .entities
         .iter()
@@ -1128,10 +1130,15 @@ fn attach_impl(
         let uncut = !cut.contains(&index);
         let category = u32::try_from(id).ok().and_then(|id| categories.get(&id));
         let floor = category == Some(&Some(crate::partition_element_records::OST_FLOORS));
+        let foundation = category
+            == Some(&Some(
+                crate::partition_element_records::OST_STRUCTURAL_FOUNDATION,
+            ));
         let drawn = match ifc_type.to_ascii_uppercase().as_str() {
             "IFCCOLUMN" if resolved => &mut column_rectangles,
             "IFCSLAB" | "IFCCOVERING" if resolved && uncut => &mut outlines,
             "IFCSLAB" if !resolved && uncut && floor => &mut unread_floors,
+            "IFCSLAB" | "IFCFOOTING" if !resolved && uncut && foundation => &mut foundations,
             _ => continue,
         };
         drawn.entry(id).or_default().push(index);
@@ -1570,6 +1577,17 @@ fn attach_impl(
                 .flatten();
             floor_shapes.extend(shape.map(|shape| (*index, shape)));
         }
+        if let Some([index]) = foundations
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            let shape = whole
+                .then(|| mesh_outlines::saved_shape(&model.entities[*index], primitives))
+                .flatten();
+            foundation_shapes.extend(shape.map(|shape| (*index, shape)));
+        }
         if let Some(&index) = ceilings
             .get(&element.identity.element_id)
             .and_then(|indices| indices.first())
@@ -1972,6 +1990,7 @@ fn attach_impl(
     let moved = add_mesh_volumes(model, &volumes, &members);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
     mesh_outlines::add_areas(model, &floor_shapes);
+    mesh_outlines::add_foundation_quantities(model, &foundation_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
     add_beam_quantities(model, &mut beams);
