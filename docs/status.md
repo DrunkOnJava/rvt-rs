@@ -1443,7 +1443,7 @@ included. The rule is unmeasured against a
 Revit export made with the default setup, because no project in the corpus
 has a room outside its last phase and such an export: Autodesk's
 `rac_basic_sample_project` has 14 rooms in the second of its three phases, on
-all 13 releases, and a public Revit 2018 export of it holds all 14. They are
+all 13 releases, and a public Revit 2017 export of it holds all 14. They are
 left out by that change's default and written with `--phase "Working Drawings"`,
 which writes 14 of that export's 17 spaces by GlobalId and changes no other
 entity (Measure runs [41784415396](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784415396) and [41784419457](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784419457)).
@@ -1876,7 +1876,10 @@ own exports of four projects have none of the 152 there (131 of them in two file
 local only). They do have the 181 plants and people of three more (local only), which are drawn
 from Autodesk's render library, and those stay. The diagnostics count what's left out as
 `element_draws_nothing`. It needs the saved graphics, which are read by default
-from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
+(`reports/element-framing/RE-557-elements-that-draw-nothing.md`). Since 2026-12-25 it
+also stands in for two narrower rules, by which a device taken for one nested in another
+(RE-79) and, before Revit 2024, whatever is nested in a door or window (RE-81) were left out
+even if they draw something.
 
 **RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
 rendered content from the mesh that Revit saves beside its picture, which its
@@ -2376,7 +2379,7 @@ Revit's default might leave out. Measured (Measure run [42035308270](https://git
 saves of 2016 to 2027 each write 14 `IfcSpace` of kind `room` (0 before) and the
 other 99 of 111 exports, held-out ones included, are byte for byte as before; the
 default is byte for byte the `--phase "Working Drawings"` export and pairs 14 of
-the Revit 2018 export's 17 spaces by GlobalId, and naming the last phase writes
+the Revit 2017 export's 17 spaces by GlobalId, and naming the last phase writes
 what 0.14.0 wrote (`reports/element-framing/RE-326-room-phases.md` §9.4).
 
 **RE-328 (2026-11-04)** finds which test of `beam_body` keeps a beam as its

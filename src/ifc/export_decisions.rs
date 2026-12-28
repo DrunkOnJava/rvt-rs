@@ -81,10 +81,11 @@ pub const MAX_DECISIONS_PER_REASON: usize = 5_000;
 
 /// The reasons whose `detail` is a code rvt-rs writes, not text from the
 /// project, so [`ExportDecisionLog::anonymize`] keeps it.
-const CODE_DETAIL_REASONS: [&str; 8] = [
+const CODE_DETAIL_REASONS: [&str; 9] = [
     "area_without_proven_body",
     "area_body_refused",
     "body_is_record_box",
+    "grid_line_alone_in_its_direction",
     "slab_shape_refused",
     "wall_base_cut_refused",
     "wall_end_extension_refused",

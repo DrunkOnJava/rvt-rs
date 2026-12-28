@@ -93,3 +93,13 @@ rvt-rs's export of each project held to that release's own:
 | Revit 2027 | 12 | 12 | 12 | 48 | 48 |
 
 15 of each 48 axes are arcs. `tools/re/grids_vs_ifc.py` compares arcs now, by their ends and middle.
+
+## 7. 2026-12-25: a line that is in no grid is counted
+
+A straight line can end up in no grid: each grid needs lines of two directions, and where the directions don't pair off, one can be left alone (revit-ifc, `GridExporter`: "not export the orphan grid"). rvt-rs left such a line out as Revit does, but without a word. The diagnostics count them now (`grid_line_alone_in_its_direction`), and the decision log gives each line's direction in full, with the nearest of the others beside it. Lines and arcs that cross no storey's elevation are counted apart (`grid_line_crosses_no_storey`).
+
+**Which line is left alone can depend on the release.** Two lines that look parallel are of two directions if they differ in the ninth decimal. The exporter takes the directions in the order of their X and Y, and Revit 2026 runs each line the other way, so it takes them in the reverse order. Then other pairs are made, and another line may be left. That's by the rules of §3, tried on 20,480 small cases of four directions, nearly square: with a turn of a few billionths of a radian, one release leaves out one line and the other a different one.
+
+red1oon's building (#2547) looks like such a case. It's saved by Revit 2025 and exported by Revit 2026. On five of its models that export has two lines that rvt-rs leaves out, and lacks one that rvt-rs writes. rvt-rs writes what Revit 2025 would for a file of Revit 2025. No file at hand has such a line, so this isn't confirmed yet.
+
+What a turn that small does shows on a made-up copy of `rac_basic` 2024 (local only), in which only the line `B` was turned by 3 billionths of a radian. As saved, the file has one grid of `D` to `G`, `1` to `7` and `A` to `C`, as in Revit's export. In the copy `A` and `C` are with `D` to `G`, and `B` is in no grid. The decision log says of it: `runs along (1, 0.000000002999996776814669), and nearest to it others along (1, -0.0000000000000032231853310744253)`.
