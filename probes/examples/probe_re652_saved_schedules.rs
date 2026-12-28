@@ -5,7 +5,8 @@
 //! from the definition and the elements of the file, the rows are Revit's.
 //!
 //! Writes a workbook of the schedules alone, without the elements of an export. Its overview names
-//! each schedule, with its rows or with what stood in the way.
+//! each schedule, with its rows or with what stood in the way. With `--elements` it is the whole
+//! workbook, as `rvt-schedule` writes it.
 //!
 //! ```bash
 //! cargo run --profile ci -p rvt-probes --example probe_re652_saved_schedules -- model.rvt out.xlsx
@@ -16,7 +17,7 @@
 
 use anyhow::{Context, Result};
 use rvt::RevitFile;
-use rvt::ifc::IfcModel;
+use rvt::ifc::{ExportOptions, IfcModel, run_export};
 use rvt::workbook::{WorkbookOptions, workbook_lossy};
 
 fn main() -> Result<()> {
@@ -25,11 +26,12 @@ fn main() -> Result<()> {
         .next()
         .context("usage: probe_re652_saved_schedules model.rvt out.xlsx")?;
     let out = args.next().context("no path for the workbook")?;
-    let workbook = workbook_lossy(
-        &mut RevitFile::open(model)?,
-        &IfcModel::default(),
-        &WorkbookOptions::new(),
-    )?;
+    let mut file = RevitFile::open(model)?;
+    let elements = match args.next().as_deref() {
+        Some("--elements") => run_export(&mut file, &ExportOptions::default())?.model,
+        _ => IfcModel::default(),
+    };
+    let workbook = workbook_lossy(&mut file, &elements, &WorkbookOptions::new())?;
     for warning in &workbook.diagnostics.warnings {
         eprintln!("{}", warning.message);
     }
