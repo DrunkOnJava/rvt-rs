@@ -214,6 +214,53 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
             &[("m_levelId", -1006916, "ElementId")],
         )?;
     }
+    // What a wall stands on and goes up to (RE-653). One that goes up to no level is unconnected.
+    if matches!(root.class_name.as_str(), "SWall" | "ArcWall") {
+        append_levels(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[("m_assocLevelId", -1001107), ("m_upToLevelId", -1001103)],
+        )?;
+    }
+    // The levels between which a column stands, and how far off them (RE-653).
+    if root.class_name == "FamilyInstance" {
+        let of_class = |class: &str| -> Vec<usize> {
+            let objects = graph.objects.iter().enumerate();
+            objects
+                .filter(|(_, object)| object.class_name == class)
+                .map(|(at, _)| at)
+                .collect()
+        };
+        if let [base, top] = of_class("FamilyLevelRef")[..] {
+            for (at, level, offset) in [(base, -1002063, -1002065), (top, -1002064, -1002066)] {
+                append_levels(
+                    &mut result,
+                    graph,
+                    at,
+                    "FamilyLevelRef.",
+                    &[("m_elemId", level)],
+                )?;
+                append_fields(
+                    &mut result,
+                    graph,
+                    at,
+                    "FamilyLevelRef.",
+                    &[("m_offset", offset, "Double")],
+                )?;
+            }
+        }
+        if let [driver] = of_class("FamInstCurveDriver")[..] {
+            append_levels(
+                &mut result,
+                graph,
+                driver,
+                "FamInstCurveDriver.",
+                &[("m_refLevelId", -1001383)],
+            )?;
+        }
+    }
     // A sheet is a drafting view with a sheet number (RE-652).
     let number = root.fields.get("m_sheetNumber").and_then(Fv::as_str);
     if root.class_name == "DBViewDrafting" && number.is_some_and(|number| !number.is_empty()) {
@@ -550,6 +597,28 @@ fn append_fields(
                 raw_value,
                 value_semantics: "serialized_not_evaluated",
             });
+        }
+    }
+    Ok(())
+}
+
+/// [`append_fields`] for fields that name a level, where they name one.
+fn append_levels(
+    result: &mut SavedMetadata,
+    graph: &ObjectGraph,
+    source_object: usize,
+    prefix: &str,
+    fields: &[(&str, i64)],
+) -> Result<()> {
+    for &(field, parameter_id) in fields {
+        let level = graph.objects[source_object].fields.get(field);
+        if level
+            .map(identifier)
+            .transpose()?
+            .is_some_and(|level| level >= 0)
+        {
+            let level = [(field, parameter_id, "ElementId")];
+            append_fields(result, graph, source_object, prefix, &level)?;
         }
     }
     Ok(())
