@@ -1438,11 +1438,12 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         let (bound, keep) = if loop_closes(&surface, &segments)? {
             (STRICT_JOIN, Keeps::new())
         } else {
-            let loose = if research_trim {
-                loop_join_bound(&surface, &segments)?
-            } else {
-                None
-            };
+            let loose =
+                if research_trim && matches!(&surface, ParametricSurface::HermiteSurf { .. }) {
+                    loop_join_bound(&surface, &segments)?
+                } else {
+                    None
+                };
             if let Some(bound) = loose {
                 (bound, Keeps::new())
             } else {
@@ -1453,9 +1454,10 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     .map(|(at, keep_q, _)| (at, keep_q))
                     .collect();
                 if keep.is_empty() {
-                    // Ends that are one vertex to Revit.
+                    // Keep HermiteSurf inside its measured opt-in repair scope (<= 1e-5 ft).
                     ensure!(
-                        joins_whole(&surface, &segments, SAME_VERTEX_FEET)?,
+                        !matches!(&surface, ParametricSurface::HermiteSurf { .. })
+                            && joins_whole(&surface, &segments, SAME_VERTEX_FEET)?,
                         "disconnected parametric trim in model coordinates"
                     );
                     (SAME_VERTEX_FEET, keep)
