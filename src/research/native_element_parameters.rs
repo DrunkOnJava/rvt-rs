@@ -105,6 +105,8 @@ pub struct ElementParameters {
     /// The elements that such a slot is of, or whose type it is of: a family
     /// parameter that they don't list may have a value.
     pub unresolved: BTreeSet<u64>,
+    /// The type of each element whose record names one.
+    pub types: BTreeMap<u64, i64>,
 }
 
 impl ElementParameters {
@@ -451,6 +453,9 @@ fn read_selected(
             continue;
         };
         let mut values = record.own.clone();
+        if let Some(of) = record.master_symbol.filter(|of| *of >= 0) {
+            result.types.insert(element_id, of);
+        }
         result.unresolved_family_slots += record.unresolved_slots;
         let symbol = record.master_symbol.and_then(|id| records.get(&id));
         if record.unresolved_slots + symbol.map_or(0, |symbol| symbol.unresolved_slots) > 0 {

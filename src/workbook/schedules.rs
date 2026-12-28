@@ -29,6 +29,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 const OST_REVISIONS: i64 = -2_006_070;
+const OST_SHEETS: i64 = -2_003_100;
 const FAMILY_AND_TYPE: i64 = -1_002_052;
 const FAMILY: i64 = -1_002_051;
 const TYPE: i64 = -1_002_050;
@@ -177,6 +178,9 @@ impl Saved {
         if categories.contains(&OST_AREAS) {
             members.insert(OST_AREAS, schedules.area_schemes.keys().copied().collect());
         }
+        if categories.contains(&OST_SHEETS) {
+            members.insert(OST_SHEETS, schedules.sheets.clone());
+        }
         let phases = file.memoised_phase_filter();
         Ok(Self {
             schedules,
@@ -205,6 +209,19 @@ impl Saved {
         names: &Names<'_>,
         unit: LengthUnit,
     ) -> Vec<Outcome> {
+        // An element that isn't in the export has the names of another one of
+        // its type.
+        let mut names = names.clone();
+        let by_type: BTreeMap<i64, (&str, &str)> = names
+            .iter()
+            .filter_map(|(id, named)| Some((*values.types.get(id)?, *named)))
+            .collect();
+        for (id, of) in &values.types {
+            if let Some(named) = by_type.get(of) {
+                names.entry(*id).or_insert(*named);
+            }
+        }
+        let names = &names;
         let mut schedules: Vec<&Schedule> = self.schedules.schedules.values().collect();
         schedules.sort_by(|a, b| natural(&a.name, &b.name));
         schedules
@@ -444,6 +461,21 @@ fn natural(a: &str, b: &str) -> Ordering {
     a.len().cmp(&b.len())
 }
 
+/// Why a schedule that needs `field` can't be worked out, with an element to
+/// look at.
+fn not_read(how: &str, field: &Field, unread: &[u64], of: usize) -> String {
+    let heading = &field.heading;
+    let one = unread.first().copied().unwrap_or_default();
+    if unread.len() == of {
+        format!("it is {how} by {heading}, which isn't read")
+    } else {
+        let some = unread.len();
+        format!(
+            "it is {how} by {heading}, which isn't read for {some} of its {of} elements, such as {one}"
+        )
+    }
+}
+
 /// Each element's values of the fields that a schedule is sorted by.
 type Keys = BTreeMap<u64, Vec<Value>>;
 
@@ -494,7 +526,12 @@ impl Table<'_> {
             rows.push(Row::Total(members));
         }
         let agreeing = self.check(&rows, drawn)?;
-        Ok(self.write(&rows, drawn, &keys, agreeing))
+        let sheet = self.write(&rows, drawn, &keys, agreeing);
+        let mut cells = sheet.rows.iter().flatten();
+        if cells.all(|cell| matches!(cell, Cell::Empty)) {
+            return Err("none of its values is read".into());
+        }
+        Ok(sheet)
     }
 
     fn field(&self, id: i64) -> Result<&Field, String> {
@@ -521,17 +558,18 @@ impl Table<'_> {
             .collect();
         for filter in &self.schedule.filters {
             let field = self.field(filter.field)?;
-            let mut kept = Vec::with_capacity(members.len());
+            let of = members.len();
+            let mut kept = Vec::with_capacity(of);
+            let mut unread = Vec::new();
             for id in members {
-                let passes = passes(self.raw(id, field), &self.value(id, field), filter);
-                match passes {
+                match passes(self.raw(id, field), &self.value(id, field), filter) {
                     Some(true) => kept.push(id),
                     Some(false) => {}
-                    None => {
-                        let field = &field.heading;
-                        return Err(format!("it is filtered by {field}, which isn't read"));
-                    }
+                    None => unread.push(id),
                 }
+            }
+            if !unread.is_empty() {
+                return Err(not_read("filtered", field, &unread, of));
             }
             members = kept;
         }
@@ -657,19 +695,20 @@ impl Table<'_> {
     }
 
     fn keys(&self, members: &[u64]) -> Result<Keys, String> {
-        let mut keys = BTreeMap::new();
-        for id in members {
-            let mut key = Vec::with_capacity(self.schedule.sorts.len());
-            for sort in &self.schedule.sorts {
-                let field = self.field(sort.field)?;
+        let mut keys: Keys = members.iter().map(|id| (*id, Vec::new())).collect();
+        for sort in &self.schedule.sorts {
+            let field = self.field(sort.field)?;
+            let mut unread = Vec::new();
+            for (id, key) in &mut keys {
                 let value = self.value(*id, field);
                 if value == Value::Unread {
-                    let field = &field.heading;
-                    return Err(format!("it is sorted by {field}, which isn't read"));
+                    unread.push(*id);
                 }
                 key.push(value);
             }
-            keys.insert(*id, key);
+            if !unread.is_empty() {
+                return Err(not_read("sorted", field, &unread, members.len()));
+            }
         }
         Ok(keys)
     }

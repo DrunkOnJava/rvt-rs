@@ -248,7 +248,8 @@ definition, its filters, its order and its phase, and compares them with the
 table that Revit saved with it. A schedule is written only where its rows are
 those of Revit's table and no value that Revit saved says something else. The
 overview names every other one, with what stood in the way: a field that isn't
-read, elements of a linked file, or no table to compare with. The lines that
+read, elements of a linked file, or no table to compare with. Sheet lists are
+among them, too. The lines that
 Revit draws around groups are left out, so that the sheet can be sorted and
 filtered. What they name is a column.
 

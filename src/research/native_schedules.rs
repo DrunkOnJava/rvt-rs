@@ -21,7 +21,7 @@ use crate::native_json::{agree, identifier_i64};
 use crate::native_parameters::ObjectGraph;
 use crate::native_saved_mesh::pointer;
 use anyhow::Result;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The built-in parameters that hold a view's phase and its phase filter.
 const VIEW_PHASE: i64 = -1_012_102;
@@ -40,6 +40,10 @@ pub struct Schedules {
     pub elevations: BTreeMap<i64, f64>,
     /// The area scheme of each area, by its ElementId.
     pub area_schemes: BTreeMap<u64, i64>,
+    /// The sheets that a sheet list has. A sheet is a drafting view with a
+    /// sheet number. One that is turned off for sheet lists isn't here, nor
+    /// is one that belongs to a definition that isn't placed.
+    pub sheets: BTreeSet<u64>,
 }
 
 /// Whether a phase filter shows an element, by the element's status in the
@@ -259,6 +263,7 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
         "PhaseFilterElem" => Some(&["m_id", "m_phaseStatusPresentation"]),
         "Level" => Some(&["m_id", "m_origin"]),
         "RoomElem" => Some(&["m_id", "m_areaSchemeId"]),
+        "DBViewDrafting" => Some(&["m_sheetNumber", "m_bScheduled", "m_unplacedOwnerId"]),
         _ => None,
     }
 }
@@ -267,9 +272,15 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
 /// included. Read on Revit 2015 to 2027.
 pub fn read(file: &mut RevitFile) -> Result<Schedules> {
     let options = Options {
-        selected_classes: ["DBViewSchedule", "PhaseFilterElem", "Level", "RoomElem"]
-            .map(String::from)
-            .into(),
+        selected_classes: [
+            "DBViewSchedule",
+            "PhaseFilterElem",
+            "Level",
+            "RoomElem",
+            "DBViewDrafting",
+        ]
+        .map(String::from)
+        .into(),
         releases: NATIVE_RELEASES,
         graph_fields: Some(kept),
         ..Options::default()
@@ -278,6 +289,7 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
     let mut phase_filters = BTreeMap::new();
     let mut elevations = BTreeMap::new();
     let mut area_schemes = BTreeMap::new();
+    let mut sheets = BTreeMap::new();
     extract_graphs(file, &options, |record| {
         let Some(graph) = &record.graph else {
             return Ok(());
@@ -290,6 +302,15 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
             Some("RoomElem") => {
                 let scheme = Object { graph, at: 0 }.id("m_areaSchemeId");
                 agree(&mut area_schemes, id, scheme.filter(|id| *id >= 0));
+            }
+            Some("DBViewDrafting") => {
+                let view = Object { graph, at: 0 };
+                let numbered = view
+                    .text("m_sheetNumber")
+                    .is_some_and(|number| !number.is_empty());
+                let placed = view.id("m_unplacedOwnerId").is_none_or(|owner| owner < 0);
+                let listed = numbered && placed && view.flag("m_bScheduled");
+                agree(&mut sheets, id, listed.then_some(()));
             }
             _ => {}
         }
@@ -305,6 +326,10 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
         area_schemes: area_schemes
             .into_iter()
             .filter_map(|(id, scheme)| Some((id, scheme?)))
+            .collect(),
+        sheets: sheets
+            .into_iter()
+            .filter_map(|(id, sheet)| sheet.map(|()| id))
             .collect(),
     })
 }
