@@ -232,6 +232,9 @@ fn ruled_rows(
 /// The most steps a face's grid may have in one direction.
 const AXIS_STEPS: f64 = 10_000.;
 
+/// The most steps [`ruled_rows`] walks for one component, over all of its faces.
+const ROW_STEPS: f64 = 100_000.;
+
 /// The most trim loops a face may hold.
 const MAX_TRIM_LOOPS: usize = 64;
 
@@ -1310,7 +1313,11 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
     let mut plane_anchors = BTreeMap::new();
     let mut bounds = Vec::new();
     let mut keeps = Vec::new();
+    // Whether an edge that crosses both parameters is shared with a face that is no plane. Such
+    // an edge follows the grid of each of its faces.
+    let mut crosses_curved = false;
     let mut next = Some(pointer(g, fi, &f.fields["m_pFirstLoop"])?.context("face loop")?);
+
     while let Some(li) = next {
         ensure!(seen_loops.insert(li), "trim loop cycle");
         ensure!(loops.len() < MAX_TRIM_LOOPS, "too many trim loops");
@@ -1356,6 +1363,8 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         // The spans come from the clamped samples the loop's polygon is made of, so
         // that a vertex the cells put on one lies on it exactly.
         for (points, edge) in segments.iter().zip(&edges) {
+            crosses_curved |=
+                edge.is_none() && crate::native_saved_mesh::isoparametric_axis(points).is_none();
             if let Some(edge) = edge {
                 chord_edges.insert(*edge);
                 chords.extend(points.windows(2).map(|w| [w[0], w[1]]));
@@ -1448,10 +1457,12 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     .map(|v| (origin[0] + v * direction[0]).hypot(origin[1] + v * direction[1]))
                     .fold(0., f64::max);
                 // A line in one plane with the axis makes a cylinder, a cone or a disc, and lies
-                // in it whole. Any other makes a surface that curves along it, too.
+                // in it whole. Any other makes a surface that curves along it, too. Where a face
+                // of another curved surface shares an edge that crosses the grid, the steps stay:
+                // the edge is only as close to the surface as they are.
                 let beside = origin[0] * direction[1] - origin[1] * direction[0];
                 let in_plane = beside.abs() <= 1e-9 * length(*direction);
-                let step = if in_plane {
+                let step = if in_plane && !crosses_curved {
                     max[1] - min[1]
                 } else {
                     1. / length(*direction)
@@ -1561,8 +1572,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     n = n.max((mixed / CHORD).sqrt().ceil()).max(na).max(nb);
                     profiles.push([profile1, profile2]);
                 }
-                // More steps than a face may have are refused below, so they aren't walked here.
-                let rows = if n <= AXIS_STEPS {
+                // The walk is once for each face and each step. More than `ROW_STEPS` aren't walked:
+                // such a component keeps as many rows as it has steps.
+                let rows = if n * profiles.len() as f64 <= ROW_STEPS {
                     let rows =
                         |[one, other]: &[Curve; 2]| ruled_rows(one, other, n as usize, CHORD);
                     profiles.iter().map(rows).fold(1., f64::max)
