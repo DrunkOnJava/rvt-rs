@@ -27,8 +27,9 @@ use crate::{Result, RevitFile};
 #[non_exhaustive]
 pub struct WorkbookOptions {
     /// Lengths in this unit, areas and volumes in its square and cube. `None`
-    /// takes the project's own: feet where its display unit for lengths is
-    /// feet or inches, metres otherwise.
+    /// takes feet where the project shows lengths in feet or inches, and
+    /// metres otherwise. That is read from Revit 2021 on: an older file gets
+    /// metres.
     pub unit: Option<LengthUnit>,
     /// What the overview calls the model, such as the file's name. `None`
     /// takes the project's name.

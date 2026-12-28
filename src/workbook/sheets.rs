@@ -635,7 +635,8 @@ fn notes(
     );
     let mut notes = vec![
         format!(
-            "Written by rvt-rs {} from {release}. An empty cell is a value that was not read.",
+            "Written by rvt-rs {} from {release}. A cell is empty where the element has no such \
+             value, or where it was not read.",
             env!("CARGO_PKG_VERSION")
         ),
         "Each sheet has the elements of one kind: what they are, their quantities, their Revit \

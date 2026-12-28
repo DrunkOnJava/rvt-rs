@@ -252,8 +252,9 @@ class RevitFile:
 
         An overview sheet, then a sheet for each kind of element the IFC
         export writes, with every element's quantities and the parameters
-        saved on it and on its type. ``metric=None`` takes the project's own
-        unit, ``True`` writes metres and ``False`` feet. A value that was not
+        saved on it and on its type. ``metric=None`` takes feet
+        where the project shows feet or inches and metres otherwise, ``True``
+        writes metres and ``False`` feet. A value that was not
         read is an empty cell. ``phase`` is ``write_ifc``'s.
         """
 
