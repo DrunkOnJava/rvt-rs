@@ -4,6 +4,8 @@
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh).
 //! Skips when absent.
 
+mod common;
+
 use rvt::RevitFile;
 use rvt::ifc::step_writer::write_step;
 use rvt::ifc::{ExportOptions, run_export};
@@ -31,10 +33,7 @@ fn rac_basic_2023_elements_carry_their_revit_class() {
         return;
     };
     // One per element record (456) and its rooms (14).
-    let carried = step
-        .lines()
-        .filter(|line| line.contains("IFCPROPERTYSINGLEVALUE('RevitClass',$"))
-        .count();
+    let carried = common::sets_holding(&step, "IFCPROPERTYSINGLEVALUE('RevitClass',$");
     assert_eq!(carried, 470, "every record names its Revit class");
     for class in ["FamilyInstance", "SWall", "Floor", "RoomElem"] {
         let property = format!("IFCPROPERTYSINGLEVALUE('RevitClass',$,IFCTEXT('{class}'),$)");
