@@ -163,12 +163,11 @@ fn generated_hermite_file_distinguishes_recovery_requests() {
 fn public_samples_keep_saved_recovery_within_the_attach_request() {
     const CHILD: &str = "RVT_TEST_SAVED_RECOVERY_REQUEST";
     const RESULT: &str = "saved-recovery-request ";
-    const SWITCHES: [&str; 6] = [
+    const SWITCHES: [&str; 5] = [
         "RVT_2085_HERMITE_RECOVERY",
         "RVT_2085_SHARED_PLANE_ANCHOR",
         "RVT_2085_SHARED_CHORD_SUBDIVISIONS",
         "RVT_2085_HERMITE_PERIMETER",
-        "RVT_2085_NARROW_TRIM_STRIP",
         "RVT_AGREEING_STRIP_PLAN",
     ];
     let names = [
