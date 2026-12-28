@@ -66,7 +66,17 @@ const fn unit(
     }
 }
 
+/// The unit of a column.
+#[derive(Clone, Copy)]
+struct ShownIn {
+    unit: &'static Unit,
+    places: u8,
+    /// Whether the file names it, so that a number without a sign is in it.
+    named: bool,
+}
+
 const FOOT: f64 = 0.3048;
+
 const UNITS: [Unit; 20] = [
     unit("millimeters", &["mm"], "m", 1e3),
     unit("centimeters", &["cm"], "m", 1e2),
@@ -162,6 +172,10 @@ impl Saved {
                 let of = members.entry(category).or_default();
                 of.insert(record.element_id.into());
             }
+        }
+        // Every area, placed or not: a schedule lists both.
+        if categories.contains(&OST_AREAS) {
+            members.insert(OST_AREAS, schedules.area_schemes.keys().copied().collect());
         }
         let phases = file.memoised_phase_filter();
         Ok(Self {
@@ -271,7 +285,12 @@ impl Value {
         match self {
             // A flag is "Yes" in the language of the file.
             Self::Unread | Self::Flag(_) => None,
+            // Nothing may be shown as zero.
+            Self::Empty if Shown::read(shown).is_some_and(|zero| zero.certain() == Some(0.0)) => {
+                None
+            }
             Self::Empty => Some(shown.is_empty()),
+
             Self::Text(text) | Self::Level(text, _) => Some(text == shown),
             Self::Integer(value) => number_says(*value as f64, Of::Plain, shown),
             Self::Number(value, of) => number_says(*value, *of, shown),
@@ -836,8 +855,8 @@ impl Table<'_> {
         }
     }
 
-    /// The unit that a column shows numbers of `measures` in, and its places.
-    fn unit_of(&self, field: &Field, measures: &str, texts: &[&str]) -> (&'static Unit, u8) {
+    /// The unit that a column shows numbers of `measures` in.
+    fn unit_of(&self, field: &Field, measures: &str, texts: &[&str]) -> ShownIn {
         let spec = match measures {
             "m" => "autodesk.spec.aec:length",
             "m2" => "autodesk.spec.aec:area",
@@ -860,7 +879,11 @@ impl Table<'_> {
                     Some(step) if step > 0.0 => (-step.log10()).ceil().clamp(0.0, 6.0) as u8,
                     _ => 2,
                 };
-                return (unit, places);
+                return ShownIn {
+                    unit,
+                    places,
+                    named: true,
+                };
             }
         }
         // Before Revit 2021 no unit is named, but the cells may show it.
@@ -875,7 +898,52 @@ impl Table<'_> {
             "degrees" => true,
             _ => false,
         });
-        (shown.or(usual).unwrap_or(&UNITS[3]), 3)
+        ShownIn {
+            unit: shown.or(usual).unwrap_or(&UNITS[3]),
+            places: 3,
+            named: false,
+        }
+    }
+
+    /// Which rows are their element's for certain: those of a key that no
+    /// other has. Elements of one key can be told apart by the values that
+    /// Revit saved of them, where these are read and are no two alike.
+    fn alone(&self, rows: &[(&[u64], &[Drawn])], keys: &Keys) -> Vec<bool> {
+        if !self.schedule.itemized {
+            return vec![true; rows.len()];
+        }
+        let one_key = |a: &(&[u64], &[Drawn]), b: &(&[u64], &[Drawn])| {
+            self.compare(keys, a.0[0], b.0[0]) == Ordering::Equal
+        };
+        let mut alone = Vec::with_capacity(rows.len());
+        for tied in rows.chunk_by(one_key) {
+            if tied.len() == 1 {
+                alone.push(true);
+                continue;
+            }
+            let mut said: Vec<Vec<&str>> = vec![Vec::new(); tied.len()];
+            for (at, field) in self.shown_fields().enumerate() {
+                let texts: Option<Vec<&str>> = tied
+                    .iter()
+                    .map(|(members, drawn)| {
+                        let Some(Drawn::Computed(text)) = drawn.get(at) else {
+                            return None;
+                        };
+                        let agrees = self.value(members[0], field).says(text) == Some(true);
+                        (agrees && !text.is_empty()).then_some(text.as_str())
+                    })
+                    .collect();
+                for (said, text) in said.iter_mut().zip(texts.into_iter().flatten()) {
+                    said.push(text);
+                }
+            }
+            let mut times: BTreeMap<&[&str], usize> = BTreeMap::new();
+            for said in &said {
+                *times.entry(said).or_default() += 1;
+            }
+            alone.extend(said.iter().map(|said| times[said.as_slice()] == 1));
+        }
+        alone
     }
 
     fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &Keys, agreeing: usize) -> Sheet {
@@ -887,17 +955,7 @@ impl Table<'_> {
                 _ => None,
             })
             .collect();
-        // A row is one element's for certain where no other has its key.
-        let mut alone = vec![true; of_elements.len()];
-        if self.schedule.itemized {
-            for at in 1..of_elements.len() {
-                let (a, b) = (of_elements[at - 1].0[0], of_elements[at].0[0]);
-                if self.compare(keys, a, b) == Ordering::Equal {
-                    alone[at - 1] = false;
-                    alone[at] = false;
-                }
-            }
-        }
+        let alone = self.alone(&of_elements, keys);
 
         let mut columns = Vec::new();
         let mut cells: Vec<Vec<Cell>> = vec![Vec::new(); of_elements.len()];
@@ -1013,8 +1071,9 @@ impl Table<'_> {
             _ => None,
         };
         let suffix = match (unit, as_shown, kind) {
-            (Some((unit, _)), ..) => unit.signs[0],
+            (Some(shown), ..) => shown.unit.signs[0],
             (None, Some("'"), _) => "ft",
+
             (None, Some(sign), _) => sign,
             (None, None, Some(Of::Internal)) => "Revit's own unit",
             _ => "",
@@ -1030,19 +1089,24 @@ impl Table<'_> {
         columns.push(Column {
             heading,
             format: match unit {
-                Some((_, places)) => Format::Decimals(places),
+                Some(shown) => Format::Decimals(shown.places),
+
                 None => Format::General,
             },
         });
         let number = |value: f64| Cell::Number((value * 1e9).round() / 1e9);
         // What a text says, where the column is of what it says.
         let said = |text: &str| match (unit, as_shown, kind) {
-            (Some((unit, _)), ..) => {
+            (Some(ShownIn { unit, named, .. }), ..) => {
                 let shown = Shown::read(text)?;
                 let mut known = UNITS.iter().filter(|of| of.measures == unit.measures);
-                let of = known.find(|of| of.signs.contains(&shown.sign))?;
+                let of = match shown.sign {
+                    "" => named.then_some(unit)?,
+                    sign => known.find(|of| of.signs.contains(&sign))?,
+                };
                 Some(number(shown.certain()? / of.in_si * unit.in_si))
             }
+
             (None, Some(_), _) => Some(number(Shown::read(text)?.certain()?)),
             (None, None, None) => Some(Cell::Text(text.into())),
             _ => None,
@@ -1054,7 +1118,7 @@ impl Table<'_> {
                     text.and_then(said).unwrap_or_default()
                 }
                 Some(Value::Number(value, _)) => {
-                    number(value * unit.map_or(1.0, |(unit, _)| unit.in_si))
+                    number(value * unit.map_or(1.0, |shown| shown.unit.in_si))
                 }
                 Some(Value::Empty) => Cell::Empty,
                 Some(Value::Text(text) | Value::Level(text, _)) => Cell::Text(text),

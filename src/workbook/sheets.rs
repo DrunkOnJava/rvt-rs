@@ -889,13 +889,18 @@ fn parameter_cell(parameter: &ElementParameter, unit: LengthUnit) -> (Cell, Meas
     }
 }
 
+/// `ALL_MODEL_COST`: a cost, in the currency of the project.
+const COST: i64 = -1_001_205;
+
 /// Whether a saved number has no unit. Any other is in one of Revit's own.
+
 pub(super) fn is_plain_number(parameter: &ElementParameter) -> bool {
     let spec = parameter.spec_type_id.as_deref().unwrap_or_default();
     // `autodesk.spec.aec:number-1.0.0`: a number and nothing more.
     spec.rsplit(':')
         .next()
         .is_some_and(|name| name.split('-').next() == Some("number"))
+        || parameter.parameter_id == COST
         || builtin_parameter_names::lookup(parameter.parameter_id)
             .is_some_and(|name| name.kind == BuiltIn::Number)
 }
