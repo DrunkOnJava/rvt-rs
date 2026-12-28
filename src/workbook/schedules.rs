@@ -1029,10 +1029,15 @@ impl Table<'_> {
                             // Elements that differ: Revit says so.
                             None => one(Some(text.starts_with('<')))?,
                         };
-                        if same > 0 {
-                            columns.insert(at);
+                        // On an itemized schedule every element row has Count 1
+                        // by construction: a mismatch still rejects the row,
+                        // but "1" proves nothing about which element sits here.
+                        if !(self.schedule.itemized && field.source == Source::Count) {
+                            if same > 0 {
+                                columns.insert(at);
+                            }
+                            agreeing += same;
                         }
-                        agreeing += same;
                     }
                 }
                 Some(agreeing)
@@ -1118,44 +1123,78 @@ impl Table<'_> {
         }
     }
 
-    /// Which rows are their elements' for certain: those of a key that comes
-    /// before or after every other one in Revit's order. Rows whose keys don't
-    /// can be told apart by the values that Revit saved of them, where these
-    /// are read and are no two alike.
-    fn alone(&self, rows: &[(&[u64], &[Drawn])], keys: &Keys) -> Vec<bool> {
-        let one_key = |a: &(&[u64], &[Drawn]), b: &(&[u64], &[Drawn])| {
-            self.compare(keys, a.0[0], b.0[0], Value::cmp) == Ordering::Equal
-        };
-        let mut alone = Vec::with_capacity(rows.len());
-        for tied in rows.chunk_by(one_key) {
-            if tied.len() == 1 {
-                alone.push(true);
+    /// Which rows are their elements' for certain, without relying on row
+    /// position: those whose agreeing saved texts identify them uniquely in
+    /// the whole table. A row with no agreeing saved text, or one whose
+    /// agreeing texts match another row's, never copies unread cells from
+    /// Revit's saved table.
+    fn alone(&self, rows: &[(&[u64], &[Drawn])]) -> Vec<bool> {
+        struct AgreedColumn<'a> {
+            values: Vec<Value>,
+            texts: Vec<&'a str>,
+        }
+        // Columns where every row has an agreeing saved text (not itemized
+        // Count "1", which is identical on every row).
+        let mut columns: Vec<AgreedColumn<'_>> = Vec::new();
+        for (at, field) in self.shown_fields().enumerate() {
+            if self.schedule.itemized && field.source == Source::Count {
                 continue;
             }
-            let mut said: Vec<Vec<&str>> = vec![Vec::new(); tied.len()];
-            for (at, field) in self.shown_fields().enumerate() {
-                let texts: Option<Vec<&str>> = tied
-                    .iter()
-                    .map(|(members, drawn)| {
-                        let Some(Drawn::Computed(text)) = drawn.get(at) else {
-                            return None;
-                        };
-                        let value = self.shared(members, field)?;
-                        let agrees = value.says(text) == Some(true);
-                        (agrees && !text.is_empty()).then_some(text.as_str())
-                    })
-                    .collect();
-                for (said, text) in said.iter_mut().zip(texts.into_iter().flatten()) {
-                    said.push(text);
-                }
+            let agreed: Option<Vec<(Value, &str)>> = rows
+                .iter()
+                .map(|(members, drawn)| {
+                    let Some(Drawn::Computed(text)) = drawn.get(at) else {
+                        return None;
+                    };
+                    let value = self.shared(members, field)?;
+                    let agrees = value.says(text) == Some(true);
+                    (agrees && (!text.is_empty() || value.is_empty()))
+                        .then_some((value, text.as_str()))
+                })
+                .collect();
+            if let Some(agreed) = agreed {
+                let (values, texts) = agreed.into_iter().unzip();
+                columns.push(AgreedColumn { values, texts });
             }
-            let mut times: BTreeMap<&[&str], usize> = BTreeMap::new();
-            for said in &said {
-                *times.entry(said).or_default() += 1;
-            }
-            alone.extend(said.iter().map(|said| times[said.as_slice()] == 1));
         }
-        alone
+        if columns.is_empty() {
+            return vec![false; rows.len()];
+        }
+        let signatures: Vec<Vec<&str>> = (0..rows.len())
+            .map(|row| columns.iter().map(|col| col.texts[row]).collect())
+            .collect();
+        let mut times: BTreeMap<&[&str], usize> = BTreeMap::new();
+        for sig in &signatures {
+            if sig.iter().any(|text| !text.is_empty()) {
+                *times.entry(sig.as_slice()).or_default() += 1;
+            }
+        }
+        let has_number = columns.iter().any(|col| {
+            col.values
+                .iter()
+                .any(|value| matches!(value, Value::Number(..)))
+        });
+        signatures
+            .iter()
+            .enumerate()
+            .map(|(row, sig)| {
+                if sig.iter().all(|text| text.is_empty()) || times.get(sig.as_slice()) != Some(&1) {
+                    return false;
+                }
+                if !has_number {
+                    return true;
+                }
+                // Where a column is a rounded number, confirm no other row's
+                // value could also agree with this row's saved texts.
+                (0..rows.len()).all(|other| {
+                    other == row
+                        || columns
+                            .iter()
+                            .zip(sig)
+                            .any(|(col, text)| col.values[other].says(text) == Some(false))
+                })
+            })
+            .collect()
     }
 
     fn write(&self, rows: &[Row], drawn: &[&[Drawn]], keys: &Keys, agreeing: &Agreeing) -> Sheet {
@@ -1164,7 +1203,7 @@ impl Table<'_> {
             .zip(drawn)
             .filter_map(|(row, cells)| Some((row.elements()?, *cells)))
             .collect();
-        let alone = self.alone(&of_elements, keys);
+        let alone = self.alone(&of_elements);
 
         let mut columns = Vec::new();
         let mut cells: Vec<Vec<Cell>> = vec![Vec::new(); of_elements.len()];
