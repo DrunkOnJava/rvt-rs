@@ -20,7 +20,9 @@
 //!
 //! With ids, everything the file says of where those elements are: each frame, the routed
 //! partition, the box and origin of the saved drawing, and the levels, offsets, line,
-//! group, design option and phases of the element's own record. A box is its lowest and
+//! owner, host, group, design option and phases of the element's own record
+//! (`m_unplacedOwnerId` names a group's type on a member of the group's definition, which
+//! lies in the group's own coordinates, RE-630). A box is its lowest and
 //! highest corner in metres, in the project's internal frame. It prints numbers and
 //! Revit's class names, and nothing that a person has named.
 
@@ -35,7 +37,9 @@ use std::collections::{BTreeMap, BTreeSet};
 const SAME_BOX_FEET: f64 = 1e-3;
 
 /// The members of a record that say where its element is.
-const PLACE_MEMBERS: [&str; 6] = ["level", "offset", "group", "option", "phase", "assembly"];
+const PLACE_MEMBERS: [&str; 9] = [
+    "level", "offset", "owner", "host", "super", "group", "option", "phase", "assembly",
+];
 
 type Frames = BTreeMap<u32, Vec<per::PartitionElementRecord>>;
 
