@@ -451,8 +451,8 @@ inside the OctetProof claimed surface.
 RE-343): the decoded Door and Window records carry `m_hand_flipped` and
 `m_facing_flipped`, the `m_flippedX` and `m_flippedY` booleans of their
 native record, on Revit 2024 to 2027 (1,820 of 1,820 doors and windows of
-Autodesk's samples; the booleans are read on 2015 to 2023 too, but those
-releases decode no Door or Window records). No door or window is stored as
+Autodesk's samples; on 2015 to 2023 the booleans now also appear on the
+decoded Door and Window records, RE-616). No door or window is stored as
 a reflection, so `m_opening_facing`, the stored transform's Y axis, holds
 the hand flip only. For an element set in a plain wall rvt-rs binds, Revit's
 own placement is the stored axes reversed where the two booleans differ:
@@ -483,8 +483,7 @@ and [42106731054](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42106731054
 cuts it no opening, is placed the same way, reversed also where its curtain
 wall's `m_isFlipped` is set (RE-474, #1494): 269 of 269 equal to Revit's on
 the BIM4LCA office's four files and RE1 Architecture (Measure run
-[43688985749](https://github.com/DrunkOnJava/rvt-rs/actions/runs/43688985749) (kept: each model's `probe_score.txt`, its rows with `"rule": true`, in the [file list][kept-16])). Another door bound to none, an element with no stored transform
-(Revit 2023 and older) and a turned instance keep the default axes, which say
+[43688985749](https://github.com/DrunkOnJava/rvt-rs/actions/runs/43688985749) (kept: each model's `probe_score.txt`, its rows with `"rule": true`, in the [file list][kept-16])). Another door bound to none, a roof-hosted door or window and a turned instance keep the default axes, which say
 nothing of the direction they face; the origin is still the record box's
 centre, more than 0.5 ft from Revit's on all 1,061 walled doors and windows
 scored (#1465, RE-357): Revit's is the stored origin plus an offset that is
@@ -502,6 +501,21 @@ each saved by three releases, exercise it; 28 and 42 the 2024 save places by
 the rule are left on the default axes in the 2026 and 2027 saves of
 `rac_advanced`, not scored
 (`reports/element-framing/RE-347-door-window-placement-axes.md`).
+**On Revit 2015 to 2023, doors and windows set in a wall take their stored
+placement axes too** (RE-616, #1158; owner-approved split at Revit 2023):
+on 2015 to 2022 a plain-wall opening reverses the stored X axis where its two
+flips differ, while a door in a curtain wall keeps the stored X itself; from
+2023 a plain-wall opening keeps that rule, while a curtain-wall door reverses
+its stored X when exactly one of the two flips differing and the curtain wall
+being flipped is true (both cancel), and is marked as placed from a stored host
+as on 2024. Revit's own 2019, 2020 and 2023 IFC exports of `rac_basic` give
+these axes on all 31 wall-hosted doors and windows in each save (16 exports);
+Revit 2019's own IFC2X3 export of `rac_advanced` agrees on all 124 axes of 100
+doors and 24 windows, including four flipped curtain-wall doors the former rule
+turned. The two roof-hosted skylights stay on the default axes, as in 2024.
+The owner's Revit 2017 and 2021 exports agree; there is no same-year 2022
+oracle here, so 2022 is unverified. 2024 to 2027 are unchanged
+(`reports/element-framing/RE-616-older-door-window-placement-axes.md`).
 **Storeys on Revit 2024 are the Revit `Level` elements themselves, names
 and elevations together** (#218, RE-24). A `Level` record carries the
 same 88-byte element-record prologue with `OST_Levels` (−2000240) at

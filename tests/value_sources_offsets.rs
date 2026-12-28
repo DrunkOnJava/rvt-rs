@@ -1658,8 +1658,24 @@ fn check_topology_areas(rf: &mut RevitFile, areas: &BTreeMap<u32, TopologyParts>
 }
 
 /// The row of `SOURCE_VALUES` for a written value: its own, else its
-/// property's `"*"`.
-fn source_row(name: &str, value: &str) -> Option<&'static Row> {
+/// property's `"*"`. On Revit 2015 to 2023 a door or window's placement
+/// transform comes from `InstanceInfo.m_Trf` inside `native_opening` rather
+/// than from the 2024+ `instance_transform` element-data scan (RE-616).
+const PLACEMENT_AXES_BEFORE_2024: Row = Sourced {
+    all: &["native_opening", "opening_host_wall"],
+    any: &[],
+};
+
+fn source_row(name: &str, value: &str, version: u32) -> Option<&'static Row> {
+    if version < 2024
+        && name == "PlacementAxesSource"
+        && matches!(
+            value,
+            "stored_axes_reversed_by_flips" | "stored_axes_reversed_by_flips_and_host_wall_flip"
+        )
+    {
+        return Some(&PLACEMENT_AXES_BEFORE_2024);
+    }
     let exact = SOURCE_VALUES
         .iter()
         .find(|(property, held, _)| *property == name && *held == value);
@@ -1725,6 +1741,7 @@ struct SourceValues {
 /// is repeated, and a reason is not empty.
 fn check_source_values(
     model: &IfcModel,
+    version: u32,
     table: &ElementProvenanceTable,
     problems: &mut Vec<String>,
 ) -> SourceValues {
@@ -1752,7 +1769,7 @@ fn check_source_values(
     let mut found = SourceValues::default();
     for ((name, value), (ids, unkeyed)) in &written_sources(model) {
         let elements = ids.len() + unkeyed;
-        let kind = match source_row(name, value) {
+        let kind = match source_row(name, value, version) {
             None => {
                 problems.push(format!(
                     "{name}={value} is written on {elements} elements, such as {:?}, and has neither a row in SOURCE_VALUES nor a declared gap",
@@ -1975,7 +1992,7 @@ fn check_model_with(base: &str, path: &Path, family_extrusions: bool) -> BTreeSe
     }
 
     // Every written `*Source` value has a row or a declared gap (#1498).
-    let source_values = check_source_values(&run.model, table, &mut problems);
+    let source_values = check_source_values(&run.model, version, table, &mut problems);
 
     // The bytes at each copy a source names.
     let mut checked = 0usize;
