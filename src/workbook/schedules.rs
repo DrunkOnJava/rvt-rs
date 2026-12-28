@@ -1322,12 +1322,14 @@ impl Table<'_> {
             signs.all(|sign| sign == Some(first)).then_some(first)
         };
         // Numbers in Revit's own unit say little. Its texts take their place
-        // where every number has one.
+        // where every number has one. For an unread column (`kind == None`),
+        // require a unit sign so bare digit identifiers like room or space
+        // numbers ("102", "001") stay text rather than turning into numbers.
         let has_text = |(value, text): &(Option<Value>, Option<&str>)| {
             text.is_some() || !matches!(value, Some(Value::Number(..)))
         };
         let as_shown = match kind {
-            None => one_sign(),
+            None => one_sign().filter(|sign| !sign.is_empty()),
             Some(Of::Internal) if values.iter().all(has_text) => one_sign(),
             _ => None,
         };

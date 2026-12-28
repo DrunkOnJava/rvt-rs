@@ -87,7 +87,7 @@ Of the four with other rows, two are sheet lists that Revit probably drew when t
 ## 5. Not covered
 
 - Schedules of views, levels, grids and other elements that have no place in the model. Sheet lists are covered.
-- Fields with a formula or a percentage, and those of a room or a space that an element is in. Their text is written where Revit saved it.
+- Fields with a formula or a percentage, and those of a room or a space that an element is in. Their text is written only where Revit saved it and the row's agreeing saved texts uniquely identify it in the whole table.
 - The unit of a file from before Revit 2021, where no saved text shows it.
 
 ## 6. Reproduce
