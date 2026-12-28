@@ -4390,6 +4390,20 @@ impl StepWriter<'_> {
         // The instance each opening that nothing fills is written as, by its index in
         // `model.entities`, for the group its host is in (RE-599).
         let mut unfilled_openings: HashMap<usize, usize> = HashMap::new();
+        // RE-655: the quantities a rectangular one of them has, by its index.
+        let void_quantities: HashMap<usize, &PropertySet> = model
+            .entities
+            .iter()
+            .filter_map(|entity| match entity {
+                super::entities::IfcEntity::ElementPropertySet { element, set }
+                    if set.name == "Qto_OpeningElementBaseQuantities"
+                        && !set.properties.is_empty() =>
+                {
+                    Some((*element, set))
+                }
+                _ => None,
+            })
+            .collect();
         for (index, entity) in model.entities.iter().enumerate() {
             let (host, tag, name, outline_feet, depth_feet, number) = match entity {
                 super::entities::IfcEntity::VoidOpening {
@@ -4510,7 +4524,8 @@ impl StepWriter<'_> {
             // not a rectangle, and its `Width` and `Height` where it is: on
             // the office as built the 36 such openings are the 5 whose outline
             // has a notch, whose `Area` this is to 1e-6 m2, and the 31
-            // rectangles, which Revit's export gives no `Area` on. A notched
+            // rectangles, which Revit's export gives no `Area` on. A rectangle
+            // has a set of its own where its sizes are known (RE-655). A notched
             // outline is what is measured; a quadrilateral that is not a
             // rectangle, and every other kind of unfilled opening, stay
             // without. So does an outline with a corner that is not a right
@@ -4527,17 +4542,19 @@ impl StepWriter<'_> {
                 // More than four square corners: a rectangle one of whose
                 // edges is two sketch lines has four, and whether Revit calls
                 // that loop a rectangle is not measured.
-                if area > 0.0
+                let notched = area > 0.0
                     && super::export_content::square_corner_count(outline_feet)
-                        .is_some_and(|corners| corners > 4)
-                {
-                    let quantities = PropertySet {
+                        .is_some_and(|corners| corners > 4);
+                let quantities = notched
+                    .then(|| PropertySet {
                         name: "Qto_OpeningElementBaseQuantities".into(),
                         properties: vec![super::entities::Property {
                             name: "Area".into(),
                             value: super::entities::PropertyValue::AreaSquareFeet(area),
                         }],
-                    };
+                    })
+                    .or_else(|| void_quantities.get(&index).map(|set| (*set).clone()));
+                if let Some(quantities) = quantities {
                     self.emit_property_set(
                         owner_hist,
                         opening_id,

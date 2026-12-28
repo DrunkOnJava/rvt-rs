@@ -1969,7 +1969,8 @@ pub fn append_typed_production_elements(
         // the floor, or the piece it is in, named `Family:Type:<type id>` as
         // in Revit's export.
         if let Some(opening_name) = opening_name {
-            for (piece, tag, outline_feet, depth_feet) in void_bodies {
+            for (piece, tag, outline_feet, depth_feet, tag_line_feet) in void_bodies {
+                let sizes = tag_line_feet.and_then(|line| void_sizes(&outline_feet, line));
                 entities.push(entities::IfcEntity::VoidOpening {
                     host: entity_index + piece,
                     tag: tag.to_string(),
@@ -1977,6 +1978,19 @@ pub fn append_typed_production_elements(
                     outline_feet,
                     depth_feet,
                 });
+                if let Some([width, height]) = sizes {
+                    let length = |name: &str, feet| Property {
+                        name: name.into(),
+                        value: PropertyValue::PositiveLengthFeet(feet),
+                    };
+                    entities.push(entities::IfcEntity::ElementPropertySet {
+                        element: entities.len() - 1,
+                        set: PropertySet {
+                            name: "Qto_OpeningElementBaseQuantities".into(),
+                            properties: vec![length("Width", width), length("Height", height)],
+                        },
+                    });
+                }
             }
             for (tag, outline_feet, axis_turn_radians, plane_offset_feet, thickness_feet) in
                 profile_openings
@@ -5740,8 +5754,33 @@ struct RecordGeometry {
 }
 
 /// A tagged void of a floor's sketch (RE-151): the piece it is in, its tag,
-/// its outline in the body's frame, and the floor's thickness, feet.
-type VoidBody = (usize, u32, Vec<(f64, f64)>, f64);
+/// its outline in the body's frame, the floor's thickness, and the length of
+/// the line its tag is, where that is read, feet.
+type VoidBody = (usize, u32, Vec<(f64, f64)>, f64, Option<f64>);
+
+/// The `Width` and `Height` of a rectangular void of a floor's sketch that
+/// Revit's exporters agree on (RE-655), feet. Exporter 24.0.5 takes the side
+/// along the sketch line that tags the opening, `tag_line` feet long, for the
+/// `Height`; 25.4 takes the void's extent along the model's Y axis. They are
+/// one side where that line runs along Y, and on a square. `None` elsewhere,
+/// and unless `outline` has four square corners, nothing between them and its
+/// sides along the axes.
+fn void_sizes(outline: &[(f64, f64)], tag_line: f64) -> Option<[f64; 2]> {
+    // How far apart, feet, two lengths that are one may be.
+    const SAME_FEET: f64 = 1e-6;
+    let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
+    let &[a, b, c, _] = outline else {
+        return None;
+    };
+    square_corner_count(outline).filter(|corners| *corners == 4)?;
+    let steps = [(b.0 - a.0, b.1 - a.1), (c.0 - b.0, c.1 - b.1)];
+    let along_axes = steps
+        .iter()
+        .all(|step| same(step.0, 0.0) || same(step.1, 0.0));
+    let width = steps.iter().map(|step| step.0.abs()).sum::<f64>();
+    let height = steps.iter().map(|step| step.1.abs()).sum::<f64>();
+    (along_axes && same(height, tag_line)).then_some([width, height])
+}
 
 /// A wall's elevation-profile opening: its tag, its outline along and
 /// up the wall, the wall's axis turn in its placement, the sketch plane's
@@ -8668,7 +8707,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                 .iter()
                 .map(|void| {
                     let outline = void.outline_xy.iter().map(|(px, py)| (px - x, py - y));
-                    (void.piece, void.tag, outline.collect(), height)
+                    let outline = outline.collect();
+                    (void.piece, void.tag, outline, height, void.tag_line_feet)
                 })
                 .collect()
         })

@@ -138,6 +138,9 @@ pub struct VoidOpening {
     pub tag: u32,
     /// The loop, counter-clockwise.
     pub outline_xy: Vec<(f64, f64)>,
+    /// How long the tag's line is, feet, where the direction the loop's first
+    /// line is stored in says which line that is (RE-355, RE-655).
+    pub tag_line_feet: Option<f64>,
 }
 
 /// One further piece of a plan profile whose sketch is several separate
@@ -275,11 +278,16 @@ impl PlanProfile {
                     self.void_openings
                         .iter()
                         .map(|void| {
-                            InstanceField::Vector(vec![
+                            let mut parts = vec![
                                 integer(void.piece as i64),
                                 integer(i64::from(void.tag)),
                                 loop_field(&void.outline_xy),
-                            ])
+                            ];
+                            parts.extend(
+                                void.tag_line_feet
+                                    .map(|value| InstanceField::Float { value, size: 8 }),
+                            );
+                            InstanceField::Vector(parts)
                         })
                         .collect(),
                 ),
@@ -356,6 +364,7 @@ fn void_opening_from_field(field: &InstanceField) -> Option<VoidOpening> {
         InstanceField::Integer { value: piece, .. },
         InstanceField::Integer { value: tag, .. },
         outline,
+        tag_line @ ..,
     ] = parts.as_slice()
     else {
         return None;
@@ -365,6 +374,10 @@ fn void_opening_from_field(field: &InstanceField) -> Option<VoidOpening> {
         piece: usize::try_from(*piece).ok()?,
         tag: u32::try_from(*tag).ok()?,
         outline_xy,
+        tag_line_feet: match tag_line {
+            [InstanceField::Float { value, .. }] => Some(*value),
+            _ => None,
+        },
     })
 }
 
@@ -511,17 +524,31 @@ pub fn tag_voids(
         .flat_map(|(piece, inner)| inner.iter().map(move |ring| (piece, ring)));
     let mut tagged = Vec::new();
     for (piece, ring) in voids {
-        if let Some(tag) = first_line_tag(ring, lines, stored).or_else(|| void_tag(ring, lines)) {
+        let read = first_line_tag(ring, lines, stored);
+        if let Some(tag) = read.or_else(|| void_tag(ring, lines)) {
             let mut outline_xy = ring.clone();
             outline_xy.reverse();
             tagged.push(VoidOpening {
                 piece,
                 tag,
                 outline_xy,
+                tag_line_feet: read.and_then(|tag| line_length(ring, lines, tag)),
             });
         }
     }
     profile.void_openings = tagged;
+}
+
+/// The length, feet, of the edge of `ring` that the line `tag` makes.
+fn line_length(ring: &[(f64, f64)], lines: &[(u32, (f64, f64), bool)], tag: u32) -> Option<f64> {
+    lines
+        .iter()
+        .filter(|(id, _, _)| *id == tag)
+        .find_map(|(_, point, _)| edge_of(ring, *point))
+        .and_then(|edge| {
+            let (from, to) = (ring.get(edge)?, ring.get((edge + 1) % ring.len())?);
+            Some((from.0 - to.0).hypot(from.1 - to.1))
+        })
 }
 
 /// The lowest ElementId on each void's loop of `profile`: the line whose stored
