@@ -48,7 +48,9 @@ fn revit_2013_native_records_frame_and_decode() {
         "Global/ElemTable's elements"
     );
     assert_eq!(records, 2858, "one current record per element");
-    assert_eq!(graphs, 2842, "the records whose object graph decodes");
+    // 2,842 in RE-510 §3; the other 16 are `VarSketch` records whose
+    // `VarParam::m_pSubst` is a null token, read since #2618.
+    assert_eq!(graphs, 2858, "the records whose object graph decodes");
     assert!(
         summary.extensible_storage_catalog.is_some(),
         "the extensible-storage catalogue reads"

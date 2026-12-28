@@ -139,3 +139,5 @@ The probe of §7, built at `main` and at the head with `--profile ci` and run on
 | head | 199,983 | 199,977 | 6 |
 
 The 1,125 records that move are every `VarSketch` record of the 12 projects, each refused before at `VarParam.m_pSubst` (`unsupported native modifier`). On the head the probe reads all 31,705 `m_pSubst` instances under the null layout (19,311 in 2015, 6,197 in 2016 and in 2017; `layout-bad 0`, every pointer a zero token). The 6 left are `ImageHolder` records of the three `rac_basic` projects, whose `ARasterImage.m_compressedImage` exceeds the container count budget. The extensible-storage refusals §5 counted are gone on `main` already (RE-527).
+
+The same field is in the 2013 schema. The committed 2013 family `tests/fixtures/families/empty.rfa`, read with `FRAMED_RELEASES` as `tests/pre2015_native_records.rs` reads it, has 16 records refused on `main`, every one a `VarSketch` at `VarParam.m_pSubst` (`unsupported native modifier 4`). On the head all 2,858 of its records decode, and the test holds that count.
