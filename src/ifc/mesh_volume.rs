@@ -74,6 +74,28 @@ pub(super) fn solids_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -
         .map(|mesh| mesh.signed_volume.abs())
 }
 
+/// The area, square feet, of every face `triangles` draw on `vertices`: the
+/// surface of a solid whose faces are all flat (RE-639).
+pub(super) fn surface_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
+    let mut twice = 0.0;
+    for BrepTriangle(a, b, c) in triangles {
+        let [a, b, c] = [
+            vertices.get(*a as usize)?,
+            vertices.get(*b as usize)?,
+            vertices.get(*c as usize)?,
+        ];
+        let [u, v] = [b, c].map(|p| [p[0] - a[0], p[1] - a[1], p[2] - a[2]]);
+        let normal = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        twice += normal.iter().map(|n| n * n).sum::<f64>().sqrt();
+    }
+    let area = twice / 2.0;
+    (area.is_finite() && area > 0.0).then_some(area)
+}
+
 /// A closed surface a mesh makes (RE-423): its volume, cubic feet, below zero
 /// where it's wound inwards, how many
 /// vertices and triangles it has once welded, which give its Euler characteristic,
@@ -811,6 +833,19 @@ fn longest_flat_prism(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Opti
     })
 }
 
+/// The diagonal, feet, of the box round `vertices` in plan.
+fn plan_reach(vertices: &[[f64; 3]]) -> f64 {
+    let [x, y] = [0, 1].map(|axis| {
+        let (low, high) = vertices
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+                (low.min(v[axis]), high.max(v[axis]))
+            });
+        high - low
+    });
+    x.hypot(y)
+}
+
 /// The base quantities of a beam from the mesh of its body (RE-423): the
 /// section, the area along it and the volume of the prism the solid is, where it
 /// is one. Revit's export draws a beam as an extrusion of its profile and takes
@@ -827,12 +862,18 @@ fn longest_flat_prism(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Opti
 /// hollow section's surfaces are outer and inner, and the outer perimeter is not
 /// told from the mesh), where no axis makes it a prism with two flat ends of one
 /// area, where two axes of one extent do (a cube), or where its volume is not the
-/// end area times the extent.
+/// end area times the extent. None, too, where the axis is the vertical and the
+/// mesh reaches further in plan than up (RE-646): a level beam mitred at both
+/// ends is a prism along no other axis, and Revit's export never extrudes a beam
+/// that way. It tries the beam's line and across it, and writes a mesh.
 pub(super) fn beam_quantities(
     vertices: &[[f64; 3]],
     triangles: &[BrepTriangle],
 ) -> Option<BeamQuantities> {
     let found = longest_flat_prism(vertices, triangles)?;
+    if found.axis[2].abs() > SQUARE_COSINE && found.prism.extent < plan_reach(vertices) {
+        return None;
+    }
     Some(BeamQuantities {
         cross_section_area: found.end_area,
         outer_surface_area: found.prism.lateral,

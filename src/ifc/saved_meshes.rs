@@ -85,6 +85,7 @@ use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, closes, column_quantities,
     mullion_surface_area, partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
+    surface_area,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -176,6 +177,12 @@ const EMBED_RAISE_MIN_FEET: f64 = 0.5;
 /// on (RE-340): the walls' records of 2023 name no embed step, so the rule
 /// found none there and the scope's 2023 was never exercised (#1945).
 const EMBED_HOST_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
+
+/// The releases whose rolled I beams get the areas of their section (RE-654). Those
+/// beams end short of their line, and for some beams that are cut back Revit
+/// 2020 and Revit 2024 write another `CrossSectionArea` and `OuterSurfaceArea`
+/// (#1158), so older saves get none.
+const I_SECTION_AREAS_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
 
 /// What [`attach`] did.
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
@@ -1197,7 +1204,7 @@ fn attach_impl(
     // RE-404: the end faces each curtain mullion's solid keeps, by ElementId.
     let kept_ends = rf.mullion_kept_ends();
     // RE-423: what each beam's mesh gives of its base quantities.
-    let mut beams: Vec<(usize, BeamQuantities)> = Vec::new();
+    let mut beams: Vec<(usize, FramingQuantities)> = Vec::new();
     // #1839: how far each beam drawn along its line has to move its ends to be
     // the beam its mesh shows, cut where it joins other elements.
     let mut beam_ends: Vec<(usize, [f64; 2])> = Vec::new();
@@ -1205,6 +1212,7 @@ fn attach_impl(
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
+    let mut proxy_areas: Vec<(usize, f64)> = Vec::new();
     let mut uneven_columns: Vec<usize> = Vec::new();
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
@@ -1742,6 +1750,10 @@ fn attach_impl(
             }
             return Ok(());
         }
+        // RE-639: a proxy's surface, where its volume is its solids'.
+        let proxy_area = net_volume
+            .filter(|_| ifc_type.eq_ignore_ascii_case("IFCBUILDINGELEMENTPROXY"))
+            .and_then(|_| surface_area(&vertices, &triangles));
         let plate_width = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
             .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
@@ -1808,9 +1820,11 @@ fn attach_impl(
             });
         // RE-423: a beam's mesh, where it is a closed solid of flat faces, as
         // the prism Revit's export extrudes its profile into.
-        let beam = volume
-            .filter(|_| framing.is_some())
-            .and_then(|_| beam_quantities(&vertices, &triangles));
+        // One of solids that aren't one prism has no profile, but it has their
+        // volume and surface (RE-646).
+        let beam = framing
+            .filter(|_| flat)
+            .and_then(|_| framing_quantities(&vertices, &triangles));
         // RE-424: a column's mesh, where it is a closed solid of flat faces, as
         // the vertical prism Revit's export extrudes its profile into.
         let column = volume
@@ -1825,6 +1839,9 @@ fn attach_impl(
         });
         if let Some(volume) = net_volume {
             volumes.push((*index, volume));
+        }
+        if let Some(area) = proxy_area {
+            proxy_areas.push((*index, area));
         }
         if let Some(member) = member {
             members.push(member);
@@ -1970,12 +1987,20 @@ fn attach_impl(
     drop_uneven_column_lengths(model, &uneven_columns);
     model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
+    add_proxy_surface_areas(model, &proxy_areas);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
     mesh_outlines::add_areas(model, &floor_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
-    add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
+    if I_SECTION_AREAS_REVIT_VERSIONS.contains(&release) {
+        beams.extend(
+            beam_ends
+                .iter()
+                .filter_map(|&(index, _)| Some((index, i_section_areas(&model.entities[index])?))),
+        );
+    }
+    add_beam_quantities(model, &mut beams);
     add_column_quantities(model, &mut columns);
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
@@ -2634,6 +2659,34 @@ fn add_mesh_volumes(
     moved
 }
 
+/// Give each building element proxy of `areas` (an index into the entities and
+/// the surface, square feet, of the mesh its `NetVolume` is from) its
+/// `NetSurfaceArea`, beside that `NetVolume` (RE-639): Revit's export writes
+/// the two together, and the area is that of every face of the solids.
+fn add_proxy_surface_areas(model: &mut IfcModel, areas: &[(usize, f64)]) {
+    let areas: BTreeMap<usize, f64> = areas.iter().copied().collect();
+    if areas.is_empty() {
+        return;
+    }
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        let Some(area) = areas.get(element) else {
+            continue;
+        };
+        if set.name == "Qto_BuildingElementProxyQuantities"
+            && has_property(set, "NetVolume")
+            && !has_property(set, "NetSurfaceArea")
+        {
+            set.properties.push(Property {
+                name: "NetSurfaceArea".into(),
+                value: PropertyValue::AreaSquareFeet(*area),
+            });
+        }
+    }
+}
+
 /// How far a curtain mullion's box volume may differ from the volume of the
 /// mesh Revit saved for it, as a fraction of the mesh's, before the box is not
 /// its solid (RE-403). A mullion whose `NetVolume` is Revit's from its box has
@@ -2772,12 +2825,12 @@ fn add_mullion_surface_areas(model: &mut IfcModel, members: &[MemberMesh]) {
 /// quantities (RE-423), where all its faces are planes and it is one closed
 /// solid that is a prism. The quantities are lengths, areas and a volume, which
 /// where the mesh is placed does not change.
-fn beam_mesh_quantities(primitives: &[Primitive]) -> Option<BeamQuantities> {
+fn beam_mesh_quantities(primitives: &[Primitive]) -> Option<FramingQuantities> {
     if !all_faces_flat(primitives) {
         return None;
     }
     let (vertices, triangles) = local_mesh(primitives, [0.0; 3], None);
-    beam_quantities(&vertices, &triangles)
+    framing_quantities(&vertices, &triangles)
 }
 
 /// What the saved mesh of a column drawn as its type's rectangle gives of its
@@ -2809,6 +2862,104 @@ fn framing_quantity_set(
         .then_some("Qto_MemberBaseQuantities")
 }
 
+/// The base quantities a framing element's mesh gives it, by name.
+type FramingQuantities = Vec<(&'static str, PropertyValue)>;
+
+/// The quantities Revit's export writes for a framing element it extrudes
+/// (RE-423).
+fn prism_quantities(quantities: &BeamQuantities) -> FramingQuantities {
+    vec![
+        (
+            "CrossSectionArea",
+            PropertyValue::AreaSquareFeet(quantities.cross_section_area),
+        ),
+        (
+            "OuterSurfaceArea",
+            PropertyValue::AreaSquareFeet(quantities.outer_surface_area),
+        ),
+        (
+            "GrossSurfaceArea",
+            PropertyValue::AreaSquareFeet(quantities.surface_area),
+        ),
+        (
+            "NetSurfaceArea",
+            PropertyValue::AreaSquareFeet(quantities.surface_area),
+        ),
+        (
+            "GrossVolume",
+            PropertyValue::VolumeCubicFeet(quantities.volume),
+        ),
+        (
+            "NetVolume",
+            PropertyValue::VolumeCubicFeet(quantities.volume),
+        ),
+    ]
+}
+
+/// The areas Revit's export writes for a beam drawn as a rolled I section
+/// between the square ends of its mesh (RE-654): the section's, with its
+/// fillets' arcs counted as arcs, that of the faces along it, and that with the
+/// two ends. The volumes and the net surface aren't among them: Revit's are of
+/// the solid with its copes. `None` where the fillets' radius isn't known.
+fn i_section_areas(entity: &IfcEntity) -> Option<FramingQuantities> {
+    let IfcEntity::BuildingElement {
+        solid_shape:
+            Some(SolidShape::PlacedExtrusion {
+                profile:
+                    ProfileDef::IShape {
+                        overall_width_feet: width,
+                        overall_depth_feet: depth,
+                        web_thickness_feet: web,
+                        flange_thickness_feet: flange,
+                        fillet_radius_feet: Some(radius),
+                    },
+                depth_feet: length,
+                ..
+            }),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    use std::f64::consts::PI;
+    let section =
+        2.0 * width * flange + (depth - 2.0 * flange) * web + (4.0 - PI) * radius * radius;
+    let outline = 4.0 * width + 2.0 * (depth - web) - (8.0 - 2.0 * PI) * radius;
+    let along = outline * length;
+    [section, along]
+        .iter()
+        .all(|area| area.is_finite() && *area > 0.0)
+        .then(|| {
+            vec![
+                ("CrossSectionArea", PropertyValue::AreaSquareFeet(section)),
+                ("OuterSurfaceArea", PropertyValue::AreaSquareFeet(along)),
+                (
+                    "GrossSurfaceArea",
+                    PropertyValue::AreaSquareFeet(along + 2.0 * section),
+                ),
+            ]
+        })
+}
+
+/// The base quantities of a framing element from a mesh whose faces are all
+/// flat: all six where it is the prism Revit's export extrudes, or else the
+/// `NetSurfaceArea` and the `NetVolume` of its solids (RE-646), which Revit
+/// writes for any body.
+fn framing_quantities(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+) -> Option<FramingQuantities> {
+    let volume = solids_volume(vertices, triangles)?;
+    if let Some(found) = beam_quantities(vertices, triangles) {
+        return Some(prism_quantities(&found));
+    }
+    let area = surface_area(vertices, triangles)?;
+    Some(vec![
+        ("NetSurfaceArea", PropertyValue::AreaSquareFeet(area)),
+        ("NetVolume", PropertyValue::VolumeCubicFeet(volume)),
+    ])
+}
+
 /// Give each beam of `found` (an index into the entities and what its mesh gives
 /// of its base quantities) the quantities Revit's export writes for it, in the
 /// base quantity set it holds or a new one, where that holds none of them
@@ -2816,7 +2967,7 @@ fn framing_quantity_set(
 /// `NetSurfaceArea`, `GrossVolume` and `NetVolume`. They are taken in the order
 /// of the entities, so that the sets a beam that has none gets are appended in
 /// one order whichever order the elements were meshed in.
-fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities)]) {
+fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, FramingQuantities)]) {
     if found.is_empty() {
         return;
     }
@@ -2842,36 +2993,11 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
             }
         }
     }
-    for (index, quantities) in found.iter() {
+    for (index, values) in found.iter() {
         let Some(&set_name) = set_of.get(index) else {
             continue;
         };
-        let values = [
-            (
-                "CrossSectionArea",
-                PropertyValue::AreaSquareFeet(quantities.cross_section_area),
-            ),
-            (
-                "OuterSurfaceArea",
-                PropertyValue::AreaSquareFeet(quantities.outer_surface_area),
-            ),
-            (
-                "GrossSurfaceArea",
-                PropertyValue::AreaSquareFeet(quantities.surface_area),
-            ),
-            (
-                "NetSurfaceArea",
-                PropertyValue::AreaSquareFeet(quantities.surface_area),
-            ),
-            (
-                "GrossVolume",
-                PropertyValue::VolumeCubicFeet(quantities.volume),
-            ),
-            (
-                "NetVolume",
-                PropertyValue::VolumeCubicFeet(quantities.volume),
-            ),
-        ];
+        let values = values.iter().cloned();
         match held.get(index) {
             Some(&position) => {
                 if let Some(IfcEntity::ElementPropertySet { set, .. }) =
@@ -2894,7 +3020,6 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
                     set: PropertySet {
                         name: set_name.into(),
                         properties: values
-                            .into_iter()
                             .map(|(name, value)| Property {
                                 name: name.into(),
                                 value,
