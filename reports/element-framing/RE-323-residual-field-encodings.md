@@ -126,3 +126,18 @@ The probe prints, per file, the residual fields' grammar names, descriptors and 
 ## 8. Identity
 
 Measure 41757335670, `-f base=main -f nordic=true -f r2025=true -f samples=true -f families=true -f scorers=none`, head 1a8427d5 (the commits after it add this report only) against `main` at 44b0b46c: 105 items, the reference models, the BIM4LCA office, puzzbobb's R2025 models, the 58 sample projects and the 13 families. The 92 IFC exports (`ifc.sha256`), their 92 `diagnostics.json`, the 71 `rvt-info` outputs (`info.json`, `info.exit`) and the 58 `schema.txt` are byte-identical between base and head, and the scorer comparison is empty: no export and no `rvt-info` output moved. What moves is `rvt-schema`'s JSON for the reclassified fields (`Unknown` becomes `PointerArray`, `PointerContainer` or `Flagged`, and `ZoningAppInfo::first` becomes `ElementIdRef` on 2026); Measure does not compare it, and the `schema-table` JSON schema has the two new branches.
+
+## 9. Addendum: the null token reads (#2618, 2026-12-28)
+
+The decoder now reads the case §5 measured and nothing more: a base-14 field with modifier 4 whose `u32` token is 0 is a null pointer, and a token that is not 0 fails the record with `native modifier 4 pointer <token> has no measured layout`. No layout is chosen and `FieldType` keeps `VarParam::m_pSubst` `Unknown`, so `RESIDUAL` in `tests/field_type_coverage.rs` is unchanged.
+
+The probe of §7, built at `main` and at the head with `--profile ci` and run on the 12 projects `tools/fetch-autodesk-samples.sh <dir> 2015 2017` fetches (a local Windows run, not a Measure run):
+
+| | Records | Complete | Not complete |
+|---|---:|---:|---:|
+| `main` | 199,983 | 198,852 | 1,131 |
+| head | 199,983 | 199,977 | 6 |
+
+The 1,125 records that move are every `VarSketch` record of the 12 projects, each refused before at `VarParam.m_pSubst` (`unsupported native modifier`). On the head the probe reads all 31,705 `m_pSubst` instances under the null layout (19,311 in 2015, 6,197 in 2016 and in 2017; `layout-bad 0`, every pointer a zero token). The 6 left are `ImageHolder` records of the three `rac_basic` projects, whose `ARasterImage.m_compressedImage` exceeds the container count budget. The extensible-storage refusals §5 counted are gone on `main` already (RE-527).
+
+The same field is in the 2013 schema. The committed 2013 family `tests/fixtures/families/empty.rfa`, read with `FRAMED_RELEASES` as `tests/pre2015_native_records.rs` reads it, has 16 records refused on `main`, every one a `VarSketch` at `VarParam.m_pSubst` (`unsupported native modifier 4`). On the head all 2,858 of its records decode, and the test holds that count.

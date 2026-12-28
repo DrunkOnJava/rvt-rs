@@ -95,7 +95,7 @@ This is the only pair. The values of the other files of 2011 to 2014 are checked
 - `rvt-elements` and Python give the elements of the nine 2011 to 2014 files their saved parameters: 694 to 59,707 values a file, none before. Their other output is identical to `main`'s.
 - `rvt-ifc` writes the same IFC as `main` apart from the export timestamp on the nine files, on Autodesk's 2015 and 2019 `rac_advanced`, on the BIM4LCA office as built and on R2025's `13_Rooms_Stairs`.
 - `rvt-ifc --revit-property-sets` (RE-210) reads the saved parameters, so it now writes them on 2011 to 2014 files. No Revit export of such a file is held to score it.
-- `tests/pre2015_native_records.rs` holds the committed 2013 fixture to §3's counts (2,858 records, 2,842 graphs, 87 saved parameter values on its walked elements).
+- `tests/pre2015_native_records.rs` holds the committed 2013 fixture to §3's counts (2,858 records, 2,842 graphs, 87 saved parameter values on its walked elements). Since #2618 all 2,858 graphs decode: the 16 refused here are `VarSketch` records whose `VarParam::m_pSubst` is a null token (RE-323 §9).
 
 ## 6. Revit 2008 to 2010
 
