@@ -311,6 +311,7 @@ pub(super) fn attach_room_heights(
     }
     let options = crate::native_document::Options {
         selected_ids: ids,
+        releases: crate::native_document::NATIVE_RELEASES,
         ..crate::native_document::Options::default()
     };
     let mut heights: BTreeMap<u64, f64> = BTreeMap::new();

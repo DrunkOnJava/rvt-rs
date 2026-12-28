@@ -202,6 +202,7 @@ pub fn recover_partition_schema_mvp(
         name_ground_surfaces(rf, revit_version, &mut out.products);
         without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
+        attach_room_heights(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
         // (RE-370) ---
         attach_native_pipes(rf, revit_version, &mut out.products);
