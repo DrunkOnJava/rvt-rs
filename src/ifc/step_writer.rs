@@ -1985,12 +1985,23 @@ impl StepWriter<'_> {
     /// The places of a mesh's corners as an `IfcCartesianPointList3D`, and which of them each
     /// corner is at. The list is one that's written already, where another mesh has the same.
     fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> (usize, Vec<u32>) {
-        // To the last digit that's written. One that isn't a number is kept, for the check.
+        // Key to the last digit that's written without saturating huge finite coordinates onto
+        // non-finite ones, so `self.non_finite` in `push_points` is never bypassed.
+        #[derive(PartialEq, Eq, Hash)]
+        enum Coord {
+            Scaled(i64),
+            Bits(u64),
+            NonFinite,
+        }
         let millionth = |feet: f64| {
-            if feet.is_nan() {
-                return i64::MIN;
+            if !feet.is_finite() {
+                return Coord::NonFinite;
             }
-            (feet * 0.3048 * 1_000_000.0).round() as i64
+            if feet.abs() < 1e12 {
+                Coord::Scaled((feet * 0.3048 * 1_000_000.0).round() as i64)
+            } else {
+                Coord::Bits((feet + 0.0).to_bits())
+            }
         };
         let places =
             super::shared_corners::places(vertices_feet.iter().map(|point| point.map(millionth)));

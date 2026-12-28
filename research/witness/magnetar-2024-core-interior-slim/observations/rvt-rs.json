@@ -21,7 +21,7 @@
       "IFCCOLOURRGB": 86,
       "IFCCOLUMN": 256,
       "IFCCOLUMNTYPE": 175,
-      "IFCDIRECTION": 1140,
+      "IFCDIRECTION": 107,
       "IFCDOOR": 132,
       "IFCDOORTYPE": 10,
       "IFCELEMENTQUANTITY": 933,
@@ -51,7 +51,7 @@
       "IFCPRODUCTDEFINITIONSHAPE": 1174,
       "IFCPROJECT": 1,
       "IFCPROPERTYSET": 6598,
-      "IFCPROPERTYSINGLEVALUE": 28741,
+      "IFCPROPERTYSINGLEVALUE": 1013,
       "IFCQUANTITYAREA": 1459,
       "IFCQUANTITYLENGTH": 1753,
       "IFCQUANTITYVOLUME": 1184,
@@ -716,7 +716,7 @@
       ]
     }
   },
-  "observation_hash_sha256": "d0597928f146ee565006bddae67c575186719a945747e9c14376f5409db3a317",
+  "observation_hash_sha256": "6b662705546ce7f6457404f0104cb4c94ae6afb993848282010b8414c21e6272",
   "schema_version": "1.1.0",
   "semantic_surface_covered": [
     "entity_counts",

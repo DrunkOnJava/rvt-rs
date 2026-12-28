@@ -193,6 +193,13 @@ fn ruled_rows(
     steps: usize,
     bar: f64,
 ) -> f64 {
+    // A collapsed ruled face (a cone to a point) has no twist between its profiles.
+    if [profile1, profile2]
+        .iter()
+        .any(|curve| matches!(curve, crate::native_parametric_surface::Curve::Point(_)))
+    {
+        return 1.;
+    }
     let straight = [profile1, profile2]
         .iter()
         .all(|curve| matches!(curve, crate::native_parametric_surface::Curve::Line { .. }));
@@ -217,9 +224,10 @@ fn ruled_rows(
             along[2] * across[0] - along[0] * across[2],
             along[0] * across[1] - along[1] * across[0],
         ];
-        // A cell with two corners in one place has no plane of its own.
-        let off = if length(normal) > 0. {
-            (0..3).map(|k| twist[k] * normal[k]).sum::<f64>().abs() / length(normal)
+        // A cell with two corners in one place or nearly collinear edges has no stable plane.
+        let normal_len = length(normal);
+        let off = if normal_len > 1e-9 * length(along) * length(across) {
+            (0..3).map(|k| twist[k] * normal[k]).sum::<f64>().abs() / normal_len
         } else {
             length(twist)
         };
