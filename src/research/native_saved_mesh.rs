@@ -452,13 +452,38 @@ fn bisect_crossing_edge(
             break;
         }
         let step = 1e-6 * (1. + x.abs());
-        let slope = (height(x + step)? - height(x - step)?) / (2. * step);
+        // A curved face ends at its range, and at its border the slope is that of the inner side.
+        let slope = match (height(x + step), height(x - step)) {
+            (Ok(ahead), Ok(behind)) => (ahead - behind) / (2. * step),
+            (Ok(ahead), Err(_)) => (ahead - value) / step,
+            (Err(_), Ok(behind)) => (value - behind) / step,
+            (Err(error), Err(_)) => return Err(error),
+        };
         ensure!(
             slope.is_finite() && slope.abs() > 1e-9,
             "edge refinement found no slope"
         );
-        x -= value / slope;
-        ensure!(x.is_finite(), "edge refinement left the parameters");
+        let mut next = x - value / slope;
+        ensure!(next.is_finite(), "edge refinement left the parameters");
+        if evaluate(along(next)).is_err() {
+            // The step leaves the curved face, so it goes as far as the face's border.
+            let mut inside = x;
+            for _ in 0..60 {
+                let halfway = inside.midpoint(next);
+                if evaluate(along(halfway)).is_ok() {
+                    inside = halfway;
+                } else {
+                    next = halfway;
+                }
+            }
+            if (inside - x).abs() <= 1e-12 * (1. + x.abs()) {
+                // The face ends before the plane does, and the edge is at its border there.
+                reached = value.abs() < SAME_VERTEX_FEET;
+                break;
+            }
+            next = inside;
+        }
+        x = next;
     }
     ensure!(reached, "edge refinement did not reach the plane");
     let exact = along(x);
@@ -1049,6 +1074,7 @@ fn refined_plane_edge(
     let mut shared_endpoint = None;
     let mut chord_mesh = None;
     let mut shared_strip_edges = SharedStripEdges::new();
+    let mut range = None;
     let (u_values, v_values, evaluate): (Vec<f64>, Vec<f64>, SurfaceEval) = if kind == "CylSurf" {
         let profile = CylinderTessellationProfile::default();
         let mesh = cylinder_face_with_shared_edges(g, other, profile, &mut shared_strip_edges)?;
@@ -1102,6 +1128,7 @@ fn refined_plane_edge(
                 chord_mesh = Some(crate::native_parametric_mesh::mesh_grid(g, other, &grid)?);
             }
         }
+        range = Some(grid.surface.bounds());
         (
             grid.u,
             grid.v,
@@ -1120,6 +1147,18 @@ fn refined_plane_edge(
         samples.push(point::<2>(&sample["uv"][other_side])?);
     }
     samples.push(point::<2>(&ends[1]["uv"][other_side])?);
+    if let Some(range) = range {
+        // The curved face's own loop takes a sample up to 1e-7 past its range as one on its
+        // border, where its surface can be evaluated.
+        for sample in &mut samples {
+            for k in 0..2 {
+                let within = sample[k].clamp(range[0][k], range[1][k]);
+                if (1e-9..=1e-7).contains(&(sample[k] - within).abs()) {
+                    sample[k] = within;
+                }
+            }
+        }
+    }
     let start = samples[0];
     let end = *samples.last().unwrap();
     let axis = isoparametric_axis(&samples);
@@ -1153,13 +1192,19 @@ fn refined_plane_edge(
             .sum::<f64>();
         (p, residual)
     };
-    let project = |uv: [f64; 2]| -> Result<[f64; 2]> {
+    let project_within = |uv: [f64; 2], feet: f64| -> Result<[f64; 2]> {
         let (p, residual) = project_model(evaluate(uv)?);
         ensure!(
-            residual <= 1e-14,
+            residual <= feet * feet,
             "shared curved edge leaves adjacent plane"
         );
         Ok(p)
+    };
+    let project = |uv: [f64; 2]| project_within(uv, 1e-7);
+    // The two faces hold the edge apart by no more than what is one vertex to Revit.
+    let settle = |uv: [f64; 2]| project_within(uv, SAME_VERTEX_FEET);
+    let own_point = |uv: [f64; 2]| -> [f64; 3] {
+        std::array::from_fn(|k| origin[k] + uv[0] * x[k] + uv[1] * y[k])
     };
     ensure!(
         samples.len() == original.len(),
@@ -1199,7 +1244,7 @@ fn refined_plane_edge(
         {
             return Ok(None);
         }
-        Ok((apart <= PLANE_ANCHOR_LIMIT).then_some(original[i]))
+        Ok((apart < SAME_VERTEX_FEET).then_some(original[i]))
     };
     let anchors = [anchor(0)?, anchor(last)?];
     // The edge's ends, by the curved face's samples: the point an anchor names, else the
@@ -1207,17 +1252,22 @@ fn refined_plane_edge(
     let project_end = |uv: [f64; 2], end: Option<usize>| -> Result<[f64; 2]> {
         match end.and_then(|e| anchors[e]) {
             Some(point) => Ok(point),
-            None => project(uv),
+            None => settle(uv),
         }
     };
     for (i, (uv, expected)) in samples.iter().zip(&original).enumerate() {
         if (i == 0 && anchors[0].is_some()) || (i == last && anchors[1].is_some()) {
             continue;
         }
-        ensure!(
-            close(project(*uv)?, *expected),
-            "shared edge surface samples disagree"
-        );
+        if project(*uv).is_ok_and(|p| close(p, *expected)) {
+            continue;
+        }
+        let (q, own) = (evaluate(*uv)?, own_point(*expected));
+        let apart = (0..3).map(|k| (q[k] - own[k]).powi(2)).sum::<f64>().sqrt();
+        if apart >= SAME_VERTEX_FEET {
+            project(*uv)?;
+            bail!("shared edge surface samples disagree");
+        }
     }
     if let Some(mesh) = chord_mesh {
         let saved = original
@@ -1244,7 +1294,7 @@ fn refined_plane_edge(
             plan.len() <= limit.saturating_add(1),
             PLANAR_BUDGET_EXCEEDED
         );
-        return plan.into_iter().map(project).collect();
+        return plan.into_iter().map(settle).collect();
     }
     let Some(axis) = axis else {
         // Along an edge that crosses both parameters of a face that draws it straight
@@ -1958,11 +2008,12 @@ fn joined_ring_keeping(
     if output.is_none() {
         // A surface whose steps cannot be measured keeps the strict join's refusal.
         if let Ok(length) = length() {
-            if segments
-                .iter()
-                .all(|s| length(s[0], s[s.len() - 1]) >= RING_TOUCHING)
-            {
-                output = joined_within(&segments, Some(&*length), keeps);
+            for under in [RING_TOUCHING, SAME_VERTEX_FEET] {
+                let longer = |s: &Vec<[f64; 2]>| length(s[0], s[s.len() - 1]) >= under;
+                if output.is_none() && segments.iter().all(longer) {
+                    let length = &*length;
+                    output = joined_within(&segments, Some(Loose { length, under }), keeps);
+                }
             }
         }
     }
@@ -1981,16 +2032,72 @@ fn joined_ring_keeping(
 /// refused: from 1e-4 ft up a piece of edge looks missing, and those between 1e-5 and
 /// 1e-4 ft are not read.
 const RING_TOUCHING: f64 = 1e-5;
-/// How a gap's step along the surface is measured, where the ring joins touching ends.
-type Loose<'a> = Option<&'a dyn Fn([f64; 2], [f64; 2]) -> f64>;
+/// Two points this close, in feet, are one vertex to Revit: 0.16 mm, the value of
+/// `Application.VertexTolerance` in its API. Of the 1,678 outlines with a gap that RE-623 counts,
+/// 1,661 are within it, up to 99% of it.
+pub(crate) const SAME_VERTEX_FEET: f64 = 0.000_523_383_279_5;
+/// Join `next` to the outline `ring` at two ends that are one vertex to Revit
+/// ([`SAME_VERTEX_FEET`]). Revit saves no edge shorter than that and leaves the outline open
+/// there, so both ends stay, where the faces across their edges end too. Where an edge runs
+/// past the vertex the outline would run back, and that edge's end goes, with any other point
+/// of it that's `at_vertex` with the other edge's end and runs back.
+pub(crate) fn meet_at_vertex(
+    ring: &mut Vec<[f64; 2]>,
+    mut next: Vec<[f64; 2]>,
+    at_vertex: impl Fn([f64; 2], [f64; 2]) -> bool,
+    runs_back: impl Fn([f64; 2], [f64; 2], [f64; 2]) -> bool,
+) {
+    let mut ended = false;
+    while let [.., before, last] = ring[..] {
+        if !(at_vertex(last, next[0]) && runs_back(before, last, next[0])) {
+            break;
+        }
+        ring.pop();
+        ended = true;
+    }
+    if let (false, Some(&last)) = (ended, ring.last()) {
+        while next.len() > 1 && at_vertex(last, next[0]) && runs_back(last, next[0], next[1]) {
+            next.remove(0);
+        }
+    }
+    ring.extend(next);
+}
+/// [`meet_at_vertex`] for the outline's last end and its first.
+pub(crate) fn close_at_vertex(
+    ring: &mut Vec<[f64; 2]>,
+    at_vertex: impl Fn([f64; 2], [f64; 2]) -> bool,
+    runs_back: impl Fn([f64; 2], [f64; 2], [f64; 2]) -> bool,
+) {
+    let mut ended = false;
+    while let [first, _, .., before, last] = ring[..] {
+        if !(at_vertex(last, first) && runs_back(before, last, first)) {
+            break;
+        }
+        ring.pop();
+        ended = true;
+    }
+    while let (false, [first, second, .., _, last]) = (ended, &ring[..]) {
+        if !(at_vertex(*last, *first) && runs_back(*last, *first, *second)) {
+            break;
+        }
+        ring.remove(0);
+    }
+}
+/// Where a ring joins ends that part: how a gap's step along the surface is measured, and
+/// `under` what step, in feet, two ends are one point.
+#[derive(Clone, Copy)]
+struct Loose<'a> {
+    length: &'a dyn Fn([f64; 2], [f64; 2]) -> f64,
+    under: f64,
+}
 /// The ring `segments` make, each edge joined at its end within 1e-7 of the ring's last
 /// point in the parameters ([`close`]). With `loose`, an edge whose nearer end's step
-/// along the surface is under [`RING_TOUCHING`] joins too, that end taken as the ring's
+/// along the surface is under its bound joins too, that end taken as the ring's
 /// last point, and so may the last edge's far end and the first point. `None` where
 /// neither way round the first edge closes.
 fn joined_within(
     segments: &[Vec<[f64; 2]>],
-    loose: Loose<'_>,
+    loose: Option<Loose<'_>>,
     keeps: &BTreeMap<usize, Keep>,
 ) -> Option<Vec<[f64; 2]>> {
     for reverse in [false, true] {
@@ -2006,19 +2113,34 @@ fn joined_within(
                 out.extend_from_slice(&s[1..])
             } else if close(last, tail) {
                 out.extend(s.iter().rev().skip(1).copied())
-            } else if let Some(length) = loose {
+            } else if let Some(Loose { length, under }) = loose {
                 let (head_step, tail_step) = (length(last, s[0]), length(last, tail));
                 let (near, far) = (head_step.min(tail_step), head_step.max(tail_step));
                 // With no coordinated join this is the touching join's own test, unchanged.
                 let keep = keeps.get(&k).copied();
-                let joins = if near < RING_TOUCHING {
-                    far >= RING_TOUCHING
+                let joins = if near < under {
+                    far >= under
                 } else {
                     keep.is_some() && near < COORDINATED_LIMIT && far >= COORDINATED_LIMIT
                 };
                 if !joins {
                     valid = false;
                     break;
+                }
+                if near >= RING_TOUCHING && keep.is_none() {
+                    let mut next = s.clone();
+                    if tail_step <= head_step {
+                        next.reverse();
+                    }
+                    let su = length([0., 0.], [1., 0.]);
+                    let sv = length([0., 0.], [0., 1.]);
+                    let turns_back = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+                        (b[0] - a[0]) * (c[0] - b[0]) * su * su
+                            + (b[1] - a[1]) * (c[1] - b[1]) * sv * sv
+                            < 0.
+                    };
+                    meet_at_vertex(&mut out, next, |a, b| length(a, b) < under, turns_back);
+                    continue;
                 }
                 // Keeping Q drops the ring's own last point instead of the next edge's end.
                 let skip = if near >= RING_TOUCHING && keep == Some(Keep::Next) {
@@ -2043,25 +2165,52 @@ fn joined_within(
         let (first, last) = (out[0], *out.last().unwrap());
         if close(first, last) {
             out.pop();
-            return Some(out);
-        }
-        if loose.is_some_and(|length| length(last, first) < RING_TOUCHING) {
-            out.pop();
-            return Some(out);
+            if out.len() >= 3 {
+                return Some(out);
+            }
+            continue;
         }
         // The closing gap: P is the ring's last point and Q its first.
-        if let (Some(length), Some(keep)) = (loose, keeps.get(&0)) {
+        if let Some(Loose { length, under }) = loose {
             let d = length(last, first);
-            if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) {
-                match keep {
-                    Keep::Next => out.pop(),
-                    Keep::Own => Some(out.remove(0)),
-                };
+            match keeps.get(&0) {
+                Some(Keep::Own) if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) => {
+                    out.remove(0);
+                }
+                Some(Keep::Next) if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) => {
+                    out.pop();
+                }
+                _ if d < RING_TOUCHING => {
+                    out.pop();
+                }
+                _ if d < under => {
+                    let su = length([0., 0.], [1., 0.]);
+                    let sv = length([0., 0.], [0., 1.]);
+                    let turns_back = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+                        (b[0] - a[0]) * (c[0] - b[0]) * su * su
+                            + (b[1] - a[1]) * (c[1] - b[1]) * sv * sv
+                            < 0.
+                    };
+                    close_at_vertex(&mut out, |a, b| length(a, b) < under, turns_back);
+                }
+                _ => continue,
+            }
+            if out.len() >= 3 {
                 return Some(out);
             }
         }
     }
     None
+}
+
+/// The rings of the plane face `fi` as its polygon takes them, for `probe_2085_trim_breaks`.
+pub fn plane_rings(g: &ObjectGraph, fi: usize) -> Result<Vec<Vec<[f64; 2]>>> {
+    let index = PointerIndex::new(g);
+    let ring = |li| {
+        let limit = PLANAR_FACE_POINT_BUDGET;
+        ring_impl(g, &index, fi, li, EdgeSide::Plane, limit)
+    };
+    face_loops(g, &index, fi)?.into_iter().map(ring).collect()
 }
 
 /// How far apart neighbouring edges' ends lie in one ring of a plane or cylinder face,
@@ -5792,8 +5941,13 @@ mod tests {
     }
 
     #[test]
-    fn a_gap_just_over_the_bound_stays_refused() {
-        let error = joined_ring(square_with_gap(RING_TOUCHING * 1.001), plane_steps).unwrap_err();
+    fn two_ends_within_a_vertex_both_stay_and_a_wider_gap_is_refused() {
+        for gap in [RING_TOUCHING * 1.001, SAME_VERTEX_FEET * 0.999] {
+            let ring = joined_ring(square_with_gap(gap), plane_steps).unwrap();
+            assert_eq!(ring.len(), 5, "{ring:?}");
+        }
+        let error =
+            joined_ring(square_with_gap(SAME_VERTEX_FEET * 1.001), plane_steps).unwrap_err();
         assert_eq!(error.to_string(), "disconnected UV boundary");
     }
 
@@ -5870,9 +6024,9 @@ mod tests {
     }
 
     #[test]
-    fn an_approved_gap_just_over_the_limit_stays_refused() {
+    fn an_approved_gap_wider_than_a_vertex_stays_refused() {
         let keeps = BTreeMap::from([(2, Keep::Own)]);
-        let segments = square_with_gap(COORDINATED_LIMIT * 1.001);
+        let segments = square_with_gap(SAME_VERTEX_FEET * 1.001);
         assert!(joined_ring_keeping(segments, plane_steps, &keeps).is_err());
     }
 
@@ -5885,7 +6039,12 @@ mod tests {
             vec![[1., 1.], [0., 1.]],
             vec![[0., 1.], [0., gap]],
         ];
-        assert!(joined_ring(segments.clone(), plane_steps).is_err());
+        let both = joined_ring(segments.clone(), plane_steps).unwrap();
+        assert_eq!(
+            both.len(),
+            5,
+            "without the approval both ends stay: {both:?}"
+        );
         let keeps = BTreeMap::from([(0, Keep::Own)]);
         let ring = joined_ring_keeping(segments, plane_steps, &keeps).unwrap();
         assert_eq!(ring.len(), 4, "{ring:?}");
