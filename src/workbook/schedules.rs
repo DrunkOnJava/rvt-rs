@@ -336,7 +336,15 @@ impl<'a> Shown<'a> {
     }
 }
 
+/// The unit's sign of a text that is a number for certain.
+fn sign_of(text: &str) -> Option<&str> {
+    let shown = Shown::read(text)?;
+    shown.certain()?;
+    Some(shown.sign)
+}
+
 /// `5' - 2 1/4"` in feet.
+
 fn feet_and_inches(text: &str) -> Option<Shown<'_>> {
     let (negative, rest) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -989,11 +997,8 @@ impl Table<'_> {
         };
         // The unit of all texts, where they are numbers of one unit.
         let one_sign = || {
-            let sign = |text: &&str| {
-                let shown = Shown::read(text)?;
-                shown.certain().map(|_| shown.sign)
-            };
-            let mut signs = texts.iter().map(sign);
+            let mut signs = texts.iter().map(|text| sign_of(text));
+
             let first = signs.next()??;
             signs.all(|sign| sign == Some(first)).then_some(first)
         };
