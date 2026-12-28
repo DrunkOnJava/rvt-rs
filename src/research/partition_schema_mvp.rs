@@ -380,6 +380,7 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.windows.iter_mut())
                 .chain(out.slabs.iter_mut())
                 .chain(out.rooms.iter_mut())
+                .chain(out.areas.iter_mut())
                 .chain(out.products.iter_mut()),
         );
         attach_type_functions_32(rf, [&mut out.doors, &mut out.slabs, &mut out.products]);
@@ -392,6 +393,7 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.windows.iter_mut())
                 .chain(out.slabs.iter_mut())
                 .chain(out.rooms.iter_mut())
+                .chain(out.areas.iter_mut())
                 .chain(out.products.iter_mut()),
         );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
