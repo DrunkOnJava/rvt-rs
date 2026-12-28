@@ -263,7 +263,7 @@ fn kept(class: &str) -> Option<&'static [&'static str]> {
         "PhaseFilterElem" => Some(&["m_id", "m_phaseStatusPresentation"]),
         "Level" => Some(&["m_id", "m_origin"]),
         "RoomElem" => Some(&["m_id", "m_areaSchemeId"]),
-        "DBViewDrafting" => Some(&["m_sheetNumber", "m_bScheduled", "m_unplacedOwnerId"]),
+        "DBViewDrafting" => Some(&["m_id", "m_sheetNumber", "m_bScheduled", "m_unplacedOwnerId"]),
         _ => None,
     }
 }
