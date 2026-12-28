@@ -15,6 +15,8 @@ A schedule is a `DBViewSchedule` record. It decodes whole on Revit 2015 to 2027.
 - `m_filterArr` and `m_sortFieldArr`, what the rows are filtered and sorted by, and which lines are drawn around a group;
 - the lines at the end (`m_showGrandTotal`).
 
+**Sheets.** A sheet is a `DBViewDrafting` record with a sheet number (`m_sheetNumber`), its name (`m_viewName`), who drew and who checked it, and a flag for the sheet lists (`m_bScheduled`). One that belongs to a definition that isn't placed (`m_unplacedOwnerId`) has no row. On the five Snowdon Towers files, that gives 48, 26, 17, 27 and 12 sheets, as many as the rows of their `Sheet Index`.
+
 The view's phase and phase filter are among its own parameters (-1012102, -1012103). What a phase filter shows is `PhaseFilterElem.m_phaseStatusPresentation`, seven numbers in the order of `ElementOnPhaseStatus`.
 
 **`ScheduleData`, the table:** two `ScheduleSectionData`, the title and the body, each with its rows and their cells. `TableCellData.m_cellType` says what a cell is:
@@ -54,7 +56,7 @@ CENSUS
 
 ## 5. Not covered
 
-- Schedules of sheets, views, levels and other elements that have no place in the model.
+- Schedules of views, levels, grids and other elements that have no place in the model. Sheet lists are covered.
 - Fields with a formula or a percentage, and those of a room or a space that an element is in. Their text is written where Revit saved it.
 - The unit of a file from before Revit 2021, where no saved text shows it.
 
