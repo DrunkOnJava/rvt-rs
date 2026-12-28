@@ -5909,6 +5909,7 @@ pub const SLAB_SHAPE_REFUSAL_PROPERTY: &str = "SlabShapeRefusal";
 /// whose saved mesh is not used (#2282): why that mesh was not used. One of
 /// [`SAVED_MESH_NO_GRAPHICS`], [`SAVED_MESH_NO_MESH`],
 /// [`SAVED_MESH_BEAM_NOT_WHOLE`], [`SAVED_MESH_BEAM_SLANTED`],
+/// [`SAVED_MESH_BEAM_NOT_COMPARED`],
 /// [`SAVED_MESH_NO_TRIANGLES`], [`SAVED_MESH_ELEMENT_ID_SHARED`], or
 /// [`SAVED_MESH_PARTIAL_PREFIX`] followed by the decoder diagnostics that left
 /// the mesh partial (RE-224), with their digits written as `#`, or
@@ -5937,6 +5938,10 @@ pub const SAVED_MESH_BEAM_NOT_WHOLE: &str = "open_mesh_does_not_cover_the_beam";
 /// curved face cut at a slant. Each release saves such a cut with other points, so the same beam
 /// would change with the release that saved it (#2282).
 pub const SAVED_MESH_BEAM_SLANTED: &str = "sloped_beam_with_a_curved_face_cut_at_a_slant";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a beam drawn along its line whose saved mesh could not be
+/// held against it: the beam is upright, or the mesh has no length along it (#2282).
+pub const SAVED_MESH_BEAM_NOT_COMPARED: &str = "beam_not_compared_with_its_mesh";
 
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.

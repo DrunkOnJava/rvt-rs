@@ -64,17 +64,17 @@ use super::entities::{
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
-    INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_ELEMENT_ID_SHARED,
-    SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
-    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
-    SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
-    SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID, SPACE_OUTLINE_STORED_SOLID_EDGES,
-    SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
-    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
-    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
-    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_BEAM_NOT_COMPARED,
+    SAVED_MESH_ELEMENT_ID_SHARED, SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH,
+    SAVED_MESH_NO_TRIANGLES, SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED,
+    SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY,
+    SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY,
+    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
+    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY,
+    WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
@@ -1483,14 +1483,27 @@ fn attach_impl(
                 } else if let Some(found) = beam_mesh_quantities(primitives) {
                     beams.push((*index, found));
                 }
-                match read {
-                    Some(BeamMesh::Ends(shifts)) => beam_ends.push((*index, shifts)),
-                    Some(BeamMesh::Kept(reason)) if !primitives.is_empty() => {
-                        refusals.push((*index, reason.to_string()));
+                let kept = match read {
+                    Some(BeamMesh::Ends(shifts)) => {
+                        beam_ends.push((*index, shifts));
+                        None
                     }
-                    _ => {}
-                }
+                    Some(BeamMesh::Kept(reason)) => Some(reason),
+                    None => Some(SAVED_MESH_BEAM_NOT_COMPARED),
+                    Some(BeamMesh::Same | BeamMesh::Other) => None,
+                };
+                // One without a surface has said so above.
+                let kept = kept.filter(|_| !primitives.is_empty());
+                refusals.extend(kept.map(|reason| (*index, reason.to_string())));
             }
+        }
+        // Which of several beams of one ElementId the mesh is of isn't known.
+        if let Some(several @ [_, _, ..]) = beam_lines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let shared = SAVED_MESH_ELEMENT_ID_SHARED.to_string();
+            refusals.extend(several.iter().map(|index| (*index, shared.clone())));
         }
         // #1710: a column whose mesh is a vertical prism of another section
         // than its type's rectangle is drawn from its mesh, as a box is.
