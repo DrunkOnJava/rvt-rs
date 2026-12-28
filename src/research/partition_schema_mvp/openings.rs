@@ -126,29 +126,28 @@ pub fn opening_placement_from_stored_host(fields: &[(String, InstanceField)]) ->
 ///
 /// A door or window rvt-rs binds to no such wall gets the same from the wall
 /// its own native record's `m_hostId` names, where that is a curtain wall
-/// whose native record gives a straight level line and a flip. On Revit 2024
-/// to 2027 its stored X is reversed where its two flips differ or the curtain
-/// wall is flipped (`m_isFlipped`), but not both, and marked
-/// [`OPENING_PLACEMENT_FROM_STORED_HOST_FIELD`] (RE-474). Revit's export cuts
-/// no opening for a door in a curtain wall (RE-357), so rvt-rs binds it to no
-/// wall. On the doors of the BIM4LCA office and RE1 Architecture whose
-/// `m_hostId` names such a curtain wall, that is Revit's placement X on every
-/// one (273 of 273 over the office's four files, 1 of 1 on RE1), where the
-/// flips alone are wrong on 21 to 23 of them per file. The wall's flip is no
-/// part of the rule for an element set in a plain wall: there the flips alone
-/// are exact.
+/// whose native record gives a straight level line and a flip. On Revit 2023
+/// to 2027 its stored X is reversed when exactly one of the two flips differing
+/// and the curtain wall being flipped (`m_isFlipped`) is true, and it is
+/// marked [`OPENING_PLACEMENT_FROM_STORED_HOST_FIELD`] (RE-474, RE-616).
+/// Revit's export cuts no opening for a door in a curtain wall (RE-357), so
+/// rvt-rs binds it to no wall. On the doors of the BIM4LCA office and RE1
+/// Architecture whose `m_hostId` names such a curtain wall, that is Revit's
+/// placement X on every one (273 of 273 over the office's four files, 1 of 1
+/// on RE1), where the flips alone are wrong on 21 to 23 of them per file. The
+/// wall's flip is no part of the rule for an element set in a plain wall:
+/// there the flips alone are exact.
 ///
-/// On Revit 2015 to 2022 the stored X is reversed by the two flips alone, as
-/// for a plain wall, and is not marked as placed from a stored host. On the
-/// 2019 and 2020 saves of `rac_basic_sample_project`, Revit's own IFC exports
-/// give the stored X itself on all five doors whose native `m_hostId` names a
-/// curtain wall (four of them on a flipped wall, one on an unflipped one);
-/// reversing by the wall flip would get all four on flipped walls wrong. On
-/// the 2023 save, Revit 2023's own IFC2X3 and IFC4 exports give the reversed
-/// axis on those four doors, as the 2024 file does: Revit 2023 uses the 2024
-/// to 2027 rule (including the wall flip and the stored-host marker). No
-/// same-year export was available for 2015 to 2018, 2021 or 2022; those saves
-/// retain the 2019/2020 rule.
+/// On Revit 2015 to 2022 the stored X of a door in a curtain wall is not
+/// reversed at all, and is not marked as placed from a stored host (RE-616).
+/// Revit's own IFC exports give the stored X itself on all five such doors in
+/// the 2019 and 2020 saves of `rac_basic_sample_project` (four of them on a
+/// flipped wall, one on an unflipped one), and on all 17 in the 2019
+/// `rac_advanced_sample_project` (nine on flipped walls); 2022 has no
+/// same-year oracle here. On the 2023
+/// `rac_basic_sample_project` save, Revit 2023's own IFC2X3 and IFC4 exports
+/// give the reversed axis on those four doors, as the 2024 file does: from
+/// Revit 2023 the wall flip and the stored-host marker are part of the rule.
 ///
 /// Run after `attach_cut_loop_sizes`, which gives the flips on Revit 2024 to
 /// 2027 (`CUT_LOOP_REVIT_VERSIONS`) and may rebind the host (RE-245).
@@ -224,15 +223,16 @@ pub(super) fn attach_opening_placement_axes(
                 ) else {
                     continue;
                 };
-                // Revit 2019 and 2020's own IFC exports write the stored X,
-                // not its reverse, for the doors on flipped curtain walls.
-                // Revit 2023's IFC2X3 and IFC4 exports write the reverse on
-                // those four doors, as 2024 does, so 2023 includes the wall
-                // flip and the stored-host marker below. The other old saves
-                // keep the 2019/2020 rule.
+                // Revit's own IFC exports of older saves (2019 and 2020
+                // here; owner-reported 2017 and 2021) write the stored X
+                // itself for a curtain-wall door, even when its two flips
+                // differ and the wall is flipped. Revit 2023's IFC exports
+                // include the wall flip as 2024 does: when both the two
+                // flips and the wall flip are set, the reversals cancel.
+                // 2022 has no same-year oracle; the rule covers 2015-2022.
                 let includes_wall_flip = revit_version == 2023
                     || !CUT_LOOP_32BIT_REVIT_VERSIONS.contains(&revit_version);
-                let reverse = *differ || (*flip && includes_wall_flip);
+                let reverse = includes_wall_flip && (*differ != *flip);
                 wanted.insert(id, (*wall, reverse, Some(host)));
             }
         }

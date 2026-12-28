@@ -503,11 +503,16 @@ the rule are left on the default axes in the 2026 and 2027 saves of
 (`reports/element-framing/RE-347-door-window-placement-axes.md`).
 **On Revit 2015 to 2023, doors and windows set in a wall take their stored
 placement axes too** (RE-616, #1158; owner-approved split at Revit 2023):
-2015 to 2022 reverse the stored X axis where the two flips differ, and 2023
-reverses it also where the curtain host wall is flipped and marks the stored
-host as on 2024. Revit's own 2019, 2020 and 2023 IFC exports of `rac_basic`
-give these axes on all 31 wall-hosted doors and windows in each save (16
-exports); the two roof-hosted skylights stay on the default axes, as in 2024.
+on 2015 to 2022 a plain-wall opening reverses the stored X axis where its two
+flips differ, while a door in a curtain wall keeps the stored X itself; from
+2023 a plain-wall opening keeps that rule, while a curtain-wall door reverses
+its stored X when exactly one of the two flips differing and the curtain wall
+being flipped is true (both cancel), and is marked as placed from a stored host
+as on 2024. Revit's own 2019, 2020 and 2023 IFC exports of `rac_basic` give
+these axes on all 31 wall-hosted doors and windows in each save (16 exports);
+Revit 2019's own IFC2X3 export of `rac_advanced` agrees on all 124 axes of 100
+doors and 24 windows, including four flipped curtain-wall doors the former rule
+turned. The two roof-hosted skylights stay on the default axes, as in 2024.
 The owner's Revit 2017 and 2021 exports agree; there is no same-year 2022
 oracle here, so 2022 is unverified. 2024 to 2027 are unchanged
 (`reports/element-framing/RE-616-older-door-window-placement-axes.md`).
