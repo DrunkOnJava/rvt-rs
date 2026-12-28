@@ -303,7 +303,8 @@ fn recovery_preserves_public_architectural_exports() {
                 }
             }
             if let Some(refusals) = diagnostics_json
-                .get_mut("saved_mesh_refusals")
+                .get_mut("exported")
+                .and_then(|exported| exported.get_mut("saved_mesh_refusals"))
                 .and_then(Value::as_object_mut)
             {
                 let mut folded = BTreeMap::<String, u64>::new();
