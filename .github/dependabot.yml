@@ -13,8 +13,12 @@ updates:
     # The witness pins ifc-lite-core exactly (`=7.1.1`): a different version is a
     # different witness, recorded in research/witness-registry.json, so it
     # moves by hand, never by Dependabot.
+    # earcut 0.4.13 needs Rust 1.88 (let-chains), and rvt-rs builds with 1.87:
+    # drop its entry when `rust-version` moves.
     ignore:
       - dependency-name: ifc-lite-core
+      - dependency-name: earcut
+        versions: [">=0.4.13"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

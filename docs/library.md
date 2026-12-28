@@ -116,6 +116,7 @@ cargo build --release
 # Element and room schedules for Excel / Sheets / LibreOffice
 ./target/release/rvt-schedule my-project.rvt
 ./target/release/rvt-schedule my-project.rvt --schedule rooms --metric --excel
+./target/release/rvt-schedule my-project.rvt -o my-project.xlsx   # the model as an Excel workbook
 
 # Inventory every Revit file under a folder: release, worksharing, last saved
 ./target/release/rvt-info projects/
