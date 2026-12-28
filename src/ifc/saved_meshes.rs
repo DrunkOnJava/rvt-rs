@@ -1383,7 +1383,8 @@ fn attach_impl(
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that
                 // mesh, as a wall of a single layer is (RE-593).
-                let layers_end_together = layered && mesh_wall_ends::ends_flat(model, *index);
+                let layers_end_together =
+                    layered && mesh_wall_ends::ends_flat(model, *index, primitives, &wall_places);
                 let as_one_layer = (one_layer || layers_end_together)
                     .then(|| {
                         let openings = (!from_mesh).then_some(&openings);

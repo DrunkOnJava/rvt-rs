@@ -408,9 +408,70 @@ pub(super) fn read(
     }
 }
 
-/// Whether every layer of the wall at `index` is drawn to end where the wall does.
-pub(super) fn ends_flat(model: &IfcModel, index: usize) -> bool {
-    WallBox::of(model, index).is_some_and(|wall| wall.flat_ends)
+/// Whether the wall `entity` carries a wall join at either end.
+fn has_wall_join(entity: &IfcEntity) -> bool {
+    let IfcEntity::BuildingElement {
+        property_set: Some(own),
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    own.properties.iter().any(|property| {
+        matches!(
+            property.name.as_str(),
+            "JoinStartWallElementId" | "JoinEndWallElementId"
+        )
+    })
+}
+
+/// Whether every layer of the wall at `index` is drawn to end where the wall does, with no
+/// joined corner that its monolithic saved mesh could cut short (RE-593, RE-586).
+pub(super) fn ends_flat(
+    model: &IfcModel,
+    index: usize,
+    primitives: &[Primitive],
+    places: &HashMap<u32, WallPlace>,
+) -> bool {
+    let Some(wall) = WallBox::of(model, index).filter(|wall| wall.flat_ends) else {
+        return false;
+    };
+    let Some(entity) = model.entities.get(index) else {
+        return false;
+    };
+    // RE-593: a layered wall that stops squarely at another wall can have layers extending into
+    // that wall's corner; leave it to `mesh_wall_layers`, which pins stopped ends.
+    if wall
+        .stopped_ends(entity, places)
+        .iter()
+        .any(|&stopped| stopped)
+    {
+        return false;
+    }
+    if !has_wall_join(entity) {
+        return true;
+    }
+    // For another wall join (e.g., `RunsThrough == true` or an oblique/mitered join), refuse
+    // the one-layer mesh shortcut if either long face of the saved mesh stops shorter than the
+    // drawn wall (RE-586: at a mitre or wrapped corner one or both faces are shorter).
+    let mut triangles: Vec<Triangle> = Vec::new();
+    for primitive in primitives {
+        let Some(oriented) = oriented(primitive) else {
+            return false;
+        };
+        for (a, b, c) in oriented {
+            triangles.push((wall.local(a), wall.local(b), wall.local(c)));
+        }
+    }
+    let triangles = with_shared_corners(triangles);
+    [-wall.half_width, wall.half_width].iter().all(|&side| {
+        let (start, end) = span(
+            corners(&triangles)
+                .filter(|p| same(p[1], side))
+                .map(|p| p[0]),
+        );
+        start <= -wall.half_length + SAME_FEET && end >= wall.half_length - SAME_FEET
+    })
 }
 
 /// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
