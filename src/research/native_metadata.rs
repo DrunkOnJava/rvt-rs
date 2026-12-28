@@ -204,6 +204,32 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
             }
         }
     }
+    // The level of a room, an area or a space (RE-652).
+    if root.class_name == "RoomElem" {
+        append_fields(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[("m_levelId", -1006916, "ElementId")],
+        )?;
+    }
+    // A sheet is a drafting view with a sheet number (RE-652).
+    let number = root.fields.get("m_sheetNumber").and_then(Fv::as_str);
+    if root.class_name == "DBViewDrafting" && number.is_some_and(|number| !number.is_empty()) {
+        append_fields(
+            &mut result,
+            graph,
+            0,
+            "",
+            &[
+                ("m_sheetNumber", -1007401, "String"),
+                ("m_viewName", -1007400, "String"),
+                ("m_drawnBy", -1007404, "String"),
+                ("m_checkedBy", -1007405, "String"),
+            ],
+        )?;
+    }
     // A door's number is its Mark, and is held in a part of its own (RE-651).
     // A door hosted by a curtain wall holds its Mark in its parameters.
     if root.class_name == "FamilyInstance" {

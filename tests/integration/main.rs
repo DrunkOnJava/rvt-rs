@@ -255,6 +255,8 @@ mod saved_hermite_recovery;
 mod saved_mesh_face_regions;
 #[path = "../saved_mesh_limits.rs"]
 mod saved_mesh_limits;
+#[path = "../saved_schedules.rs"]
+mod saved_schedules;
 #[path = "../saved_shared_plane_boundary.rs"]
 mod saved_shared_plane_boundary;
 #[path = "../schema_bbox_marker.rs"]
