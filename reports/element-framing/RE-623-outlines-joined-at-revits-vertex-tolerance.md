@@ -73,7 +73,7 @@ Across the 129 models in Measure run `52250656669` (against Guard 1 v2, run `522
 - BIM4LCA office as built: `IfcWall` matching Revit rises `535 -> 536` (`0.34% -> 0.18%`), `Qto_WallBaseQuantities.NetVolume` rises `556 -> 557`, and `wall_axes` reach `607/607` (`603 -> 607`).
 - BIM4LCA office terrain timber: `IfcGeographicElement` `none` drops `4 -> 2`, and `space_profiles` within 0.1% rises `7 -> 8`.
 - `re1-architecture`: `IfcFurnishingElement` volume error drops `26.79% -> 0.01%` (`close` `1 -> 3`, `wrong` `2 -> 0`).
-- Held-out models (counts only): one model moves `IfcWindow` from `0/263` to `263/263` (`3602.85% -> 0.53%`), `IfcDoor` from `0/10` to `10/10` (`488.06% -> 0.06%`), total `close` from `36` to `320` (`5.12% -> 1.01%`), and `wall_axes` from `385` to `389`; four other held-out models improve doors, furniture, walls and `wall_axes` with no regressions.
+- Held-out models (counts only): one model moves `IfcWindow` `close` from `0` to `263` of `263` (`wrong` `263 -> 0`, `3602.85% -> 0.53%`), `IfcDoor` `close` from `0` to `10` (`wrong` `10 -> 0`, `right + close` `116/126 -> 126/126`, `488.06% -> 0.06%`), total `close` from `36` to `320` (`5.12% -> 1.01%`), and `wall_axes` from `385` to `389`; four other held-out models improve doors, furniture, walls and `wall_axes` with no regressions.
 - Local Snowdon Towers check (6,101 products, probe `52246077064`): 11 better, 0 worse, 0 regressions.
 - Two `IfcSpace` `Qto_SpaceBaseQuantities.NetVolume` values drop by 1 each (`nordic-housing-concrete-as-built` `83 -> 82`, `nordic-office-as-built` `214 -> 213`), both `different = 0` (`missing +1`) with `space_profiles_vs_ifc.txt` unchanged (fail-closed past `WELD_FEET = 1e-6`).
 
