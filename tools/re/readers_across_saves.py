@@ -54,6 +54,7 @@ not reached fails (MINIMUMS), so one that compared nothing is never a pass.
 """
 
 import collections
+import functools
 import re
 
 import ifcopenshell
@@ -504,11 +505,49 @@ def roof_otherwise(body, reference, kind):
     return bool((body[3] <= reference[3] + slack).all() and (body[4] >= reference[4] - slack).all())
 
 
+@functools.lru_cache(maxsize=1)
+def _ground_words():
+    """What Revit calls a ground surface or sub-region in every language."""
+    from ground_vs_ifc import ground_words
+
+    return ground_words()
+
+
 def in_the_ground(element):
     """Whether a product is a surface of the ground that Revit writes as an element, which it names
-    `Surface:523063`: by what it is and its Tag. A toposolid or a family has its type's name between."""
+    `Surface:523063` (or its localized equivalent): by class, localized ground prefix and Tag.
+    Toposolid sub-divisions and non-ground site elements use other prefixes and are never matched."""
     name = (element.Name or "").split(":")
-    return element.is_a("IfcGeographicElement") and len(name) == 2 and name[1] == element.Tag
+    return (
+        element.is_a("IfcGeographicElement")
+        and len(name) == 2
+        and name[0] in _ground_words()
+        and name[1] == element.Tag
+    )
+
+
+def _check_ground_elements(model, fail):
+    """Verify metadata and type-object invariants on every 2026+ ground `IfcGeographicElement`."""
+    for element in model.by_type("IfcGeographicElement"):
+        if not in_the_ground(element):
+            continue
+        tag = element.Tag
+        if getattr(element, "PredefinedType", None) != "NOTDEFINED":
+            fail(f"{GROUND}: element {tag} has PredefinedType {element.PredefinedType!r}, expected 'NOTDEFINED'")
+        if not element.GlobalId:
+            fail(f"{GROUND}: element {tag} has no GlobalId")
+        if not getattr(element, "ContainedInStructure", None):
+            fail(f"{GROUND}: element {tag} has no spatial containment")
+        kind = ifcopenshell.util.element.get_type(element)
+        if kind is None or not kind.is_a("IfcGeographicElementType"):
+            fail(f"{GROUND}: element {tag} has no IfcGeographicElementType")
+        else:
+            if kind.Name != element.Name or kind.Tag != tag:
+                fail(f"{GROUND}: element {tag} type has Name={kind.Name!r} Tag={kind.Tag!r}, expected {element.Name!r} / {tag!r}")
+            if getattr(kind, "PredefinedType", None) != "NOTDEFINED":
+                fail(f"{GROUND}: element {tag} type has PredefinedType {kind.PredefinedType!r}, expected 'NOTDEFINED'")
+            if not kind.GlobalId:
+                fail(f"{GROUND}: element {tag} type has no GlobalId")
 
 
 def ground_surfaces(model, scale):
@@ -558,8 +597,12 @@ def check_ground(candidate, reference, scales, fail, year, project, own_year):
         fail(f"{GROUND}: a surface of {area:.3f} m2 of the {year} save is not here")
     if moved and alike:
         fail(f"{GROUND}: {moved} surfaces are in the site in one save and elements in the other")
-    if here and not any(in_site for *_, in_site in here):
+    site_count = sum(1 for *_, in_site in here if in_site)
+    if here and site_count == 0:
         fail(f"{GROUND}: the site holds none of its {len(here)} surfaces")
+    if int(own_year) >= ONE_GROUND_IN_SITE_SINCE and len(here) > 1 and site_count != 1:
+        fail(f"{GROUND}: {own_year} save has {site_count} surfaces in the site, expected exactly 1")
+    _check_ground_elements(candidate, fail)
     least = MINIMUMS.get(project, {}).get(GROUND)
     if there and least is None:
         fail(f"{GROUND}: the sample holds {len(there)} surfaces, and no minimum says how many to compare")
