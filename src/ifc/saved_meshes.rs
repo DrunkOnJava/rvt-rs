@@ -1297,8 +1297,9 @@ fn attach_impl(
                     .insert(element.identity.element_id, copies);
             }
         }
-        if by_id.contains_key(&element.identity.element_id)
-            || rooms.contains_key(&element.identity.element_id)
+        if [&by_id, &rooms, &beam_lines]
+            .iter()
+            .any(|kind| kind.contains_key(&element.identity.element_id))
         {
             seen.insert(element.identity.element_id);
         }
@@ -1450,7 +1451,10 @@ fn attach_impl(
             .get(&element.identity.element_id)
             .map(Vec::as_slice)
         {
-            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let refused = partial_refusal(&element.meshes, strict);
+            let whole = refused.is_none();
+            // Nothing else tells that the beam isn't as Revit last drew it (#2282).
+            refusals.extend(refused.map(|reason| (*index, reason)));
             // #2158: a body many times the beam's own mesh across its line
             // is a record box that holds more than the beam: drawn from its
             // mesh, as a box is.
@@ -1479,8 +1483,12 @@ fn attach_impl(
                 } else if let Some(found) = beam_mesh_quantities(primitives) {
                     beams.push((*index, found));
                 }
-                if let Some(BeamMesh::Ends(shifts)) = read {
-                    beam_ends.push((*index, shifts));
+                match read {
+                    Some(BeamMesh::Ends(shifts)) => beam_ends.push((*index, shifts)),
+                    Some(BeamMesh::Kept(reason)) if !primitives.is_empty() => {
+                        refusals.push((*index, reason.to_string()));
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1961,7 +1969,7 @@ fn attach_impl(
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
-    for (id, indices) in by_id.iter().chain(&rooms) {
+    for (id, indices) in by_id.iter().chain(&rooms).chain(&beam_lines) {
         if !seen.contains(id) {
             refusals.extend(
                 indices
