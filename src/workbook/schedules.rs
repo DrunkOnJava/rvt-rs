@@ -428,7 +428,6 @@ fn sign_of(text: &str) -> Option<&str> {
 }
 
 /// `5' - 2 1/4"` in feet.
-
 fn feet_and_inches(text: &str) -> Option<Shown<'_>> {
     let (negative, rest) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),
