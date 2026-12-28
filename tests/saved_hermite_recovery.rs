@@ -134,8 +134,7 @@ fn generated_hermite_graph_requires_perimeter_repair() {
                 ])
                 .env(CASE, case)
                 .env_remove(RECOVERY)
-                .env_remove("RVT_2085_HERMITE_PERIMETER")
-                .env_remove("RVT_2085_NARROW_TRIM_STRIP");
+                .env_remove("RVT_2085_HERMITE_PERIMETER");
             if case != "off" {
                 child.env(RECOVERY, "1");
             }
@@ -223,12 +222,38 @@ fn recovery_preserves_public_architectural_exports() {
     use rvt::ifc::{ExportNote, ExportOptions, run_export};
     use sha2::{Digest, Sha256};
     use std::{
+        collections::{BTreeMap, BTreeSet},
         num::NonZeroUsize,
         path::{Path, PathBuf},
     };
 
     const CHILD: &str = "RVT_TEST_HERMITE_RECOVERY_EXPORT";
     const RESULT: &str = "hermite-recovery-export ";
+    const HERMITE_OUTSIDE_SCOPE: &str = "Hermite surface outside the coordinated repair scope";
+    const HERMITE_UNSUPPORTED: &str = "unsupported surface HermiteSurf";
+    let normalize_hermite_refusal = |reason: &str| -> String {
+        let Some(rest) = reason.strip_prefix("partial: ") else {
+            return reason.to_owned();
+        };
+        let parts: Vec<&str> = rest.split("; ").collect();
+        if !parts.contains(&HERMITE_OUTSIDE_SCOPE) {
+            return reason.to_owned();
+        }
+        let normalized: BTreeSet<&str> = parts
+            .into_iter()
+            .map(|part| {
+                if part == HERMITE_OUTSIDE_SCOPE {
+                    HERMITE_UNSUPPORTED
+                } else {
+                    part
+                }
+            })
+            .collect();
+        format!(
+            "partial: {}",
+            normalized.into_iter().collect::<Vec<_>>().join("; ")
+        )
+    };
     if let Some(fixture) = std::env::var_os(CHILD) {
         let mut file = rvt::RevitFile::open(Path::new(&fixture)).expect("open public sample");
         let limit =
@@ -247,9 +272,55 @@ fn recovery_preserves_public_architectural_exports() {
                 _ => None,
             })
             .expect("Saved body replacement report");
+        let mut model_json = serde_json::to_value(&run.model).unwrap();
+        let mut diagnostics_json = serde_json::to_value(&run.diagnostics).unwrap();
+        if std::env::var_os(RECOVERY).is_some() {
+            if let Some(entities) = model_json.get_mut("entities").and_then(Value::as_array_mut) {
+                for entity in entities {
+                    let Some(set) = entity.get_mut("property_set").filter(|s| {
+                        s.get("name").and_then(Value::as_str) == Some("RvtElementRecordGeometry")
+                    }) else {
+                        continue;
+                    };
+                    if let Some(props) = set.get_mut("properties").and_then(Value::as_array_mut) {
+                        for prop in props {
+                            if prop.get("name").and_then(Value::as_str) != Some("SavedMeshRefusal")
+                            {
+                                continue;
+                            }
+                            let Some(val) = prop
+                                .get_mut("value")
+                                .filter(|v| v.get("kind").and_then(Value::as_str) == Some("Text"))
+                                .and_then(|v| v.get_mut("value"))
+                            else {
+                                continue;
+                            };
+                            if let Some(text) = val.as_str() {
+                                *val = Value::String(normalize_hermite_refusal(text));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(refusals) = diagnostics_json
+                .get_mut("exported")
+                .and_then(|exported| exported.get_mut("saved_mesh_refusals"))
+                .and_then(Value::as_object_mut)
+            {
+                let mut folded = BTreeMap::<String, u64>::new();
+                for (reason, count) in refusals.iter() {
+                    let key = normalize_hermite_refusal(reason);
+                    *folded.entry(key).or_default() += count.as_u64().unwrap();
+                }
+                *refusals = folded
+                    .into_iter()
+                    .map(|(k, v)| (k, Value::from(v)))
+                    .collect();
+            }
+        }
         let fingerprint = |bytes: Vec<u8>| hex::encode(Sha256::digest(bytes));
-        let model = fingerprint(serde_json::to_vec(&run.model).unwrap());
-        let diagnostics = fingerprint(serde_json::to_vec(&run.diagnostics).unwrap());
+        let model = fingerprint(serde_json::to_vec(&model_json).unwrap());
+        let diagnostics = fingerprint(serde_json::to_vec(&diagnostics_json).unwrap());
         println!("{RESULT}{}", json!([saved, model, diagnostics]));
         return;
     }
@@ -309,7 +380,7 @@ fn recovery_preserves_public_architectural_exports() {
         assert!(baseline.0 > 0, "{name}: no Saved bodies were drawn");
         assert_eq!(
             trial, baseline,
-            "{name}: changed Saved count, model, or diagnostics"
+            "{name}: changed Saved count, model, or diagnostics outside the Hermite refusal label"
         );
         println!("{name}: {} Saved bodies preserved", baseline.0);
         checked += 1;

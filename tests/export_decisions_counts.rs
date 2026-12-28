@@ -100,13 +100,14 @@ const CASES: [Case; 6] = [
         reasons: &[],
         frames: false,
     },
+    // RE-623 closed both dining chairs' trim loops, so RE1 Architecture keeps
+    // no record-box body either (`body_is_record_box` and `saved_mesh_not_used`
+    // are both 0).
     Case {
         model: "RE1-Architecture",
         phase: None,
         reasons: &[
-            "body_is_record_box",
             "low_confidence_schema_scan_candidate",
-            "saved_mesh_not_used",
             "unsupported_geometry_unresolved_host",
         ],
         frames: false,

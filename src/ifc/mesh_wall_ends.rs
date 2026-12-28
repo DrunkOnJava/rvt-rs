@@ -148,6 +148,8 @@ pub(super) struct WallBox {
     height: f64,
     /// Whether the wall is drawn as this box, not in another plan inside it.
     boxed: bool,
+    /// Whether the wall is drawn from its native centreline (`WALL_CENTRELINE_BODY_SOURCE`).
+    centreline: bool,
     /// Whether every layer ends flat at both ends of the box, one no further than another.
     flat_ends: bool,
     /// Whether the box is the body, with nothing cut from it.
@@ -204,6 +206,7 @@ impl WallBox {
             half_width: width / 2.0,
             height: body.height_feet,
             boxed,
+            centreline: source == WALL_CENTRELINE_BODY_SOURCE,
             flat_ends: (tapered || straight) && rectangle && !ends_by_layer,
             plain: boxed && solid_shape.is_none(),
         })
@@ -408,9 +411,27 @@ pub(super) fn read(
     }
 }
 
-/// Whether every layer of the wall at `index` is drawn to end where the wall does.
-pub(super) fn ends_flat(model: &IfcModel, index: usize) -> bool {
-    WallBox::of(model, index).is_some_and(|wall| wall.flat_ends)
+/// Whether every layer of the wall at `index` is drawn to end where the wall does, with no
+/// square stopped join on a centreline wall that its monolithic saved mesh could cut short
+/// (RE-593).
+///
+/// Tapered (`WALL_TAPERED_BODY_SOURCE`, which `mesh_wall_layers` cannot rebuild) and record-box
+/// join-trimmed (`WALL_BODY_JOIN_TRIMMED`, whose box trim is not an exact centreline pin) walls
+/// keep their existing flat-end path.
+pub(super) fn ends_flat(model: &IfcModel, index: usize, places: &HashMap<u32, WallPlace>) -> bool {
+    let Some(wall) = WallBox::of(model, index).filter(|wall| wall.flat_ends) else {
+        return false;
+    };
+    if !wall.centreline {
+        return true;
+    }
+    let Some(entity) = model.entities.get(index) else {
+        return false;
+    };
+    !wall
+        .stopped_ends(entity, places)
+        .iter()
+        .any(|&stopped| stopped)
 }
 
 /// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
