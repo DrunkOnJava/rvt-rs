@@ -342,10 +342,10 @@ fn main() -> anyhow::Result<()> {
     for (run, counted) in &run_counts {
         let direction = shapes.get(run).and_then(|shape| shape.direction);
         println!(
-            "runinfo {run} stair {} risers {} height {} begin {} end {} direction {:?}",
+            "runinfo {run} stair {} risers {} riser_height {} begin {} end {} direction {:?}",
             counted.stair,
             counted.risers,
-            counted.height_feet,
+            counted.riser_height_feet,
             counted.begin_with_riser,
             counted.end_with_riser,
             direction
