@@ -15,7 +15,7 @@ use crate::ifc::export_content::{
     TYPE_NAME_PROPERTY,
 };
 use crate::ifc::schedule_csv::{LengthUnit, MaterialNames, room_rows};
-use crate::ifc::step_writer::{Placement, placements, storey_of};
+use crate::ifc::step_writer::{placements, storey_of};
 use crate::native_element_parameters::{self, ElementParameter, ElementParameters, ParameterLevel};
 use crate::parse_mode::{Diagnostics, Warning};
 use std::collections::{BTreeMap, BTreeSet};
@@ -326,7 +326,12 @@ fn kinds<'a>(
         else {
             continue;
         };
-        if matches!(placements.get(index), Some(Some(Placement::Folded))) {
+        if placements
+            .get(index)
+            .copied()
+            .flatten()
+            .is_some_and(|placement| !placement.is_element())
+        {
             continue;
         }
         let tag = type_guid.as_deref();

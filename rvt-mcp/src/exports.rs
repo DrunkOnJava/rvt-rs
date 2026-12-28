@@ -102,6 +102,12 @@ fn finish(
             "The glb also draws {folded} piece(s) of elements of separate loops that the IFC export folds into the body of another element (exported.body_pieces_folded): building_elements and entity_counts count the elements the IFC writes and leave them out."
         ));
     }
+    let ground = diagnostics.exported.site_surfaces;
+    if format == "glb" && ground > 0 {
+        notes.push(format!(
+            "The glb also draws the ground, {ground} surface(s) that the IFC export writes as the body of the IfcSite (exported.site_surfaces): building_elements and entity_counts leave them out."
+        ));
+    }
     // Bounded as `get_diagnostics` bounds it, and named in `notes` where a
     // list was held (#1883).
     let bounded = with_diagnostics.then(|| bounded_diagnostics(diagnostics, &mut notes));

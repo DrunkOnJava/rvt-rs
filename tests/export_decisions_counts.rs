@@ -56,7 +56,7 @@ fn u64_at(buf: &[u8], at: usize) -> Option<u64> {
 }
 
 /// The reasons whose entries are frames of the element-record partitions.
-const FRAME_REASONS: [&str; 15] = [
+const FRAME_REASONS: [&str; 16] = [
     "element_record_without_element_id",
     "element_record_without_volume",
     "element_record_in_non_primary_design_option",
@@ -72,6 +72,7 @@ const FRAME_REASONS: [&str; 15] = [
     "element_record_rebar_without_centre_line",
     "element_record_steel_connection",
     "element_record_category_not_read",
+    "ground_surface_not_read",
 ];
 
 /// One export of a model, and what its log must show.

@@ -72,6 +72,16 @@ def site_frame(f):
     return points
 
 
+def the_site(model):
+    """The site of the project. Revit writes some families as an IfcSite of their own in a storey (RE-524)."""
+    for project in model.by_type("IfcProject"):
+        for relation in project.IsDecomposedBy:
+            for whole in relation.RelatedObjects:
+                if whole.is_a("IfcSite"):
+                    return whole
+    return None
+
+
 def report_mesh_error(error):
     """Print each distinct reason IfcOpenShell gives for not meshing an element, once (#773)."""
     text = (str(error).strip().splitlines() or [""])[0]

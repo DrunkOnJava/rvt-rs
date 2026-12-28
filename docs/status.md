@@ -2686,6 +2686,14 @@ and the overview names the others with the reason. Schedules of views, levels an
 schedules and those with elements of linked files are left out
 (`reports/element-framing/RE-652-saved-schedules.md`).
 
+**RE-643 (2026-12-25)** writes the ground of a project from before toposolids, a topography surface,
+which was missing. As in Revit's exports it's the body of the `IfcSite`, which takes its name. From
+Revit 2026 on only the first surface is, and a further one, a sub-region and the ground under a
+building pad are elements of their own. On nine pairs of a project and its export by Revit 2024
+to 2027, four of them of two small projects of our own, every surface is Revit's to 0.001 mm (Core
+Interior and two of our own are public, the others local only)
+(`reports/element-framing/RE-643-the-ground-in-the-site.md`).
+
 **RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
 (#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,
 signage and the parts of bridges. A project with one family of each of the 61 that take one was made

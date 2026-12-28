@@ -204,7 +204,8 @@ impl<'a> MaterialNames<'a> {
 /// the writer's own decision, as the MCP server does. An element the export
 /// folds into the body of another element (a further piece of an element of
 /// separate loops, [`Placement::Folded`]) is not written as an element and has
-/// no row. The `level` and `level_elevation` cells are the storey of
+/// no row, and neither has a surface of the ground in the body of the
+/// `IfcSite` ([`Placement::InSite`]). The `level` and `level_elevation` cells are the storey of
 /// [`storey_of`]: the one the element is contained in, that of the space that
 /// contains it, that of the whole it is a part of (a stair's run, landing or
 /// stringer, or a curtain wall's member), or that of the host an opening cuts;
@@ -256,7 +257,8 @@ pub fn elements_csv(model: &IfcModel, options: &CsvOptions) -> String {
         else {
             continue;
         };
-        if matches!(placements.get(entity_index), Some(Some(Placement::Folded))) {
+        if matches!(placements.get(entity_index), Some(Some(placement)) if !placement.is_element())
+        {
             continue;
         }
         let has_folded_pieces = model.body_pieces.get(&entity_index).is_some_and(|pieces| {

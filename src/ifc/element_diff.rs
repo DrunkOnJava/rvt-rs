@@ -33,7 +33,7 @@ use serde_json::Value;
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertySet};
-use super::step_writer::{Placement, element_global_ids, placements, storey_of, type_objects};
+use super::step_writer::{element_global_ids, placements, storey_of, type_objects};
 
 /// One element as an export writes it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -177,8 +177,8 @@ pub struct ElementDiff {
 }
 
 /// Every element `model`'s IFC export writes, in the model's order. A piece
-/// the writer folds into its owner's body is part of the owner, not an
-/// element of its own.
+/// the writer folds into its owner's body is part of the owner, and a surface
+/// in the body of the `IfcSite` part of the site, neither an element of its own.
 pub fn element_states(model: &IfcModel) -> Vec<ElementState> {
     let global_ids = element_global_ids(model);
     let placements = placements(model);
@@ -214,7 +214,8 @@ pub fn element_states(model: &IfcModel) -> Vec<ElementState> {
         else {
             continue;
         };
-        if matches!(placements.get(index), Some(Some(Placement::Folded))) {
+        let placed = placements.get(index).copied().flatten();
+        if placed.is_some_and(|placement| !placement.is_element()) {
             continue;
         }
         let Some(Some(global_id)) = global_ids.get(index) else {

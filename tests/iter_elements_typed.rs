@@ -448,15 +448,25 @@ fn core_interior_2024_storey_containment_is_evidence_backed() {
         .expect("geometry export");
 
     assert_eq!(result.diagnostics.exported.building_elements, 970);
+    assert_eq!(result.diagnostics.exported.site_surfaces, 2);
     assert_eq!(
         result.diagnostics.exported.storey_bound_elements, 970,
         "storey containment regressed; re-measure before moving this number"
     );
 
+    let placements = rvt::ifc::step_writer::placements(&result.model);
     let mut by_source: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
     let mut unbound_types: std::collections::BTreeMap<&str, usize> =
         std::collections::BTreeMap::new();
-    for entity in &result.model.entities {
+    for (index, entity) in result.model.entities.iter().enumerate() {
+        if placements
+            .get(index)
+            .copied()
+            .flatten()
+            .is_some_and(|placement| !placement.is_element())
+        {
+            continue;
+        }
         let rvt::ifc::entities::IfcEntity::BuildingElement {
             ifc_type,
             storey_index,

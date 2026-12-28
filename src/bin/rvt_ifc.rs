@@ -1081,6 +1081,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
             named.push(format!("and {} more type(s)", types.len() - SUMMARY_TYPES));
         }
         lines.push(format!("  {}", named.join(", ")));
+        // RE-643: the ground isn't an element of the file.
+        if exported.site_surfaces > 0 {
+            let unread = match exported.site_surfaces_without_body {
+                0 => String::new(),
+                n => format!(", but {n} without a shape, as its saved mesh isn't read"),
+            };
+            lines.push(format!(
+                "  the ground is the body of the IfcSite ({} surface(s){unread})",
+                exported.site_surfaces
+            ));
+        }
         // #409: say how much of the model is a stand-in box.
         if exported.bounding_box_bodies > 0 {
             lines.push(format!(

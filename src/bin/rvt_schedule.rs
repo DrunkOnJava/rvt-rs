@@ -182,7 +182,8 @@ fn workbook_options(cli: &Cli) -> WorkbookOptions {
 
 /// How many elements the IFC export writes: every building element
 /// [`placements`] places, leaving out the pieces it folds into another
-/// element's body. The workbook has one row for each of them.
+/// element's body and the ground surfaces written into the `IfcSite`.
+/// The workbook has one row for each of them.
 fn written_elements(model: &IfcModel) -> usize {
     model
         .entities
@@ -190,7 +191,7 @@ fn written_elements(model: &IfcModel) -> usize {
         .zip(placements(model))
         .filter(|(entity, placed)| {
             matches!(entity, IfcEntity::BuildingElement { .. })
-                && !matches!(placed, Some(Placement::Folded))
+                && placed.is_none_or(Placement::is_element)
         })
         .count()
 }

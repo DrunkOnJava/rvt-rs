@@ -420,6 +420,14 @@ pub enum IfcEntity {
     },
     /// The location lines of walls, from which the writer gives a wall its `Axis` (RE-606).
     WallAxes { lines: Vec<WallLine> },
+    /// The ground of a project from before toposolids. The writer makes it the body of the
+    /// `IfcSite` and names the site after it, as Revit's export does (RE-643).
+    SiteGround {
+        /// Its surfaces, as indices into `IfcModel::entities`. None is written as an element.
+        surfaces: Vec<usize>,
+        /// The surface that the site is named after.
+        named_after: Option<usize>,
+    },
 }
 
 /// A wall's location line, in plan, and from where to where along it the wall goes.
@@ -1728,6 +1736,18 @@ impl PropertySet {
                     value: PropertyValue::Logical(None),
                 },
             ],
+        }
+    }
+
+    /// `Pset_SiteCommon` as Revit's export gives a site named after the ground (RE-643): `what`
+    /// that is, as its `Reference`.
+    pub(crate) fn site_set(what: &str) -> PropertySet {
+        PropertySet {
+            name: "Pset_SiteCommon".into(),
+            properties: vec![Property {
+                name: "Reference".into(),
+                value: PropertyValue::Identifier(what.into()),
+            }],
         }
     }
 }

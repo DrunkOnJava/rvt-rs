@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-grounds-2024-2026",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-grounds-2024-2026/two-grounds-2024.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 Griffin Long",
+  "sha256": "2535599a09e88428cf9ccc307efb754ca0305471c900613cd5a18caf1b117413",
+  "bytes": 13392,
+  "revit_release": "2024",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2024's own IFC4 export (IFC4RV, 24.3.60.12) of two-grounds-2024.rvt, line endings stored as LF. The only user name in it is the cloud job's own. See README.md and reports/element-framing/RE-643-the-ground-in-the-site.md. Licensed under Apache-2.0."
+}
