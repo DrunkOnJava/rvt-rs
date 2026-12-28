@@ -14,6 +14,7 @@
 use super::sheets::is_plain_number;
 use super::{Cell, Column, Format, Sheet};
 use crate::RevitFile;
+use crate::builtin_parameter_names;
 use crate::ifc::schedule_csv::LengthUnit;
 use crate::native_element_parameters::{ElementParameter, ElementParameters, ParameterLevel};
 use crate::native_project_units::{ProjectUnits, unversioned};
@@ -42,6 +43,32 @@ const GIVEN: [i64; 22] = [
     -1_006_901, -1_006_903, -1_006_904, -1_006_905, -1_006_906, -1_006_907, -1_006_909, -1_010_103,
     -1_010_104, -1_010_105, -1_010_106, -1_010_108, -1_010_109, -1_140_078,
 ];
+
+/// Built-in parameters that are read from a field of the record, and are what
+/// Revit shows: a type's names, the level of a room and of a family's
+/// instance, and a sheet's number, its name and who drew and checked it.
+const FIELDS: [i64; 9] = [
+    FAMILY_AND_TYPE,
+    FAMILY,
+    TYPE,
+    -1_002_062,
+    -1_006_916,
+    -1_007_400,
+    -1_007_401,
+    -1_007_404,
+    -1_007_405,
+];
+
+/// Whether what is saved under a parameter is what Revit shows. For a
+/// built-in one that is so only as far as it was held against Revit's exports
+/// or its tables: the Top Offset saved on a wall isn't always the one that
+/// Revit shows (RE-515).
+fn is_shown_as_saved(parameter_id: i64) -> bool {
+    parameter_id >= 0
+        || GIVEN.contains(&parameter_id)
+        || FIELDS.contains(&parameter_id)
+        || builtin_parameter_names::lookup(parameter_id).is_some()
+}
 
 /// What a unit is called in Revit, how it is written, what it measures, and
 /// how many of it make one of the SI unit.
@@ -490,6 +517,14 @@ enum Row {
     Blank,
 }
 
+/// What of a table that Revit saved says the same as the rows worked out.
+#[derive(Default)]
+struct Agreeing {
+    texts: usize,
+    /// The columns with such a text, by their place in the table.
+    columns: BTreeSet<usize>,
+}
+
 /// One schedule being worked out.
 struct Table<'a> {
     saved: &'a Saved,
@@ -526,7 +561,7 @@ impl Table<'_> {
             rows.push(Row::Total(members));
         }
         let agreeing = self.check(&rows, drawn)?;
-        let sheet = self.write(&rows, drawn, &keys, agreeing);
+        let sheet = self.write(&rows, drawn, &keys, &agreeing);
         let mut cells = sheet.rows.iter().flatten();
         if cells.all(|cell| matches!(cell, Cell::Empty)) {
             return Err("none of its values is read".into());
@@ -562,7 +597,9 @@ impl Table<'_> {
             let mut kept = Vec::with_capacity(of);
             let mut unread = Vec::new();
             for id in members {
-                match passes(self.raw(id, field), &self.value(id, field), filter) {
+                let raw = self.raw(id, field);
+                let raw = raw.filter(|raw| is_shown_as_saved(raw.parameter_id));
+                match passes(raw, &self.proven(id, field), filter) {
                     Some(true) => kept.push(id),
                     Some(false) => {}
                     None => unread.push(id),
@@ -616,7 +653,16 @@ impl Table<'_> {
         own.find(|own| own.parameter_id == field.parameter_id)
     }
 
-    /// What `id` has for `field`.
+    /// What `id` has for `field`, where that is what Revit shows.
+    fn proven(&self, id: u64, field: &Field) -> Value {
+        if is_shown_as_saved(field.parameter_id) {
+            self.value(id, field)
+        } else {
+            Value::Unread
+        }
+    }
+
+    /// What is saved on `id` for `field`.
     fn value(&self, id: u64, field: &Field) -> Value {
         if !matches!(field.source, Source::Element | Source::Type) {
             return Value::Unread;
@@ -700,7 +746,7 @@ impl Table<'_> {
             let field = self.field(sort.field)?;
             let mut unread = Vec::new();
             for (id, key) in &mut keys {
-                let value = self.value(*id, field);
+                let value = self.proven(*id, field);
                 if value == Value::Unread {
                     unread.push(*id);
                 }
@@ -789,9 +835,9 @@ impl Table<'_> {
             .then(|| first.clone())
     }
 
-    /// How many texts of Revit's table say the same as the rows, where they
-    /// are its rows and no text says something else.
-    fn check(&self, rows: &[Row], drawn: &[Vec<Drawn>]) -> Result<usize, String> {
+    /// What of Revit's table says the same as the rows, where they are its
+    /// rows and no text says something else.
+    fn check(&self, rows: &[Row], drawn: &[Vec<Drawn>]) -> Result<Agreeing, String> {
         if rows.len() != drawn.len() {
             return Err(format!(
                 "it comes out with {} rows, and Revit's table has {}",
@@ -799,10 +845,10 @@ impl Table<'_> {
                 drawn.len()
             ));
         }
-        let mut agreeing = 0;
+        let mut agreeing = Agreeing::default();
         for (at, (row, cells)) in rows.iter().zip(drawn).enumerate() {
-            match self.row_agrees(row, cells) {
-                Some(texts) => agreeing += texts,
+            match self.row_agrees(row, cells, &mut agreeing.columns) {
+                Some(texts) => agreeing.texts += texts,
                 None => {
                     return Err(format!(
                         "row {} comes out unlike the one that Revit saved",
@@ -815,8 +861,14 @@ impl Table<'_> {
     }
 
     /// How many texts of a drawn row say the same as `row`, or `None` where
-    /// one says something else or it is another kind of row.
-    fn row_agrees(&self, row: &Row, cells: &[Drawn]) -> Option<usize> {
+    /// one says something else or it is another kind of row. The columns with
+    /// such a text go into `columns`.
+    fn row_agrees(
+        &self,
+        row: &Row,
+        cells: &[Drawn],
+        columns: &mut BTreeSet<usize>,
+    ) -> Option<usize> {
         let of_elements = cells
             .iter()
             .any(|cell| matches!(cell, Drawn::Editable | Drawn::Computed(_)));
@@ -848,16 +900,20 @@ impl Table<'_> {
         match row {
             Row::Elements(members) if of_elements => {
                 let mut agreeing = 0;
-                for (field, cell) in self.shown_fields().zip(cells) {
+                for (at, (field, cell)) in self.shown_fields().zip(cells).enumerate() {
                     let Drawn::Computed(text) = cell else {
                         continue;
                     };
                     if !text.is_empty() {
-                        agreeing += match self.shared(members, field) {
+                        let same = match self.shared(members, field) {
                             Some(value) => one(value.says(text))?,
                             // Elements that differ: Revit says so.
                             None => one(Some(text.starts_with('<')))?,
                         };
+                        if same > 0 {
+                            columns.insert(at);
+                        }
+                        agreeing += same;
                     }
                 }
                 Some(agreeing)
@@ -984,7 +1040,7 @@ impl Table<'_> {
         alone
     }
 
-    fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &Keys, agreeing: usize) -> Sheet {
+    fn write(&self, rows: &[Row], drawn: &[Vec<Drawn>], keys: &Keys, agreeing: &Agreeing) -> Sheet {
         let of_elements: Vec<(&[u64], &[Drawn])> = rows
             .iter()
             .zip(drawn)
@@ -1014,6 +1070,9 @@ impl Table<'_> {
             }
         }
         for (at, field) in self.shown_fields().enumerate() {
+            let proven = field.source == Source::Count
+                || is_shown_as_saved(field.parameter_id)
+                || agreeing.columns.contains(&at);
             let values: Vec<(Option<Value>, Option<&str>)> = of_elements
                 .iter()
                 .zip(&alone)
@@ -1024,7 +1083,12 @@ impl Table<'_> {
                         }
                         _ => None,
                     };
-                    (self.shared(members, field), text)
+                    let value = if proven {
+                        self.shared(members, field)
+                    } else {
+                        Some(Value::Unread)
+                    };
+                    (value, text)
                 })
                 .collect();
             let first = columns.len();
@@ -1044,7 +1108,7 @@ impl Table<'_> {
                 "A schedule saved in the project. Elements that are alike share a row, as in Revit."
                     .to_string()
             },
-            match agreeing {
+            match agreeing.texts {
                 0 => "It has as many rows as the table that Revit saved with it. That table has \
                       no value to compare."
                     .to_string(),
