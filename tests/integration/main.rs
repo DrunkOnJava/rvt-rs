@@ -324,3 +324,5 @@ mod wall_profile_openings;
 mod witness_registry;
 #[path = "../witness_verdict.rs"]
 mod witness_verdict;
+#[path = "../workbook.rs"]
+mod workbook;
