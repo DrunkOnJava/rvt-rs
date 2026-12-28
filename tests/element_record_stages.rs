@@ -187,10 +187,12 @@ fn einhoven_stage_counts_add_up_and_equal_the_bytes() {
     );
     assert_eq!(stages.stopped_at, None);
     assert!(
-        stages.written_to_model <= diagnostics.exported.building_elements,
-        "Einhoven: {} elements written of {} building elements",
+        stages.written_to_model
+            <= diagnostics.exported.building_elements + diagnostics.exported.site_surfaces,
+        "Einhoven: {} elements written of {} building elements and {} site surfaces",
         stages.written_to_model,
-        diagnostics.exported.building_elements
+        diagnostics.exported.building_elements,
+        diagnostics.exported.site_surfaces
     );
 
     // The `skipped` item and the log count the frames that stopped, by stage.
