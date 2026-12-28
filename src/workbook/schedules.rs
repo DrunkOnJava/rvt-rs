@@ -46,12 +46,21 @@ const GIVEN: [i64; 22] = [
 
 /// Built-in parameters that are read from a field of the record, and are what
 /// Revit shows: a type's names, the level of a room and of a family's
-/// instance, and a sheet's number, its name and who drew and checked it.
-const FIELDS: [i64; 9] = [
+/// instance, the levels of a wall, a column and a beam with a column's
+/// offsets (RE-653), and a sheet's number, its name and who drew and checked
+/// it.
+const FIELDS: [i64; 16] = [
     FAMILY_AND_TYPE,
     FAMILY,
     TYPE,
+    -1_001_103,
+    -1_001_107,
+    -1_001_383,
     -1_002_062,
+    -1_002_063,
+    -1_002_064,
+    -1_002_065,
+    -1_002_066,
     -1_006_916,
     -1_007_400,
     -1_007_401,
