@@ -16,7 +16,7 @@
       "IFCBUILDINGSTOREY": 15,
       "IFCCARTESIANPOINT": 6320,
       "IFCCARTESIANPOINTLIST2D": 30,
-      "IFCCARTESIANPOINTLIST3D": 367,
+      "IFCCARTESIANPOINTLIST3D": 369,
       "IFCCARTESIANTRANSFORMATIONOPERATOR3D": 1,
       "IFCCOLOURRGB": 86,
       "IFCCOLUMN": 256,
@@ -48,10 +48,10 @@
       "IFCPERSONANDORGANIZATION": 1,
       "IFCPOLYLINE": 343,
       "IFCPRESENTATIONSTYLEASSIGNMENT": 86,
-      "IFCPRODUCTDEFINITIONSHAPE": 1174,
+      "IFCPRODUCTDEFINITIONSHAPE": 1175,
       "IFCPROJECT": 1,
-      "IFCPROPERTYSET": 6598,
-      "IFCPROPERTYSINGLEVALUE": 1013,
+      "IFCPROPERTYSET": 6599,
+      "IFCPROPERTYSINGLEVALUE": 1014,
       "IFCQUANTITYAREA": 1459,
       "IFCQUANTITYLENGTH": 1753,
       "IFCQUANTITYVOLUME": 1184,
@@ -59,14 +59,14 @@
       "IFCRELAGGREGATES": 13,
       "IFCRELASSOCIATESMATERIAL": 464,
       "IFCRELCONTAINEDINSPATIALSTRUCTURE": 14,
-      "IFCRELDEFINESBYPROPERTIES": 7127,
+      "IFCRELDEFINESBYPROPERTIES": 7128,
       "IFCRELDEFINESBYTYPE": 315,
       "IFCRELFILLSELEMENT": 138,
       "IFCRELVOIDSELEMENT": 201,
       "IFCREPRESENTATIONMAP": 6,
       "IFCSHADINGDEVICE": 20,
       "IFCSHADINGDEVICETYPE": 2,
-      "IFCSHAPEREPRESENTATION": 1540,
+      "IFCSHAPEREPRESENTATION": 1541,
       "IFCSITE": 1,
       "IFCSIUNIT": 6,
       "IFCSLAB": 80,
@@ -77,7 +77,7 @@
       "IFCSTYLEDREPRESENTATION": 86,
       "IFCSURFACESTYLE": 86,
       "IFCSURFACESTYLERENDERING": 86,
-      "IFCTRIANGULATEDFACESET": 15,
+      "IFCTRIANGULATEDFACESET": 17,
       "IFCUNITASSIGNMENT": 1,
       "IFCWALL": 360,
       "IFCWALLTYPE": 4,
@@ -716,7 +716,7 @@
       ]
     }
   },
-  "observation_hash_sha256": "6b662705546ce7f6457404f0104cb4c94ae6afb993848282010b8414c21e6272",
+  "observation_hash_sha256": "ca47ab4ed7e64a8f913f22cbf9dc8926f780a239e9ed3014df876319857ea223",
   "schema_version": "1.1.0",
   "semantic_surface_covered": [
     "entity_counts",
@@ -728,7 +728,7 @@
     "partial_revit_element_parameters"
   ],
   "warnings": [
-    "15 building storey name(s) came from partition Level records; all 970 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
+    "15 building storey name(s) came from partition Level records; all 972 element(s) reached their storey through the Level ElementId their own element record names (#219, RE-27; the base constraint where it names two, RE-59)."
   ],
   "witness_id": "rvt-rs",
   "witness_version": "0.31.0"
