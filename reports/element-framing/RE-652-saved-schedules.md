@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27. **Status:** positive.
 
-**Result:** a project holds the definition of every schedule, and on most the table that Revit last drew as well. rvt-rs works the rows out again from the definition and the elements, and writes a schedule only where they are the rows of Revit's own table. RESULTLINE
+**Result:** a project holds the definition of every schedule, and on most the table that Revit last drew as well. rvt-rs works the rows out again from the definition and the elements, and writes a schedule only where they are the rows of Revit's own table. On Autodesk's sample projects that is 36 of 92 schedules. 17 of them were held against 1,573 texts that Revit saved, and all are the same. The other 19 rest on the number and the kinds of their rows.
 
 ## 1. The record
 
@@ -58,7 +58,31 @@ Where a table has no text at all, as most sheet lists, it rests on the number an
 
 ## 4. Measured
 
-CENSUS
+Each project is counted once, by its newest save here. Snowdon Towers is local only.
+
+| project | schedules | written | with texts to compare | texts, all the same | by their rows alone |
+|---|---:|---:|---:|---:|---:|
+| `rac_advanced` 2025 | 8 | 6 | 4 | 21 | 2 |
+| `rac_basic` 2024 | 1 | 1 | 1 | 7 | 0 |
+| `rme_advanced` 2025 | 7 | 2 | 1 | 87 | 1 |
+| `rst_advanced` 2025 | 1 | 1 | 0 | 0 | 1 |
+| Core Interior and RE1 (four files) | 5 | 0 | 0 | 0 | 0 |
+| Snowdon Towers, architecture | 34 | 13 | 9 | 1,336 | 4 |
+| Snowdon Towers, ventilation | 5 | 4 | 2 | 122 | 2 |
+| Snowdon Towers, electrical | 13 | 4 | 0 | 0 | 4 |
+| Snowdon Towers, structure | 12 | 3 | 0 | 0 | 3 |
+| Snowdon Towers, plumbing | 6 | 2 | 0 | 0 | 2 |
+| all | 92 | 36 | 17 | 1,573 | 19 |
+
+The Planting Schedule of `rac_basic` is the same on its eleven saves from 2017 to 2027, and the six of `rac_advanced` come out on its 2017 and 2020 saves as on that of 2025.
+
+**On held-out models** (counts only) there are 16 schedules on two files. Eight are written, by their rows alone. Five have no saved table, and three are material takeoffs. None came out with other rows than Revit's.
+
+**Why the other 56 are left out:** the elements aren't read (18), a field that they're filtered or sorted by isn't read (18), Revit saved no table (8), elements of linked files (3), only what is on the sheet (3), other rows than Revit's (3), and a key schedule, a material takeoff and one of which no value is read (1 each).
+
+Of the three with other rows, two are sheet lists that Revit drew when the project had fewer sheets. Their tables have no text, so nothing shows that the rest is right. Why the third differs, an area schedule, isn't known.
+
+**What rests on Snowdon Towers alone:** sheets, elements added since, and texts that were emptied. No public file at hand has such a schedule with a saved table.
 
 ## 5. Not covered
 
