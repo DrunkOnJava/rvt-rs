@@ -739,7 +739,7 @@ pub struct NativeRunLength {
 
 /// The length of each run's stairs path and its type's nosing, for the runs
 /// in `runs` (run id to run-type id) whose native records give them
-/// ([`stairs_path_length`]). Straight runs and winders are both measured;
+/// (`stairs_path_length`). Straight runs and winders are both measured;
 /// a run whose path is not a straight-line offset or whose run type is not
 /// found is left out. RE-648 reads the winder `665560` of `rac_basic` at
 /// 6518.8 mm, the same length Revit 2017 and 2024 export.
