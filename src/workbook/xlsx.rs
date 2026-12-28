@@ -715,6 +715,7 @@ fn write_sheet(
     if index == 0 {
         part.put(r#" tabSelected="1""#)?;
     }
+    part.put(">")?;
     if frozen_rows > 0 || frozen_columns > 0 {
         let top_left = format!("{}{}", column_name(frozen_columns), frozen_rows + 1);
         let active = match (frozen_rows > 0, frozen_columns > 0) {
