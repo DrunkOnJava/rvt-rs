@@ -246,9 +246,28 @@ fn recovery_preserves_public_architectural_exports() {
                 _ => None,
             })
             .expect("Saved body replacement report");
+        let model_json = serde_json::to_value(&run.model).unwrap();
+        let diagnostics_json = serde_json::to_value(&run.diagnostics).unwrap();
         let fingerprint = |bytes: Vec<u8>| hex::encode(Sha256::digest(bytes));
         let model = fingerprint(serde_json::to_vec(&run.model).unwrap());
         let diagnostics = fingerprint(serde_json::to_vec(&run.diagnostics).unwrap());
+        if std::env::var_os("RVT_TEST_HERMITE_DUMP").is_some() {
+            let dump = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+                "hermite-recovery-{}-{}.json",
+                Path::new(&fixture).file_stem().unwrap().to_string_lossy(),
+                if std::env::var_os(RECOVERY).is_some() {
+                    "on"
+                } else {
+                    "off"
+                }
+            ));
+            std::fs::write(
+                &dump,
+                serde_json::to_vec(&json!({"model": model_json, "diagnostics": diagnostics_json}))
+                    .unwrap(),
+            )
+            .unwrap();
+        }
         println!("{RESULT}{}", json!([saved, model, diagnostics]));
         return;
     }
@@ -270,7 +289,8 @@ fn recovery_preserves_public_architectural_exports() {
                 "--exact",
                 "--nocapture",
             ])
-            .env(CHILD, fixture);
+            .env(CHILD, fixture)
+            .env("RVT_TEST_HERMITE_DUMP", "1");
         if recovery {
             child.env(RECOVERY, "1");
         }
@@ -306,6 +326,47 @@ fn recovery_preserves_public_architectural_exports() {
         let baseline = export(&fixture, false);
         let trial = export(&fixture, true);
         assert!(baseline.0 > 0, "{name}: no Saved bodies were drawn");
+        if trial != baseline {
+            let read_dump = |tag: &str| -> Value {
+                let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+                    "hermite-recovery-{}-{tag}.json",
+                    fixture.file_stem().unwrap().to_string_lossy()
+                ));
+                serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+            };
+            let off = read_dump("off");
+            let on = read_dump("on");
+            let off_ents = off["model"]["entities"].as_array().unwrap();
+            let on_ents = on["model"]["entities"].as_array().unwrap();
+            eprintln!(
+                "{name}: entity count off={} on={}",
+                off_ents.len(),
+                on_ents.len()
+            );
+            for (i, (a, b)) in off_ents.iter().zip(on_ents).enumerate() {
+                if a != b {
+                    let clip = |v: &Value| {
+                        let s = v.to_string();
+                        s.chars().take(600).collect::<String>()
+                    };
+                    eprintln!("{name}: entity[{i}] off={}", clip(a));
+                    eprintln!("{name}: entity[{i}] on={}", clip(b));
+                }
+            }
+            if off["diagnostics"] != on["diagnostics"] {
+                let d_off = off["diagnostics"].as_object().unwrap();
+                let d_on = on["diagnostics"].as_object().unwrap();
+                for (k, v) in d_on {
+                    if d_off.get(k) != Some(v) {
+                        eprintln!(
+                            "{name}: diagnostics[{k}] off={}",
+                            d_off.get(k).map(|x| x.to_string()).unwrap_or_default()
+                        );
+                        eprintln!("{name}: diagnostics[{k}] on={v}");
+                    }
+                }
+            }
+        }
         assert_eq!(
             trial, baseline,
             "{name}: changed Saved count, model, or diagnostics"
