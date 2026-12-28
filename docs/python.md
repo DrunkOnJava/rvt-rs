@@ -294,9 +294,10 @@ other `kind` raises `ValueError`.
 ```text
 workbook_xlsx(self, metric: bool | None = None, phase: str | int | None = None) -> bytes
 ```
-The model as an Excel workbook (`.xlsx`): an overview sheet first, then a
-sheet for each kind of element the IFC export writes. Each sheet has one row
-per element: its Revit ElementId, family, type, level and material, its
+The model as an Excel workbook (`.xlsx`): an overview sheet first, then the
+schedules saved in the project whose rows are those of Revit's own table, then
+a sheet for each kind of element the IFC export writes. Each of these has one
+row per element: its Revit ElementId, family, type, level and material, its
 quantities, the Revit parameters saved on it and on its type, and last the
 standard properties of the IFC export. Only what the file holds is written: a
 value that was not read is an empty cell. `metric=None` takes

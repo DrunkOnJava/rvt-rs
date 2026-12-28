@@ -1,12 +1,11 @@
 //! The model as an Excel workbook (`.xlsx`).
 //!
-//! An overview first, then a sheet for each kind of element the IFC export
-//! writes: rooms, walls, doors and so on. Before those come the schedules
-//! that the project's author saved in it, where their rows are those of
-//! Revit's own table (RE-652). A sheet of a kind has one row per element,
-//! with its ElementId, family, type, level and material, its quantities, the
-//! Revit parameters saved on it and on its type, and last the standard
-//! properties of the IFC export.
+//! An overview comes first. Then come the schedules saved in the project,
+//! where their rows are those of Revit's own table (RE-652). Then every kind
+//! of element that the IFC export writes has a sheet: rooms, walls, doors and
+//! so on. It has one row per element, with its ElementId, family, type, level
+//! and material, its quantities, the Revit parameters saved on it and on its
+//! type, and last the standard properties of the IFC export.
 //!
 //! Only what the file holds is written. A value that was not read is an empty
 //! cell, never a guess, and the overview says what was left out. Numbers are
