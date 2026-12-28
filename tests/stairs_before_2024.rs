@@ -7,7 +7,7 @@
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
 use rvt::RevitFile;
-use rvt::ifc::entities::IfcEntity;
+use rvt::ifc::entities::{IfcEntity, PropertyValue};
 use rvt::ifc::step_writer::write_step;
 use rvt::ifc::{ExportOptions, IfcModel, run_export};
 use std::collections::BTreeMap;
@@ -137,4 +137,104 @@ fn rac_basic_2023_flights_and_landings_are_on_their_stairs_storey() {
         }
     }
     assert_eq!(held, 4);
+}
+
+/// The property sets of a saved model, by the tag of the element that holds them.
+fn stair_properties(file: &str) -> Option<BTreeMap<String, BTreeMap<String, PropertyValue>>> {
+    let model = model(file)?;
+    let mut out: BTreeMap<String, BTreeMap<String, PropertyValue>> = BTreeMap::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        let own = out.entry(tag.clone()).or_default();
+        for other in &model.entities {
+            let IfcEntity::ElementPropertySet { element, set } = other else {
+                continue;
+            };
+            if *element != index {
+                continue;
+            }
+            for property in &set.properties {
+                own.insert(property.name.clone(), property.value.clone());
+            }
+        }
+    }
+    Some(out)
+}
+
+/// On Revit 2019 and 2022 saves `rac_basic`'s stairs report the risers, riser
+/// height, tread depth and nosing Revit 2024's save reports, and all three
+/// flights report the length Revit's `GetStairsPath` gives (RE-648): the two
+/// straight flights 900 mm and the winder 6518.8 mm. Their saved bodies are
+/// left alone.
+#[test]
+fn rac_basic_2019_and_2022_stairs_report_their_dimensions_and_flight_lengths() {
+    for file in [
+        "2019-rac_basic_sample_project.rvt",
+        "2022-racbasicsampleproject.rvt",
+    ] {
+        let Some(properties) = stair_properties(file) else {
+            continue;
+        };
+        let count = |tag: &str, name: &str, wanted: i64| match properties
+            .get(tag)
+            .and_then(|own| own.get(name))
+        {
+            Some(PropertyValue::CountValue(got)) => {
+                assert_eq!(*got, wanted, "{file} {tag} {name}");
+            }
+            other => panic!("{file} {tag} {name}: {other:?}"),
+        };
+        let length = |tag: &str, name: &str, wanted: f64| {
+            let got = match properties.get(tag).and_then(|own| own.get(name)) {
+                Some(PropertyValue::PositiveLengthFeet(feet))
+                | Some(PropertyValue::LengthFeet(feet)) => feet * 0.3048,
+                other => panic!("{file} {tag} {name}: {other:?}"),
+            };
+            // The oracle values: six decimals of a metre, and 0.1 mm for
+            // the winder's GetStairsPath length (6518.8 mm).
+            assert!((got - wanted).abs() < 1e-4, "{file} {tag} {name}: {got}");
+        };
+        // The three stairs: risers, riser height, tread depth.
+        for (tag, risers, rise, tread, nosing) in [
+            ("513254", 3, 0.180556, 0.300000, Some(0.0)),
+            ("665557", 16, 0.187500, 0.250000, Some(0.0)),
+            ("725045", 3, 0.166667, 0.300000, Some(0.0)),
+        ] {
+            count(tag, "NumberOfRiser", risers);
+            length(tag, "RiserHeight", rise);
+            length(tag, "TreadLength", tread);
+            length(tag, "TreadLengthAtOffset", tread);
+            length(tag, "TreadLengthAtInnerSide", tread);
+            assert_eq!(
+                properties[tag].contains_key("NosingLength"),
+                nosing.is_some(),
+                "{file} {tag} NosingLength"
+            );
+            if let Some(nosing) = nosing {
+                length(tag, "NosingLength", nosing);
+            }
+        }
+        // All three flights: their risers, treads, nosing and stairs-path
+        // length. The winder's top riser index overcounts its risers (17
+        // against 16 ordered risers), but its riser height is the height
+        // over those index steps, 187.5 mm as Revit exports it (RE-648).
+        for (tag, risers, treads, rise, tread, nosing, path) in [
+            ("513309", 3, 3, 0.180556, 0.300000, 0.0, 0.900000),
+            ("665560", 16, 16, 0.187500, 0.250000, 0.0, 6.518800),
+            ("725046", 3, 3, 0.166667, 0.300000, 0.0, 0.900000),
+        ] {
+            count(tag, "NumberOfRiser", risers);
+            count(tag, "NumberOfTreads", treads);
+            length(tag, "RiserHeight", rise);
+            length(tag, "TreadLength", tread);
+            length(tag, "NosingLength", nosing);
+            length(tag, "Length", path);
+        }
+    }
 }

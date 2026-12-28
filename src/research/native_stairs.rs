@@ -1,5 +1,7 @@
-//! A stair run's sketch and type on Revit 2025, and on 2026 and 2027 (RE-341),
-//! read by member name from its native records (#357).
+//! A stair run's sketch and type on Revit 2016 to 2023, 2025, 2026 and 2027,
+//! read by member name from its native records (#357). The older saves keep
+//! the same stair, run, tread and run-type records as the 2024 save, whose
+//! byte anchors they lack (#1158).
 //!
 //! RE-47 and RE-92 read a run's riser height, tread depth, riser count and
 //! ends from byte anchors measured on Revit 2024, and none of them is found
@@ -56,8 +58,12 @@ use crate::partition_stairs::{RunSketch, RunType};
 /// Releases these records are measured on: the R2025 stair models (#357);
 /// Revit 2026 and 2027 against the same Autodesk samples saved by an earlier
 /// release (RE-341): `rac_basic`'s and `rac_advanced`'s runs are their
-/// 2025 saves', element for element.
-pub const NATIVE_RUN_REVIT_VERSIONS: &[u32] = &[2025, 2026, 2027];
+/// 2025 saves', element for element. Revit 2016 to 2023's `rac_basic` saves
+/// hold the same `StairsElement` and `StairsRun` counts and riser, tread and
+/// run-type records as its 2024 save (#1158).
+pub const NATIVE_RUN_REVIT_VERSIONS: &[u32] = &[
+    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2025, 2026, 2027,
+];
 
 /// How closely a run's treads must agree with each other, feet.
 pub const NATIVE_RUN_TOLERANCE_FEET: f64 = 1e-6;
@@ -474,18 +480,22 @@ pub fn stair_predefined_type(runs: &[RunShape], landings: usize) -> Option<&'sta
 }
 
 /// The run types, and each run's `StairsRun` fields with its treads'
-/// `StairsTreadInfo` fields in riser order, of the runs in `runs` and their
-/// types.
-type RunGraphs = (BTreeMap<u64, RunType>, BTreeMap<u64, (Fv, Vec<Fv>)>);
+/// `StairsTreadInfo` and path segments' `StairsRunInfo` fields in riser
+/// order, of the runs in `runs` and their types.
+type RunGraphs = (
+    BTreeMap<u64, RunType>,
+    BTreeMap<u64, (Fv, Vec<Fv>, Vec<Fv>)>,
+);
 
 fn run_graphs(rf: &mut RevitFile, runs: &BTreeMap<u64, u64>) -> anyhow::Result<RunGraphs> {
     let options = Options {
         selected_ids: runs.keys().chain(runs.values()).copied().collect(),
         value_source: Some("native_run"),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     let mut types: BTreeMap<u64, RunType> = BTreeMap::new();
-    let mut found: BTreeMap<u64, (Fv, Vec<Fv>)> = BTreeMap::new();
+    let mut found: BTreeMap<u64, (Fv, Vec<Fv>, Vec<Fv>)> = BTreeMap::new();
     extract_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
@@ -519,11 +529,22 @@ fn run_graphs(rf: &mut RevitFile, runs: &BTreeMap<u64, u64>) -> anyhow::Result<R
                     })
                     .collect();
                 treads.sort_by_key(|(index, _)| *index);
+                let mut infos: Vec<(i64, Fv)> = graph
+                    .objects
+                    .iter()
+                    .filter(|o| o.class_name == "StairsRunInfo")
+                    .map(|o| {
+                        let index = o.fields["m_firstRiser"].as_i64().unwrap_or(i64::MAX);
+                        (index, o.fields.clone())
+                    })
+                    .collect();
+                infos.sort_by_key(|(index, _)| *index);
                 found.insert(
                     id,
                     (
                         root.fields.clone(),
                         treads.into_iter().map(|(_, t)| t).collect(),
+                        infos.into_iter().map(|(_, info)| info).collect(),
                     ),
                 );
             }
@@ -547,7 +568,7 @@ pub fn native_runs(
     let (types, found) = run_graphs(rf, runs)?;
     let drawn: BTreeMap<u64, NativeRun> = found
         .into_iter()
-        .filter_map(|(id, (run, treads))| {
+        .filter_map(|(id, (run, treads, _infos))| {
             let type_id = runs[&id];
             let run_type = types.get(&type_id)?.clone();
             let (sketch, riser_height_feet) = sketch(&run, &treads)?;
@@ -567,6 +588,193 @@ pub fn native_runs(
     Ok(drawn)
 }
 
+/// The plan length of a run's stairs path, feet, from its `StairsRunInfo`
+/// path segments: the run's left boundary offset half `m_actualRunWidth`
+/// into the run and mitred where the offset boundary turns. Revit's
+/// `StairsRun.GetStairsPath().GetExactLength()` is the length revit-ifc's
+/// `LengthCalculator` exports for a flight (`RE-648`).
+fn stairs_path_length(run: &Fv, infos: &[Fv]) -> Option<f64> {
+    let width = number(run, "m_actualRunWidth").filter(|w| *w > 0.0)?;
+    let base = run.get("m_baseRiserIndex")?.as_i64()?;
+    let ordered = run.get("m_orderedRisers")?.as_array()?;
+    let expected_last = base.checked_add(i64::try_from(ordered.len()).ok()?)?;
+    let mut left: Vec<[f64; 2]> = Vec::with_capacity(infos.len() + 1);
+    let mut next = base;
+    for (index, info) in infos.iter().enumerate() {
+        let first = info.get("m_firstRiser")?.as_i64()?;
+        let last = info.get("m_lastRiser")?.as_i64()?;
+        if first != next || last <= first {
+            return None;
+        }
+        next = last;
+        let start = info.get("m_startLineEnds")?.as_array()?;
+        if start.len() != 2 {
+            return None;
+        }
+        let p = finite_triple(&start[0])?;
+        let q = finite_triple(&start[1])?;
+        let p = [p[0], p[1]];
+        let across = [q[0] - p[0], q[1] - p[1]];
+        let across_len = across[0].hypot(across[1]);
+        if across_len <= NATIVE_RUN_TOLERANCE_FEET {
+            return None;
+        }
+        // The first endpoint of a riser line is the left one: walking up the
+        // run, the line runs from the left side to the right.
+        if let Some(climb) = point(info, "m_runDirProj").and_then(unit_plan) {
+            let left_normal = [-climb[1], climb[0]];
+            if across[0] * left_normal[0] + across[1] * left_normal[1] >= 0.0 {
+                return None;
+            }
+        }
+        left.push(p);
+        if index + 1 == infos.len() {
+            let end = info.get("m_endLineEnds")?.as_array()?;
+            if end.len() != 2 {
+                return None;
+            }
+            let e = finite_triple(&end[0])?;
+            let risers = (last - first) as f64;
+            // `m_endLineEnds` is the end line of the segment's first tread.
+            // A straight segment of several treads repeats that tread; a
+            // winding segment with more than one tread has no straight
+            // offset we can measure here.
+            if risers > 1.0 && info.get("m_runType")?.as_i64()? != 0 {
+                return None;
+            }
+            let delta = [e[0] - p[0], e[1] - p[1]];
+            if delta[0].hypot(delta[1]) <= NATIVE_RUN_TOLERANCE_FEET {
+                return None;
+            }
+            left.push([p[0] + delta[0] * risers, p[1] + delta[1] * risers]);
+        }
+    }
+    if next != expected_last {
+        return None;
+    }
+    let cross = |u: [f64; 2], v: [f64; 2]| u[0] * v[1] - u[1] * v[0];
+    let close =
+        |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) <= NATIVE_RUN_TOLERANCE_FEET;
+    // Drop repeated and same-direction collinear boundary points: only the
+    // turns define the offset path's mitred corners.
+    let mut corners: Vec<[f64; 2]> = Vec::with_capacity(left.len());
+    for p in left {
+        if corners.last().is_some_and(|q| close(*q, p)) {
+            continue;
+        }
+        while corners.len() >= 2 {
+            let a = corners[corners.len() - 2];
+            let b = corners[corners.len() - 1];
+            let u = [b[0] - a[0], b[1] - a[1]];
+            let v = [p[0] - b[0], p[1] - b[1]];
+            let lu = u[0].hypot(u[1]);
+            let lv = v[0].hypot(v[1]);
+            if lu <= NATIVE_RUN_TOLERANCE_FEET || lv <= NATIVE_RUN_TOLERANCE_FEET {
+                return None;
+            }
+            let turn = cross(u, v) / (lu * lv);
+            let dot = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
+            if turn.abs() <= 1e-7 {
+                if dot > 0.0 {
+                    corners.pop();
+                } else {
+                    return None;
+                }
+            } else {
+                break;
+            }
+        }
+        corners.push(p);
+    }
+    if corners.len() < 2 {
+        return None;
+    }
+    let mut edges: Vec<([f64; 2], [f64; 2])> = Vec::with_capacity(corners.len() - 1);
+    for step in corners.windows(2) {
+        let d = [step[1][0] - step[0][0], step[1][1] - step[0][1]];
+        let length = d[0].hypot(d[1]);
+        if length <= NATIVE_RUN_TOLERANCE_FEET {
+            return None;
+        }
+        edges.push(([d[0] / length, d[1] / length], step[0]));
+    }
+    let normals: Vec<[f64; 2]> = edges.iter().map(|(d, _)| [d[1], -d[0]]).collect();
+    let half = width / 2.0;
+    let offset = |p: [f64; 2], n: [f64; 2]| [p[0] + n[0] * half, p[1] + n[1] * half];
+    let first_normal = *normals.first()?;
+    let mut path: Vec<[f64; 2]> = Vec::with_capacity(edges.len() + 1);
+    path.push(offset(corners[0], first_normal));
+    for index in 1..corners.len() - 1 {
+        let u = edges[index - 1].0;
+        let v = edges[index].0;
+        let denominator = cross(u, v);
+        if denominator.abs() <= 1e-9 {
+            return None;
+        }
+        let a = offset(corners[index - 1], normals[index - 1]);
+        let b = offset(corners[index], normals[index]);
+        let diff = [b[0] - a[0], b[1] - a[1]];
+        let t = cross(diff, v) / denominator;
+        let p = [a[0] + t * u[0], a[1] + t * u[1]];
+        if !(p[0].is_finite() && p[1].is_finite()) {
+            return None;
+        }
+        path.push(p);
+    }
+    let last = *corners.last()?;
+    let last_normal = *normals.last()?;
+    path.push(offset(last, last_normal));
+    let mut length = 0.0;
+    for step in path.windows(2) {
+        length += (step[1][0] - step[0][0]).hypot(step[1][1] - step[0][1]);
+    }
+    (length.is_finite() && length > NATIVE_RUN_TOLERANCE_FEET).then_some(length)
+}
+
+/// A saved run's stairs-path length and its type's nosing length, feet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NativeRunLength {
+    pub length_feet: f64,
+    pub nosing_length_feet: f64,
+}
+
+/// The length of each run's stairs path and its type's nosing, for the runs
+/// in `runs` (run id to run-type id) whose native records give them
+/// (`stairs_path_length`). Straight runs and winders are both measured;
+/// a run whose path is not a straight-line offset or whose run type is not
+/// found is left out. RE-648 reads the winder `665560` of `rac_basic` at
+/// 6518.8 mm, the same length Revit 2017 and 2024 export.
+pub fn native_run_lengths(
+    rf: &mut RevitFile,
+    runs: &BTreeMap<u64, u64>,
+) -> anyhow::Result<BTreeMap<u64, NativeRunLength>> {
+    if runs.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let (types, found) = run_graphs(rf, runs)?;
+    let mut out = BTreeMap::new();
+    for (id, (run, _treads, infos)) in found {
+        let Some(type_id) = runs.get(&id) else {
+            continue;
+        };
+        let Some(run_type) = types.get(type_id) else {
+            continue;
+        };
+        let Some(length_feet) = stairs_path_length(&run, &infos) else {
+            continue;
+        };
+        out.insert(
+            id,
+            NativeRunLength {
+                length_feet,
+                nosing_length_feet: run_type.nosing_length_feet,
+            },
+        );
+    }
+    note_run_types(rf, out.keys().map(|id| (*id, runs[id])));
+    Ok(out)
+}
+
 /// The run type's construction is the type's record's: a source of the run
 /// as well as the run's own record (#1368). `runs` are each drawn run's id
 /// and its run type's.
@@ -578,9 +786,9 @@ fn note_run_types(rf: &mut RevitFile, runs: impl Iterator<Item = (u64, u64)>) {
     }
 }
 
-/// A Revit 2025 stair's actual number of risers, riser height and tread
-/// depth, feet: its `StairsElement`'s `m_actualNumberOfRisers`,
-/// `m_actualRiserHeight` and `m_actualTreadDepth`.
+/// A stair's actual number of risers, riser height and tread depth, feet:
+/// its `StairsElement`'s `m_actualNumberOfRisers`, `m_actualRiserHeight`
+/// and `m_actualTreadDepth`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NativeStairCounts {
     pub risers: i64,
@@ -588,24 +796,31 @@ pub struct NativeStairCounts {
     pub tread_depth_feet: f64,
 }
 
-/// A Revit 2025 run's stair (`m_stairsId`), its risers (`m_topRiserIndex`
-/// less `m_baseRiserIndex`), its height (`m_topElevation` less
-/// `m_bottomElevation`, feet) and whether it begins and ends with a riser.
+/// A run's stair (`m_stairsId`), its risers (the number of
+/// `m_orderedRisers`; `m_topRiserIndex` less `m_baseRiserIndex` when that
+/// list is empty), its riser height (its height, `m_topElevation` less
+/// `m_bottomElevation` feet, over `m_topRiserIndex` less
+/// `m_baseRiserIndex`) and whether it begins and ends with a riser. The top
+/// riser index can overcount the ordered risers: on the 665560 winder of
+/// rac_basic it is 17 while the ordered risers and both Revit exports'
+/// counts are 16 (RE-648); the riser height stays the height over the 17
+/// index steps, 187.5 mm, as Revit exports it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NativeRunCounts {
     pub stair: u64,
     pub risers: i64,
-    pub height_feet: f64,
+    pub riser_height_feet: f64,
     pub begin_with_riser: bool,
     pub end_with_riser: bool,
 }
 
 /// The counts of each stair in `stairs` and each run in `runs` from their
-/// native records, in one pass. On all five R2025 stair models they give the
-/// `Pset_StairCommon` and `Pset_StairFlightCommon` values Revit's export
-/// writes, as revit-ifc's calculators take them (CLEANROOM.md source 5): a
-/// stair's actual risers, riser height and tread depth; a run's risers, its
-/// height over its risers and its stair's tread depth.
+/// native records, in one pass. They give the `Pset_StairCommon` and
+/// `Pset_StairFlightCommon` values Revit's export writes, as revit-ifc's
+/// calculators take them (CLEANROOM.md source 5): a stair's actual risers,
+/// riser height and tread depth; a run's ordered risers, its height over
+/// those risers and its stair's tread depth. On Revit 2016 to 2023 saves
+/// they are read for the native counts and lengths (`RE-648`).
 pub fn native_stair_counts(
     rf: &mut RevitFile,
     stairs: &BTreeSet<u64>,
@@ -621,6 +836,7 @@ pub fn native_stair_counts(
     }
     let options = Options {
         selected_ids: stairs.union(runs).copied().collect(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
@@ -672,16 +888,23 @@ pub fn native_stair_counts(
                     flag(fields, "m_endWithRiser"),
                 ) {
                     let height_feet = top_elevation - bottom_elevation;
-                    if let Some(risers) = top
-                        .checked_sub(base)
-                        .filter(|&risers| risers > 0 && height_feet > 0.0)
-                    {
+                    let ordered = fields
+                        .get("m_orderedRisers")
+                        .and_then(Fv::as_array)
+                        .filter(|risers| !risers.is_empty())
+                        .and_then(|risers| i64::try_from(risers.len()).ok());
+                    let risers = ordered.or_else(|| top.checked_sub(base));
+                    let height_risers = top.checked_sub(base);
+                    if let (Some(risers), Some(height_risers)) = (
+                        risers.filter(|&count| count > 0 && height_feet > 0.0),
+                        height_risers.filter(|&count| count > 0),
+                    ) {
                         run_counts.insert(
                             id,
                             NativeRunCounts {
                                 stair,
                                 risers,
-                                height_feet,
+                                riser_height_feet: height_feet / height_risers as f64,
                                 begin_with_riser,
                                 end_with_riser,
                             },
@@ -811,7 +1034,7 @@ pub fn native_spiral_runs(
     let (types, found) = run_graphs(rf, runs)?;
     let drawn: BTreeMap<u64, NativeSpiralRun> = found
         .into_iter()
-        .filter_map(|(id, (run, treads))| {
+        .filter_map(|(id, (run, treads, _infos))| {
             let type_id = runs[&id];
             let run_type = types.get(&type_id)?.clone();
             let (centre, radii_feet, treads) = spiral(&run, &treads)?;
