@@ -13,6 +13,8 @@ mod addin_references;
 mod arc_wall_corpus;
 #[path = "../assemblies.rs"]
 mod assemblies;
+#[path = "../beam_base_quantities_before_2024.rs"]
+mod beam_base_quantities_before_2024;
 #[path = "../beam_ends.rs"]
 mod beam_ends;
 #[path = "../beam_levels_before_2024.rs"]

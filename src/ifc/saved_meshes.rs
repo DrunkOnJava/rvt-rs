@@ -136,6 +136,13 @@ const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
 /// The joins alone gave one of 20 walls of a held-out Revit 2018 project a wrong one.
 const LENGTH_NEEDS_MESH_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
 
+/// The releases on which a cut beam's `CrossSectionArea` and `OuterSurfaceArea`
+/// are left out (RE-618): Revit 2020's export writes these two for some cut
+/// beams differently from its 2024 export, and the save does not tell those
+/// beams from the other cut beams. From 2024 on they are written with the
+/// other four ([`add_beam_quantities`]).
+const CUT_BEAM_SECTION_AREAS_LEFT_OUT_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
+
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
 /// Revit 2026's export leaves that cut out, where Revit 2024's writes it. 2025 is
@@ -1035,6 +1042,9 @@ fn attach_impl(
     // wall's does. A framing element written as `IfcMember` is one (#2283).
     let framing_members = model.framing_members.clone();
     let mut beam_lines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    // #1158: beams whose body was cut back to a named column's face, whose
+    // base quantities their saved mesh still gives when it is a closed prism.
+    let mut column_cut_beams: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
             continue;
@@ -1048,18 +1058,30 @@ fn attach_impl(
         else {
             continue;
         };
-        let along_its_line = set.properties.iter().any(|property| {
-            property.name == "BodySource"
-                && matches!(&property.value, PropertyValue::Text(text) if text == BEAM_AXIS_BODY_SOURCE)
+        let body_source = set.properties.iter().find_map(|property| {
+            if property.name != "BodySource" {
+                return None;
+            }
+            match &property.value {
+                PropertyValue::Text(text) => Some(text.as_str()),
+                _ => None,
+            }
         });
+        let along_its_line = body_source == Some(BEAM_AXIS_BODY_SOURCE);
+        let cut_to_column_face =
+            body_source == Some(crate::element_record_beam_cuts::BEAM_BODY_COLUMN_CUT);
         if framing_quantity_set(ifc_type, Some(tag.as_str()), &framing_members).is_none()
-            || !along_its_line
+            || !(along_its_line || cut_to_column_face)
             || !scope.includes(ifc_type)
         {
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
-            beam_lines.entry(id).or_default().push(index);
+            if along_its_line {
+                beam_lines.entry(id).or_default().push(index);
+            } else {
+                column_cut_beams.entry(id).or_default().push(index);
+            }
         }
     }
     // RE-425: the columns whose body is the rectangle their type's section gives
@@ -1146,6 +1168,7 @@ fn attach_impl(
         && walls.is_empty()
         && rooms.is_empty()
         && beam_lines.is_empty()
+        && column_cut_beams.is_empty()
         && column_rectangles.is_empty()
         && outlines.is_empty()
         && ceilings.is_empty()
@@ -1163,6 +1186,7 @@ fn attach_impl(
             .chain(walls.keys())
             .chain(rooms.keys())
             .chain(beam_lines.keys())
+            .chain(column_cut_beams.keys())
             .chain(column_rectangles.keys())
             .chain(outlines.keys())
             .chain(ceilings.keys())
@@ -1481,6 +1505,23 @@ fn attach_impl(
                 }
                 if let Some(BeamMesh::Ends(shifts)) = read {
                     beam_ends.push((*index, shifts));
+                }
+            }
+        }
+        // #1158: a beam cut back to a column's face keeps that trimmed body
+        // here, but its areas and volumes are still its saved mesh's when the
+        // mesh is a closed prism: the values the 2024 reader gives from the
+        // same mesh. Nothing already written is replaced, and its body and
+        // ends are left alone.
+        if let Some([index]) = column_cut_beams
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let primitives = &element.meshes.primitives;
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            if whole {
+                if let Some(found) = beam_mesh_quantities(primitives) {
+                    beams.push((*index, found));
                 }
             }
         }
@@ -1942,7 +1983,7 @@ fn attach_impl(
     mesh_outlines::add_areas(model, &floor_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
-    add_beam_quantities(model, &mut beams);
+    add_beam_quantities(model, &mut beams, release);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
@@ -2777,6 +2818,58 @@ fn framing_quantity_set(
         .then_some("Qto_MemberBaseQuantities")
 }
 
+/// Whether the saved mesh of the beam at `index` is a body cut back (RE-618):
+/// its prism is shorter than the beam's own length by more than one part in a
+/// thousand. The length is the `Length` of the base quantity set at `held`,
+/// else `AxisLength` on the element; a beam whose length is not known counts
+/// as cut, so that the two section areas stay out where the save cannot tell.
+/// The prism's length is its volume over its section area: on the 2019
+/// `rst_basic_sample_project` save all 171 beams the quantities come to are
+/// cut, by 2.2 to 19.4 parts in a hundred of their length.
+fn beam_is_cut_back(
+    model: &IfcModel,
+    index: usize,
+    quantities: &BeamQuantities,
+    held: Option<usize>,
+) -> bool {
+    let quantity_length = held.and_then(|position| match model.entities.get(position) {
+        Some(IfcEntity::ElementPropertySet { set, .. }) => {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::LengthFeet(feet) | PropertyValue::PositiveLengthFeet(feet)
+                        if property.name == "Length" =>
+                    {
+                        Some(feet)
+                    }
+                    _ => None,
+                })
+        }
+        _ => None,
+    });
+    let axis_length = match model.entities.get(index) {
+        Some(IfcEntity::BuildingElement {
+            property_set: Some(set),
+            ..
+        }) => set
+            .properties
+            .iter()
+            .find_map(|property| match property.value {
+                PropertyValue::LengthFeet(feet) if property.name == "AxisLength" => Some(feet),
+                _ => None,
+            }),
+        _ => None,
+    };
+    let Some(full) = quantity_length.or(axis_length) else {
+        return true;
+    };
+    let (area, volume) = (quantities.cross_section_area, quantities.volume);
+    if !(full.is_finite() && full > 0.0 && area.is_finite() && area > 0.0 && volume.is_finite()) {
+        return true;
+    }
+    volume / area < full * (1.0 - 1.0e-3)
+}
+
 /// Give each beam of `found` (an index into the entities and what its mesh gives
 /// of its base quantities) the quantities Revit's export writes for it, in the
 /// base quantity set it holds or a new one, where that holds none of them
@@ -2784,7 +2877,15 @@ fn framing_quantity_set(
 /// `NetSurfaceArea`, `GrossVolume` and `NetVolume`. They are taken in the order
 /// of the entities, so that the sets a beam that has none gets are appended in
 /// one order whichever order the elements were meshed in.
-fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities)]) {
+///
+/// On the releases of [`CUT_BEAM_SECTION_AREAS_LEFT_OUT_REVIT_VERSIONS`] a
+/// beam whose saved mesh is cut back ([`beam_is_cut_back`]) gets only
+/// `GrossSurfaceArea`, `NetSurfaceArea`, `GrossVolume` and `NetVolume`: Revit
+/// 2020's export writes `CrossSectionArea` and `OuterSurfaceArea` for some cut
+/// beams differently from its 2024 export, and the save tells none of those
+/// from the other cut beams (RE-618). The four it gets agree with the 2024
+/// save.
+fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities)], release: u32) {
     if found.is_empty() {
         return;
     }
@@ -2814,15 +2915,20 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
         let Some(&set_name) = set_of.get(index) else {
             continue;
         };
-        let values = [
-            (
+        let leaves_out_section = CUT_BEAM_SECTION_AREAS_LEFT_OUT_REVIT_VERSIONS.contains(&release)
+            && beam_is_cut_back(model, *index, quantities, held.get(index).copied());
+        let mut values: Vec<(&'static str, PropertyValue)> = Vec::with_capacity(6);
+        if !leaves_out_section {
+            values.push((
                 "CrossSectionArea",
                 PropertyValue::AreaSquareFeet(quantities.cross_section_area),
-            ),
-            (
+            ));
+            values.push((
                 "OuterSurfaceArea",
                 PropertyValue::AreaSquareFeet(quantities.outer_surface_area),
-            ),
+            ));
+        }
+        values.extend([
             (
                 "GrossSurfaceArea",
                 PropertyValue::AreaSquareFeet(quantities.surface_area),
@@ -2839,7 +2945,7 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
                 "NetVolume",
                 PropertyValue::VolumeCubicFeet(quantities.volume),
             ),
-        ];
+        ]);
         match held.get(index) {
             Some(&position) => {
                 if let Some(IfcEntity::ElementPropertySet { set, .. }) =
