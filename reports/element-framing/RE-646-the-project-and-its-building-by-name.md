@@ -31,7 +31,7 @@ A project has one element of class `ProjectInfo`, and its texts are in the `Para
 
 The `ProjectInformation` stream has the same texts, but under names in the language of the Revit that saved the file: `Project_Name` in one, `Nombre_de_proyecto` in another. rvt-rs doesn't use it for this.
 
-A family has no such element. It keeps the name of its file.
+A family has no such element. Its project keeps the title of the family's `PartAtom`, or the name of the file. So does a project whose element has none of the four texts.
 
 ## 4. Held to Revit's exports
 

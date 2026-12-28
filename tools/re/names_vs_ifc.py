@@ -148,11 +148,13 @@ def storey_pairs(ours_file, revit_file):
 def tree_tops(model):
     """The project, its site and its building, by class. A site can hold others, such as a
     wind turbine or a parking bay, which are elements in Revit."""
-    tops = {"IfcProject": model.by_type("IfcProject")[0]}
-    for kind in ("IfcSite", "IfcBuilding"):
-        of_project = [e for e in model.by_type(kind) if e.CompositionType == "ELEMENT"]
-        if len(of_project) == 1:
-            tops[kind] = of_project[0]
+    tops = {}
+    for kind in ("IfcProject", "IfcSite", "IfcBuilding"):
+        found = [e for e in model.by_type(kind) if kind == "IfcProject" or e.CompositionType == "ELEMENT"]
+        if len(found) == 1:
+            tops[kind] = found[0]
+        else:
+            print(f"  {kind}: {len(found)} in the file, so it isn't compared")
     return tops
 
 

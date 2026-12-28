@@ -30,9 +30,12 @@ pub(crate) const CLASS: &str = "ProjectInfo";
 /// The fields of the record that are read.
 pub(crate) const FIELDS: &[&str] = &["m_id", "m_paramSet"];
 
-/// The texts in `graph`, the record's own.
-pub(crate) fn texts(graph: &ObjectGraph) -> ProjectInformation {
+/// The texts in `graph`, the record's own. `None` where it has none of the four: what they are
+/// called in it isn't known then, and an empty name would be a guess.
+pub(crate) fn texts(graph: &ObjectGraph) -> Option<ProjectInformation> {
     let mut read = ProjectInformation::default();
+    let mut found = false;
+
     let entries = graph
         .objects
         .iter()
@@ -49,9 +52,10 @@ pub(crate) fn texts(graph: &ObjectGraph) -> ProjectInformation {
         };
         if let Some(text) = entry.get("m_value").and_then(Fv::as_str) {
             *field = text.to_string();
+            found = true;
         }
     }
-    read
+    found.then_some(read)
 }
 
 /// The project's information, or `None` for a file without it, as a family is. An error where the
@@ -70,7 +74,7 @@ pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectI
     let mut found = Vec::new();
     extract_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some(CLASS) {
-            found.push(record.graph.as_ref().map(texts));
+            found.push(record.graph.as_ref().and_then(texts));
         }
         Ok(())
     })?;

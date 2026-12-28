@@ -2748,8 +2748,13 @@ impl StepWriter<'_> {
         // this writer's bodies include IfcBooleanResult, so the file names
         // Design Transfer View, as Revit's own IFC4 export of that view does.
         self.emit_line("FILE_DESCRIPTION(('ViewDefinition [DesignTransferView_V1.0]'),'2;1');");
+        // The system that the data comes from: the release that saved the file.
+        let origin = match model.global_ids.revit_version {
+            Some(release) => format!("Revit {release}, read by rvt-rs"),
+            None => "rvt-rs STEP writer".to_string(),
+        };
         self.emit_line(format!(
-            "FILE_NAME('{project}.ifc','{}',('rvt-rs'),('DrunkOnJava/rvt-rs'),'rvt-rs {version}','rvt-rs STEP writer','');",
+            "FILE_NAME('{project}.ifc','{}',('rvt-rs'),('DrunkOnJava/rvt-rs'),'rvt-rs {version}','{origin}','');",
             iso_timestamp_from(self.timestamp),
             version = env!("CARGO_PKG_VERSION"),
         ));

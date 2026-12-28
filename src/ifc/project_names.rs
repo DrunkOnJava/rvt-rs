@@ -10,9 +10,6 @@ use crate::built_in_names::Names;
 
 /// Give `model` what the project's information says. Whether there is any: a family has none.
 pub(super) fn attach(rf: &mut RevitFile, model: &mut IfcModel) -> anyhow::Result<bool> {
-    if rf.part_atom().is_ok() {
-        return Ok(false);
-    }
     let Some(read) = crate::native_project_information::project_information(rf)? else {
         return Ok(false);
     };

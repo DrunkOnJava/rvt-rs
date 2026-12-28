@@ -826,66 +826,67 @@ fn definition_pass(
     // fields it lists (#1335).
     definition_options.graph_fields =
         Some(crate::native_parameter_definitions::binding_context_fields);
-    let definition_summary =
-        extract_records(
-            file,
-            &definition_options,
-            true,
-            None,
-            None,
-            std::convert::identity,
-            |record: Record| {
-                if record.class_name.as_deref() == Some(crate::native_project_information::CLASS) {
-                    let read = record.graph.as_ref();
-                    project_information.push(read.map(crate::native_project_information::texts));
-                    return Ok(());
+    let definition_summary = extract_records(
+        file,
+        &definition_options,
+        true,
+        None,
+        None,
+        std::convert::identity,
+        |record: Record| {
+            if record.class_name.as_deref() == Some(crate::native_project_information::CLASS) {
+                let read = record.graph.as_ref();
+                project_information.push(read.and_then(crate::native_project_information::texts));
+                return Ok(());
+            }
+            let result = match record.graph.as_ref() {
+                Some(graph)
+                    if graph
+                        .objects
+                        .first()
+                        .is_some_and(|root| root.class_name == "UnitsElem") =>
+                {
+                    units.push(
+                        crate::native_project_units::units_of(
+                            &graph.objects[0],
+                            record.identity.element_id,
+                        )
+                        .map_err(|error| format!("{error:#}")),
+                    );
+                    definitions.ingest_units(graph)
                 }
-                let result =
-                    match record.graph.as_ref() {
-                        Some(graph)
-                            if graph
-                                .objects
-                                .first()
-                                .is_some_and(|root| root.class_name == "UnitsElem") =>
-                        {
-                            units.push(
-                                crate::native_project_units::units_of(
-                                    &graph.objects[0],
-                                    record.identity.element_id,
-                                )
-                                .map_err(|error| format!("{error:#}")),
-                            );
-                            definitions.ingest_units(graph)
-                        }
-                        Some(graph)
-                            if graph.objects.first().is_some_and(|root| {
-                                matches!(
-                                    root.class_name.as_str(),
-                                    "ParamBinding" | "Family" | "FamilySymbol"
-                                )
-                            }) =>
-                        {
-                            definitions.ingest_binding_context(graph)
-                        }
-                        Some(graph) => crate::native_parameter_definitions::project(graph)
-                            .and_then(|definition| match definition {
-                                Some(definition) => definitions.insert(definition),
-                                None => Err(anyhow::anyhow!(
-                                    "definition owner has no nonnull definition"
-                                )),
-                            }),
-                        None => Err(anyhow::anyhow!(
-                            record
-                                .diagnostic
-                                .unwrap_or_else(|| "unsupported definition graph".into())
-                        )),
-                    };
-                if let Err(error) = result {
-                    diagnostics.insert(record.identity.element_id, error.to_string());
+                Some(graph)
+                    if graph.objects.first().is_some_and(|root| {
+                        matches!(
+                            root.class_name.as_str(),
+                            "ParamBinding" | "Family" | "FamilySymbol"
+                        )
+                    }) =>
+                {
+                    definitions.ingest_binding_context(graph)
                 }
-                Ok(())
-            },
-        )?;
+                Some(graph) => {
+                    crate::native_parameter_definitions::project(graph).and_then(|definition| {
+                        match definition {
+                            Some(definition) => definitions.insert(definition),
+                            None => Err(anyhow::anyhow!(
+                                "definition owner has no nonnull definition"
+                            )),
+                        }
+                    })
+                }
+                None => Err(anyhow::anyhow!(
+                    record
+                        .diagnostic
+                        .unwrap_or_else(|| "unsupported definition graph".into())
+                )),
+            };
+            if let Err(error) = result {
+                diagnostics.insert(record.identity.element_id, error.to_string());
+            }
+            Ok(())
+        },
+    )?;
     note_walk(
         "definitions made",
         caller,
