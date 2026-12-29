@@ -207,7 +207,7 @@ real      typed_no_geometry_types          corpus=project
 real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
 real      viewports_against_api            corpus=none
-real      views                            corpus=nordic
+real      views                            corpus=nordic,sample-projects needs:nordic=office_views_sheets_and_viewports_are_read,the_same_file_gives_the_same_catalog_twice,nordic_office_views_carry_their_visual_style needs:sample-projects=rac_basic_views_carry_their_visual_style,rst_and_rme_basic_views_carry_their_visual_style
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
 real      wall_axis                        corpus=project,nordic needs:project=core_interior_ needs:nordic=nordic_housing_
 real      wall_columns                     corpus=nordic

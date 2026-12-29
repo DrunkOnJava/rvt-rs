@@ -14,7 +14,7 @@
 
 use rvt::RevitFile;
 use rvt::research::views::{ViewCatalog, ViewKind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn office() -> Option<PathBuf> {
     let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
@@ -200,5 +200,259 @@ fn the_same_file_gives_the_same_catalog_twice() {
     for (a, b) in first.viewports.iter().zip(&second.viewports) {
         assert_eq!(a.id, b.id);
         assert_eq!(a.center, b.center);
+    }
+}
+
+/// The visual styles of a model's views, counted by style number.
+fn style_counts(catalog: &ViewCatalog) -> std::collections::BTreeMap<i64, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    for view in &catalog.views {
+        if let Some(style) = view.display_style {
+            *counts.entry(style).or_insert(0) += 1;
+        }
+    }
+    counts
+}
+
+/// The views whose section box is on.
+fn section_boxed(catalog: &ViewCatalog) -> Vec<u64> {
+    catalog
+        .views
+        .iter()
+        .filter(|view| {
+            view.viewer
+                .as_ref()
+                .is_some_and(|viewer| viewer.section_box.is_some())
+        })
+        .map(|view| view.id)
+        .collect()
+}
+
+/// #2289's finding on the office: every `DBView3d` carries the visual style
+/// Revit draws it with, and the only views that carry none are the
+/// `DBViewTypeAreaPlan` records, a class this reader does not name. The
+/// office has no section box at all.
+#[test]
+fn nordic_office_views_carry_their_visual_style() {
+    let Some(path) = office() else {
+        return;
+    };
+    let mut file = RevitFile::open(&path).expect("open the office");
+    let catalog = ViewCatalog::read(&mut file).expect("read views");
+
+    let counts = style_counts(&catalog);
+    eprintln!("styles {counts:?}");
+    // 94 wireframe, 89 hidden line, 4 shading with edges, 3 flat colors and
+    // one realistic with edges. The office holds no rendering or realistic
+    // view without edges.
+    assert_eq!(
+        counts,
+        std::collections::BTreeMap::from([(1, 94), (2, 89), (4, 4), (7, 3), (8, 1)])
+    );
+    let without: Vec<_> = catalog
+        .views
+        .iter()
+        .filter(|view| view.display_style.is_none())
+        .map(|view| (view.id, view.class.as_str()))
+        .collect();
+    assert_eq!(
+        without,
+        vec![
+            (418328, "DBViewTypeAreaPlan"),
+            (418359, "DBViewTypeAreaPlan"),
+            (1037732, "DBViewTypeAreaPlan"),
+            (2797722, "DBViewTypeAreaPlan"),
+        ],
+        "the office's views with no visual style"
+    );
+    for view in catalog.views.iter().filter(|view| view.class == "DBView3d") {
+        assert!(
+            view.display_style.is_some(),
+            "3D view {} carries a visual style",
+            view.id
+        );
+    }
+    assert!(
+        section_boxed(&catalog).is_empty(),
+        "the office has no section box"
+    );
+}
+
+/// The sample projects CI fetches into `RVT_SAMPLE_PROJECTS_DIR`: Autodesk's
+/// basic samples of 2019 to 2023. Their file names differ from one release
+/// to the next (`2019-rac_basic_sample_project.rvt`,
+/// `2021-racbasicsampleproject.rvt`).
+fn sample_projects() -> Option<Vec<PathBuf>> {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is not set");
+        return None;
+    };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .expect("samples dir")
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rvt"))
+        .collect();
+    files.sort();
+    if files.is_empty() {
+        eprintln!("skipping: {} holds no .rvt", dir.display());
+        return None;
+    }
+    Some(files)
+}
+
+/// A file name reduced to its letters and digits, so that the two spellings
+/// of a sample's name (`rac_basic_sample_project` and
+/// `racbasicsampleproject`) read the same.
+fn family_key(path: &Path) -> String {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect()
+}
+
+/// The files of one family in the corpus.
+fn family<'a>(files: &'a [PathBuf], key: &str) -> Vec<&'a PathBuf> {
+    files
+        .iter()
+        .filter(|path| family_key(path).contains(key))
+        .collect()
+}
+
+/// The same finding on Autodesk's basic samples, which CI fetches: three of
+/// `rac_basic`'s nine 3D views carry a section box, and the visual styles of
+/// the views are the API's own numbers. The counts are the same from one
+/// release to the next.
+#[test]
+fn rac_basic_views_carry_their_visual_style() {
+    let Some(files) = sample_projects() else {
+        return;
+    };
+    let samples = family(&files, "racbasicsampleproject");
+    assert!(!samples.is_empty(), "the corpus holds Autodesk's rac_basic");
+    for path in samples {
+        let mut file = RevitFile::open(path).expect("open the sample");
+        let catalog = ViewCatalog::read(&mut file).expect("read views");
+        assert_eq!(
+            catalog.views.len(),
+            51,
+            "{}: the sample's views",
+            path.display()
+        );
+
+        let counts = style_counts(&catalog);
+        eprintln!("{}: styles {counts:?}", path.display());
+        assert_eq!(
+            counts,
+            std::collections::BTreeMap::from([(1, 14), (2, 29), (4, 5), (7, 1), (8, 1)]),
+            "{}: the sample's styles",
+            path.display()
+        );
+
+        let boxed = section_boxed(&catalog);
+        assert_eq!(
+            boxed,
+            vec![950806, 959071, 960621],
+            "{}: the section boxes",
+            path.display()
+        );
+        for id in boxed {
+            let view = catalog.view(id).expect("the view is read");
+            let section = view
+                .viewer
+                .as_ref()
+                .and_then(|viewer| viewer.section_box)
+                .expect("the view has a section box");
+            let extent = section.extent;
+            assert!(
+                extent.x_min < extent.x_max
+                    && extent.y_min < extent.y_max
+                    && extent.z_min < extent.z_max,
+                "section box {id} bounds its model"
+            );
+            assert!(
+                section.frame.origin.iter().all(|value| value.is_finite()),
+                "section box {id} has a finite origin"
+            );
+        }
+        // The three boxed views' styles: two shading with edges and one flat
+        // colors.
+        for (id, style) in [(950806, 4), (959071, 4), (960621, 7)] {
+            let view = catalog.view(id).expect("the view is read");
+            assert_eq!(view.display_style, Some(style), "the style of {id}");
+        }
+        // Only the `DBViewTypeAreaPlan` record carries no style.
+        let without: Vec<_> = catalog
+            .views
+            .iter()
+            .filter(|view| view.display_style.is_none())
+            .map(|view| view.class.as_str())
+            .collect();
+        assert_eq!(without, vec!["DBViewTypeAreaPlan"]);
+    }
+}
+
+/// The same finding on Autodesk's structural and MEP basic samples: one
+/// section box on `rst_basic`, nine on `rme_basic`, and the styles of the
+/// views are the API's own numbers.
+///
+/// A family of samples: the name to look for, the views it holds, the styles
+/// of those views and the views that carry a section box.
+type Family<'a> = (&'a str, usize, &'a [(i64, usize)], &'a [u64]);
+
+#[test]
+fn rst_and_rme_basic_views_carry_their_visual_style() {
+    let Some(files) = sample_projects() else {
+        return;
+    };
+    let expected: [Family; 2] = [
+        (
+            "rstbasicsampleproject",
+            84,
+            &[(1, 25), (2, 43), (4, 2), (7, 10), (8, 3)],
+            &[1250376],
+        ),
+        (
+            "rmebasicsampleproject",
+            162,
+            &[(1, 24), (2, 110), (4, 28)],
+            &[
+                142561, 215078, 535853, 539662, 606666, 606804, 636800, 709698, 710784,
+            ],
+        ),
+    ];
+    for (key, views, counts, boxes) in expected {
+        let samples = family(&files, key);
+        assert!(!samples.is_empty(), "the corpus holds Autodesk's {key}");
+        for path in samples {
+            let mut file = RevitFile::open(path).expect("open the sample");
+            let catalog = ViewCatalog::read(&mut file).expect("read views");
+            assert_eq!(
+                catalog.views.len(),
+                views,
+                "{}: the sample's views",
+                path.display()
+            );
+            let styles = style_counts(&catalog);
+            eprintln!("{}: styles {styles:?}", path.display());
+            assert_eq!(
+                styles,
+                std::collections::BTreeMap::from_iter(counts.iter().copied()),
+                "{}: the sample's styles",
+                path.display()
+            );
+            let mut boxed = section_boxed(&catalog);
+            boxed.sort_unstable();
+            assert_eq!(boxed, boxes, "{}: the section boxes", path.display());
+            for view in catalog.views.iter().filter(|view| view.class == "DBView3d") {
+                assert!(
+                    view.display_style.is_some(),
+                    "3D view {} carries a visual style",
+                    view.id
+                );
+            }
+        }
     }
 }
