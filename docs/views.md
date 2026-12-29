@@ -37,22 +37,33 @@ bounded space. A view's visual style is `View::display_style`
 (`ViewDisplayMgr.m_model.m_surfaces`). Its numbers are the Revit API's public
 `ViewDisplayStyle`: 0 undefined, 1 wireframe, 2 hidden line, 3 shading,
 4 shading with edges, 5 rendering, 6 realistic, 7 flat colors, 8 realistic with
-edges, 9 textures. Reading the field on Autodesk's `rac_advanced` 2018, 2021 and
-2024, `rac_basic` 2018 and 2021, `rst_basic` 2021 and Snowdon Towers gives
-1, 2, 4, 7 and 8, and the names agree with the enumeration on their own: the
-views named "(Hidden)", "Cutaway - Stair 1/2/3" and "3D View 1..4" hold 2,
-"{3D}" and "Analytical Model" hold 7, "Kitchen" and "Structure (Complete)" hold
-8, "Architectural Presentation 3D" holds 4, and "Structural Model & Analytical
-Combined" holds 1.
+edges, 9 textures. Reading the field on Autodesk's `rac_basic`,
+`rac_advanced`, `rme_basic`, `rme_advanced` and `rst_basic` of 2018 to 2027, on
+the five Snowdon Towers models of 2024 and on a BIM4LCA office of 2024 gives
+1, 2, 4, 7 and 8. The five other numbers of the enumeration are not met in
+these files.
+
+A view's name is not a guide to its number. The same name holds different
+numbers from one file to the next: "{3D}" holds 7 in `rac_basic`, 4 in
+`rac_advanced` and 8 in `rst_basic`. A name may also promise a style the file
+does not carry: Snowdon Towers' "Architectural Presentation 3D (No Shadows)"
+holds 7, flat colors, where `rac_advanced`'s "Architectural Presentation 3D"
+holds 4, shading with edges; and "03 - Floor Public - Day Rendering" holds 4,
+shading with edges, and not 5, rendering. And a plain name says nothing at
+all: in the office, "3D View 1" and "3D View 2" hold 4 while "3D View 3" and
+"3D View 4" hold 2, where the "3D View 1..4" of `rst_basic` all hold 2. The
+number is the thing to read.
 
 That number is not the whole style. The same `m_surfaces` value covers views
 that look different: `rac_advanced`'s "Architectural Presentation 3D" holds 4
 with lighting and shadows on and silhouettes on, its "{3D}" holds 4 with
 lighting on and shadows off. The fields that tell them apart sit beside it in
 the same record, and none of them is read: lighting (`m_lighting`), shadows
-(`m_shadows.m_castShadows`), silhouettes (`m_enableSilhouettes`), smooth edges
-(`m_smoothEdges`), surface patterns (`m_bShowSurfacePatterns`) and
-transparency (`m_transparency`). The same holds for a view's own graphics and
+(`m_shadows.m_castShadows`), silhouettes (`m_model.m_enableSilhouettes`),
+smooth edges (`m_model.m_smoothEdges`), surface patterns
+(`m_model.m_bShowSurfacePatterns`) and transparency (`m_model.m_transparency`).
+The probe `probes/examples/probe_re659_view_styles.rs` prints them beside the
+number. The same holds for a view's own graphics and
 visibility: the hidden elements, the excluded categories and the filters are in
 the file, in `HiddenElementsViewSettings`, `IckyExcludedCategoriesSetPtrWrapper`
 and `FilterOverrides`, and none of them reaches the reader.

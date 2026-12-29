@@ -11,6 +11,9 @@
 //!   section <view id> origin <x> <y> <z> right <x> <y> <z> up <x> <y> <z>
 //!          look <x> <y> <z> extent <xmin> <xmax> <ymin> <ymax> <zmin> <zmax>
 //!   section <view id> -
+//!   display <view id> lighting=<b> shadows=<b> silhouettes=<b> smooth=<b>
+//!          patterns=<b> transparency=<n> hidden=<n> edges=<n> sketchy=<b>
+//!          hlr=<b> normals=<b>
 //!   summary styles <style> <count> ... boxed <n>
 //!   summary kinds <kind> <count> ...
 //!
@@ -20,7 +23,62 @@
 use std::collections::BTreeMap;
 
 use rvt::RevitFile;
+use rvt::research::native_document::{self, Options};
 use rvt::research::views::ViewCatalog;
+use serde_json::Value;
+
+/// The flags of a view's display model, read from the record beside the
+/// style number: they are what tells two views of the same style apart.
+fn display_flags(
+    file: &mut RevitFile,
+    classes: std::collections::BTreeSet<String>,
+) -> anyhow::Result<BTreeMap<u64, String>> {
+    let options = Options {
+        selected_classes: classes,
+        releases: native_document::NATIVE_RELEASES,
+        max_graph_values: 1_000_000,
+        ..Options::default()
+    };
+    let mut flags: BTreeMap<u64, String> = BTreeMap::new();
+    native_document::extract_graphs(file, &options, |record| {
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let Some(object) = graph
+            .objects
+            .iter()
+            .find(|object| object.class_name == "ViewDisplayMgr")
+        else {
+            return Ok(());
+        };
+        let model = object.fields.to_json();
+        let style = model.get("m_model").cloned().unwrap_or(Value::Null);
+        let flag = |value: Option<&Value>| match value {
+            Some(Value::Bool(value)) => value.to_string(),
+            Some(Value::Number(value)) => value.to_string(),
+            _ => "-".to_string(),
+        };
+        flags.insert(
+            record.identity.element_id,
+            format!(
+                "lighting={} shadows={} silhouettes={} smooth={} patterns={} transparency={} hidden={} edges={} sketchy={} hlr={} normals={}",
+                flag(model.get("m_lighting")),
+                flag(model.pointer("/m_shadows/m_castShadows")),
+                flag(style.get("m_enableSilhouettes")),
+                flag(style.get("m_smoothEdges")),
+                flag(style.get("m_bShowSurfacePatterns")),
+                flag(style.get("m_transparency")),
+                flag(style.get("m_showHiddenLinesVal")),
+                flag(style.get("m_edges")),
+                flag(model.pointer("/m_sketchyLines/m_enableSketchyLines")),
+                flag(model.get("m_hlr")),
+                flag(model.get("m_normals")),
+            ),
+        );
+        Ok(())
+    })?;
+    Ok(flags)
+}
 
 fn main() -> anyhow::Result<()> {
     let path = std::env::args()
@@ -30,6 +88,12 @@ fn main() -> anyhow::Result<()> {
     let mut file =
         RevitFile::open_with_limits(&path, rvt::cli::open_limits(None, None, large_model))?;
     let catalog = ViewCatalog::read(&mut file)?;
+    let classes = catalog
+        .views
+        .iter()
+        .map(|view| view.class.clone())
+        .collect::<std::collections::BTreeSet<_>>();
+    let flags = display_flags(&mut file, classes)?;
     println!("views {}", catalog.views.len());
 
     let mut styles: BTreeMap<i64, usize> = BTreeMap::new();
@@ -79,6 +143,10 @@ fn main() -> anyhow::Result<()> {
                 );
             }
             None => println!("section {} -", view.id),
+        }
+        match flags.get(&view.id) {
+            Some(flags) => println!("display {} {flags}", view.id),
+            None => println!("display {} -", view.id),
         }
     }
     let line = styles

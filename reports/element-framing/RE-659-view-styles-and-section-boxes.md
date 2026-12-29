@@ -1,9 +1,10 @@
 # RE-659: a view's visual style, and a 3D view's section box
 
 **Date:** 2026-12-29
-**Issues:** #1973 (the visual style a view is drawn with), #1117 (the views of a model)
+**Issues:** #2289 (the views reader this extends), #2331 (which fields move out of research into the stable API)
 **Follows:** RE-2289 (a view's frame, its crop box and its camera)
-**Files:** the BIM4LCA office as-built (Revit 2024), Autodesk's `rac_basic` of 2021 and `rac_advanced` of 2018
+**Related:** #1973 (the overrides a view sets on elements) is not read, and neither is anything else beside the number
+**Files:** 48 files: Autodesk's `rac_basic`, `rac_advanced`, `rme_basic`, `rme_advanced`, `rst_advanced` and `rst_basic` of 2018 to 2027, the five Snowdon Towers models of 2024, and the BIM4LCA office as-built of 2024
 **Probe:** `probes/examples/probe_re659_view_styles.rs`
 **Status:** Positive. Every `DBView3d` carries the visual style Revit draws it with, the numbers are the API's own, and the section box of a 3D view is read where it is on. What the number does not say is §5's
 
@@ -28,44 +29,52 @@ A view's visual style sits in the `ViewDisplayMgr` of its viewer graph, in `m_mo
 | 8 | realistic with edges |
 | 9 | textures |
 
-The record is the same in the three releases read here, 2018, 2021 and 2024.
+The field is read the same way in every release read here, 2018 to 2027.
 
 A 3D view's section box is not a `ViewDisplayMgr` field: it is a `DBView3dCutter` in the same graph, whose pointer leads to a `BoundedSpace`. That space holds `m_isOn` (whether the box cuts at all), `m_orig` and `m_basis` (the box's own origin and axes in model feet) and `m_boundOffset` with `m_boundActive` (the six bounds and, side by side, which of them bound). The crop region is a `BoundedSpace` too, so the cutter's own pointer is followed and not the first space found.
 
-## 3. What the three files hold
+## 3. What the corpus holds
 
-The office (195 views, 51 sheets):
+Forty-eight files, 4974 views, of which 676 are 3D views. Every one of the 676 carries a style. Five numbers are met over the whole corpus: 1 wireframe, 2 hidden line, 4 shading with edges, 7 flat colors and 8 realistic with edges. The five other numbers of the enumeration are not met.
 
-| style | views |
-|---:|---:|
-| 1 wireframe | 94 |
-| 2 hidden line | 89 |
-| 4 shading with edges | 4 |
-| 7 flat colors | 3 |
-| 8 realistic with edges | 1 |
-| none | 4 |
+The only views that carry no style are the 37 `DBViewTypeAreaPlan` records, a class this reader does not name.
 
-The four views with no style are the four `DBViewTypeAreaPlan` records, a class this reader does not name. Every `DBView3d` carries one: ten of them, four shaded with edges, three flat colors, two hidden line and one realistic with edges. The office has no section box at all.
+The section box is read on 185 views over the corpus: 121 of them shaded with edges, 47 hidden line, 16 flat colors and one realistic with edges. Which files hold them is a property of the model, not of the release:
 
-Autodesk's `rac_basic` of 2021 (51 views, 9 of them 3D) holds 14 wireframe, 29 hidden line, 5 shading with edges, one flat colors and one realistic with edges; the one view with no style is again a `DBViewTypeAreaPlan`. Three of its 3D views carry a section box: 950806 and 959071 (shaded with edges) and 960621 (flat colors).
+| file | views | styles (1 / 2 / 4 / 7 / 8) | section boxes |
+|---|---:|---|---:|
+| `rac_basic` 2018, 2019, 2020 | 51 | 14 / 29 / 5 / 1 / 1 | 3 |
+| `rac_basic` 2021 to 2027 | 51 | 14 / 29 / 5 / 1 / 1 | 3 |
+| `rac_advanced` 2018, 2019, 2020 | 66 | 13 / 44 / 8 / – / – | 3 |
+| `rac_advanced` 2021 to 2027 | 67 | 13 / 45 / 8 / – / – | 3 |
+| `rst_basic` 2018 to 2027 | 84 | 25 / 43 / 2 / 10 / 3 | 1 |
+| `rst_advanced` 2019 | 65 | 24 / 36 / 3 / 2 / – | 0 |
+| `rme_basic` 2019, 2023 to 2027 | 162 | 24 / 110 / 28 / – / – | 9 |
+| `rme_advanced` 2019, 2024 to 2027 | 165 | 24 / 114 / 27 / – / – | 10 |
+| Snowdon Towers architectural 2024 | 409 | 157 / 215 / 2 / 29 / 4 | 4 |
+| Snowdon Towers electrical 2024 | 143 | 65 / 73 / 4 / 1 / – | 1 |
+| Snowdon Towers hvac 2024 | 86 | 40 / 45 / 1 / – / – | 0 |
+| Snowdon Towers plumbing 2024 | 146 | 61 / 65 / 20 / – / – | 0 |
+| Snowdon Towers structural 2024 | 116 | 50 / 52 / – / 13 / – | 6 |
+| BIM4LCA office as-built 2024 | 195 | 94 / 89 / 4 / 3 / 1 | 0 |
 
-Autodesk's `rac_advanced` of 2018 (66 views, 8 of them 3D) holds 13 wireframe, 44 hidden line and 8 shading with edges, one view with no style (a `DBViewTypeAreaPlan`), and three section boxes: 168550, 233081 and 249634, all on shaded-with-edges views.
+The three boxes of `rac_basic` are on the views 950806 (shaded with edges), 959071 (shaded with edges) and 960621 (flat colors); the three of `rac_advanced` are on 168550, 233081 and 249634, all shaded with edges. The office has none.
 
 ## 4. Held against the names of the views
 
-The three files of §3 were read again with the probe of §6, which prints each view's name beside its number. What the names say agrees with the numbers, with one exception worth naming.
+The names of the views do not lead to their numbers. The same name carries a different number from one file to the next: "{3D}" holds 7 in `rac_basic`, 4 in `rac_advanced`, 8 in `rst_basic` and 7 in the office. A name may also promise a style the file does not carry: Snowdon Towers' "Architectural Presentation 3D (No Shadows)" holds 7, flat colors, where `rac_advanced`'s "Architectural Presentation 3D" holds 4, shading with edges; and "03 - Floor Public - Day Rendering" holds 4, shading with edges, and not 5, rendering. No view read here holds 5 at all, so that number is not contradicted, it is simply unseen.
 
-In `rac_advanced` of 2018, "Architectural Presentation 3D", "Building Courtyard", "{3D}", "From Parking Area" and the two "03 - Floor Public - … Rendering" views hold 4, while "Balcony View" and "Fly into Building" hold 2. In `rac_basic` of 2021, "Kitchen" holds 8, "{3D}" holds 7, "From Yard", "Living Room", "Approach", "Section Perspective" and "Solar Analysis" hold 4, and "Highlight Learning Content" and "3D View" hold 2. In the office, "3D-ortho", "3D-ortho2" and "{3D}" hold 7, "RENDI" holds 8, and the plain "3D View" names hold 4 or 2.
+A plain name says nothing either: in the office, "3D View 1" and "3D View 2" hold 4 while "3D View 3" and "3D View 4" hold 2, where the "3D View 1..4" of `rst_basic` all hold 2. In `rac_basic`, "Kitchen" holds 8, "{3D}" holds 7, "From Yard", "Living Room", "Approach", "Section Perspective" and "Solar Analysis" hold 4, and "Highlight Learning Content" and "3D View" hold 2. In `rst_basic`, "Structure (Complete)" holds 8, "Analytical Model" holds 7 and "Structural Model & Analytical Combined" holds 1.
 
-The exception: `rac_advanced`'s "03 - Floor Public - Day Rendering" and "… Night Rendering" hold 4, shading with edges, and not 5, rendering. The name says the author expected a rendering; the file says the view is shaded with edges. No view read here holds 5 at all, so the number 5 is not contradicted here — it is simply unseen.
-
-The agreement is not one to one. A hidden line view may be called anything, and a shaded-with-edges view may be called "From Yard". No view in these three files is named after a wireframe view, so that case is not exercised here.
-
-One more thing the names do not say: the class `DBViewRendering` is not the rendering style. Six such records are read — five in `rac_basic` of 2021, one in `rac_advanced` of 2018 — and all six hold 2, hidden line.
+One more thing the names do not say: the class `DBViewRendering` is not the rendering style. Seventy-five such records are read over the corpus, in `rac_basic` (five), `rac_advanced` (one) and `rst_basic` (one) among others, and all seventy-five hold 2, hidden line.
 
 ## 5. What the number does not say
 
-The style is a number; the style itself is spread over the fields beside it in the file: `m_lighting` (the lighting style), `m_shadows.m_castShadows`, `m_enableSilhouettes`, `m_smoothEdges`, `m_bShowSurfacePatterns`, `m_transparency`, `m_edges`, `m_showHiddenLinesVal` and `m_hlr`, and, for what a view hides, `HiddenElementsViewSettings.m_hiddenElements`, the excluded categories of `IckyExcludedCategoriesSetPtrWrapper.m_categoryIds` and the `FilterOverrides.m_oaSettings`. None of them is read yet.
+The style is a number; the style itself is spread over the fields beside it in the file: `m_lighting` (the lighting style), `m_shadows.m_castShadows`, `m_model.m_enableSilhouettes`, `m_model.m_smoothEdges`, `m_model.m_bShowSurfacePatterns`, `m_model.m_transparency`, `m_edges`, `m_showHiddenLinesVal` and `m_hlr`, and, for what a view hides, `HiddenElementsViewSettings.m_hiddenElements`, the excluded categories of `IckyExcludedCategoriesSetPtrWrapper.m_categoryIds` and the `FilterOverrides.m_oaSettings`. None of them is read yet, though the probe prints the first ones beside the number.
+
+They are what tells two views apart. In `rac_advanced` of 2024, "Architectural Presentation 3D" holds 4 with lighting and shadows on and silhouettes on, and "{3D}" holds 4 with lighting on and shadows off. In Snowdon Towers, "Architectural Presentation 3D" holds 7 with shadows on and smooth edges on, and no lighting, where the same name in `rac_advanced` holds 4 with lighting and shadows on and smooth edges off.
+
+The shape of these fields is not the same in every release: the records of 2018 to 2020 carry `m_bShowSurfacePatterns` and `m_normals`, those of 2021 to 2023 carry `m_bShowSurfacePatterns` alone, and those of 2024 to 2027 carry neither. What reads is what the release writes.
 
 So a viewer can pick its own style from the number, and draw the edges from its own overlay rather than from Revit's; it cannot yet claim that it reproduces what Revit showed.
 
@@ -75,4 +84,4 @@ So a viewer can pick its own style from the number, and draw the edges from its 
 cargo run --profile ci -p rvt-probes --example probe_re659_view_styles -- MODEL.rvt
 ```
 
-The probe prints each view's kind, its class, its style number and its name, and the frame and the six bounds of its section box, then the counts by style and by kind.
+The probe prints each view's kind, its class, its style number and its name, the frame and the six bounds of its section box, the fields that sit beside the style number, then the counts by style and by kind.
