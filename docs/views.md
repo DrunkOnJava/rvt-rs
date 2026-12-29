@@ -34,10 +34,28 @@ A 3D view whose section box is on also carries it (`Viewer::section_box`): the
 `BoundedSpace` its `DBView3dCutter` points to, with its own origin, axes and
 six bounds in model feet. It isn't the crop region, which is the `Viewer`'s own
 bounded space. A view's visual style is `View::display_style`
-(`ViewDisplayMgr.m_model.m_surfaces`). On Autodesk's `rac_advanced` 2018,
-`rac_basic` 2021 and Snowdon Towers it holds 2, 4, 7 and 8, the numbers of the
-Revit API's `DisplayStyle`, and the views named "(Hidden)" and "(Realistic)"
-hold 2 and 8. No value was compared with the API itself.
+(`ViewDisplayMgr.m_model.m_surfaces`). Its numbers are the Revit API's public
+`ViewDisplayStyle`: 0 undefined, 1 wireframe, 2 hidden line, 3 shading,
+4 shading with edges, 5 rendering, 6 realistic, 7 flat colors, 8 realistic with
+edges, 9 textures. Reading the field on Autodesk's `rac_advanced` 2018, 2021 and
+2024, `rac_basic` 2018 and 2021, `rst_basic` 2021 and Snowdon Towers gives
+1, 2, 4, 7 and 8, and the names agree with the enumeration on their own: the
+views named "(Hidden)", "Cutaway - Stair 1/2/3" and "3D View 1..4" hold 2,
+"{3D}" and "Analytical Model" hold 7, "Kitchen" and "Structure (Complete)" hold
+8, "Architectural Presentation 3D" holds 4, and "Structural Model & Analytical
+Combined" holds 1.
+
+That number is not the whole style. The same `m_surfaces` value covers views
+that look different: `rac_advanced`'s "Architectural Presentation 3D" holds 4
+with lighting and shadows on and silhouettes on, its "{3D}" holds 4 with
+lighting on and shadows off. The fields that tell them apart sit beside it in
+the same record, and none of them is read: lighting (`m_lighting`), shadows
+(`m_shadows.m_castShadows`), silhouettes (`m_enableSilhouettes`), smooth edges
+(`m_smoothEdges`), surface patterns (`m_bShowSurfacePatterns`) and
+transparency (`m_transparency`). The same holds for a view's own graphics and
+visibility: the hidden elements, the excluded categories and the filters are in
+the file, in `HiddenElementsViewSettings`, `IckyExcludedCategoriesSetPtrWrapper`
+and `FilterOverrides`, and none of them reaches the reader.
 
 A sheet is a `DBViewDrafting` record with an `m_sheetNumber`: its number, name,
 date, drawn-by, checked-by, designed-by, approved-by and issue-date fields,
@@ -154,8 +172,18 @@ cargo run --profile ci -p rvt-probes --example probe_1117_views -- project.rvt
 - The synthetic `corpus/tier1/` files are writer-generated and hold no native
   partition records, so `read` returns their stream error rather than an empty
   catalog. A test uses the office model under `RVT_NORDIC_LCA_DIR` instead.
-- Not read: view graphics and visibility overrides (#1973), per-view filters,
-  the view title's printed position, how far a view's annotation reaches, the
-  uncropped view's extent, sheet size, and anything that needs Revit to
-  print. The browser viewer, Python bindings and MCP server do not expose the
-  catalog yet.
+- Not read: the rest of a view's own display settings — lighting
+  (`m_lighting`), shadows (`m_shadows.m_castShadows`), silhouettes
+  (`m_enableSilhouettes`), smooth edges (`m_smoothEdges`), surface patterns
+  (`m_bShowSurfacePatterns`), transparency (`m_transparency`), the edge and
+  hidden-line flags (`m_edges`, `m_showHiddenLinesVal`, `m_hlr`), the hidden
+  elements (`HiddenElementsViewSettings.m_hiddenElements`), the excluded
+  categories (`IckyExcludedCategoriesSetPtrWrapper.m_categoryIds`) and the
+  filters (`FilterOverrides.m_oaSettings`). They are all in the file and can be
+  read; what is missing is the transport — the scene layer and the wasm build
+  don't carry them to the viewer. Per-view filters and view graphics remain
+  the open upstream work (#1973).
+- Also not read: the view title's printed position, how far a view's
+  annotation reaches, the uncropped view's extent, sheet size, and anything
+  that needs Revit to print. The browser viewer, Python bindings and MCP
+  server do not expose the catalog yet.

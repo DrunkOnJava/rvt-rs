@@ -106,9 +106,11 @@ pub struct View {
     pub is_template: Option<bool>,
     /// A sheet's `m_sheetNumber`.
     pub sheet_number: Option<String>,
-    /// `ViewDisplayMgr.m_model.m_surfaces`: the visual style. On the views
-    /// read, it's the Revit API's `DisplayStyle` number (2 hidden line,
-    /// 4 shaded, 7 consistent colors, 8 realistic).
+    /// `ViewDisplayMgr.m_model.m_surfaces`: the visual style. It's the Revit
+    /// API's `DisplayStyle` number: 0 undefined, 1 wireframe, 2 hidden line,
+    /// 3 shading, 4 shading with edges, 5 rendering, 6 realistic, 7 flat
+    /// colors, 8 realistic with edges, 9 textures. The views read hold 1, 2,
+    /// 4, 7 and 8.
     pub display_style: Option<i64>,
 }
 
