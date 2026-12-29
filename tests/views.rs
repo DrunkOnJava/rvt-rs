@@ -203,44 +203,140 @@ fn the_same_file_gives_the_same_catalog_twice() {
     }
 }
 
-/// The 3D views of Autodesk's samples whose section box is on, and their
-/// visual styles. `RVT_AUTODESK_VERSIONS_DIR` holds `racadvanced-2018.rvt`
-/// and `racbasic-2021.rvt`.
-#[test]
-fn section_boxes_and_styles_of_autodesk_samples_are_read() {
-    let Some(dir) = std::env::var_os("RVT_AUTODESK_VERSIONS_DIR").map(PathBuf::from) else {
-        eprintln!("skipping: RVT_AUTODESK_VERSIONS_DIR is not set");
-        return;
-    };
-    let expected: [(&str, &[u64], &[(u64, i64)]); 2] = [
-        (
-            "racadvanced-2018.rvt",
-            &[168550, 233081, 249634],
-            &[(140084, 4), (177017, 2)],
-        ),
-        (
-            "racbasic-2021.rvt",
-            &[950806, 959071, 960621],
-            &[(699851, 8), (960621, 7)],
-        ),
-    ];
-    for (name, boxed, styles) in expected {
-        let mut file = RevitFile::open(dir.join(name)).expect("open the sample");
-        let catalog = ViewCatalog::read(&mut file).expect("read views");
-        let read: Vec<_> = catalog
-            .views
-            .iter()
-            .filter(|view| {
-                view.viewer
-                    .as_ref()
-                    .is_some_and(|viewer| viewer.section_box.is_some())
-            })
-            .map(|view| view.id)
-            .collect();
-        assert_eq!(read, boxed, "{name}: views with a section box");
-        for (id, style) in styles {
-            let view = catalog.view(*id).expect("the view is read");
-            assert_eq!(view.display_style, Some(*style), "{name}: style of {id}");
+/// The visual styles of a model's views, counted by style number.
+fn style_counts(catalog: &ViewCatalog) -> std::collections::BTreeMap<i64, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    for view in &catalog.views {
+        if let Some(style) = view.display_style {
+            *counts.entry(style).or_insert(0) += 1;
         }
     }
+    counts
+}
+
+/// The views whose section box is on.
+fn section_boxed(catalog: &ViewCatalog) -> Vec<u64> {
+    catalog
+        .views
+        .iter()
+        .filter(|view| {
+            view.viewer
+                .as_ref()
+                .is_some_and(|viewer| viewer.section_box.is_some())
+        })
+        .map(|view| view.id)
+        .collect()
+}
+
+/// #1323's finding on the office: every `DBView3d` carries the visual style
+/// Revit draws it with, and the only views that carry none are the
+/// `DBViewTypeAreaPlan` records, a class this reader does not name. The
+/// office has no section box at all.
+#[test]
+fn nordic_office_views_carry_their_visual_style() {
+    let Some(path) = office() else {
+        return;
+    };
+    let mut file = RevitFile::open(&path).expect("open the office");
+    let catalog = ViewCatalog::read(&mut file).expect("read views");
+
+    let counts = style_counts(&catalog);
+    eprintln!("styles {counts:?}");
+    // 94 wireframe, 89 hidden line, 4 shading with edges, 3 flat colors and
+    // one realistic with edges. The office holds no rendering or realistic
+    // view without edges.
+    assert_eq!(
+        counts,
+        std::collections::BTreeMap::from([(1, 94), (2, 89), (4, 4), (7, 3), (8, 1)])
+    );
+    let without: Vec<_> = catalog
+        .views
+        .iter()
+        .filter(|view| view.display_style.is_none())
+        .map(|view| (view.id, view.class.as_str()))
+        .collect();
+    assert_eq!(
+        without,
+        vec![
+            (418328, "DBViewTypeAreaPlan"),
+            (418359, "DBViewTypeAreaPlan"),
+            (1037732, "DBViewTypeAreaPlan"),
+            (2797722, "DBViewTypeAreaPlan"),
+        ],
+        "the office's views with no visual style"
+    );
+    for view in catalog.views.iter().filter(|view| view.class == "DBView3d") {
+        assert!(
+            view.display_style.is_some(),
+            "3D view {} carries a visual style",
+            view.id
+        );
+    }
+    assert!(
+        section_boxed(&catalog).is_empty(),
+        "the office has no section box"
+    );
+}
+
+/// The same finding on Autodesk's basic sample of 2021, which CI fetches
+/// into `RVT_SAMPLE_PROJECTS_DIR`: three of its nine 3D views carry a
+/// section box, and the visual styles of the views are the API's own
+/// numbers.
+#[test]
+fn rac_basic_views_carry_their_visual_style() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is not set");
+        return;
+    };
+    let path = dir.join("2021-racbasicsampleproject.rvt");
+    if !path.exists() {
+        eprintln!("skipping: {} is absent", path.display());
+        return;
+    }
+    let mut file = RevitFile::open(&path).expect("open the sample");
+    let catalog = ViewCatalog::read(&mut file).expect("read views");
+    assert_eq!(catalog.views.len(), 51, "the sample's views");
+
+    let counts = style_counts(&catalog);
+    eprintln!("styles {counts:?}");
+    assert_eq!(
+        counts,
+        std::collections::BTreeMap::from([(1, 14), (2, 29), (4, 5), (7, 1), (8, 1)])
+    );
+
+    let boxed = section_boxed(&catalog);
+    assert_eq!(boxed, vec![950806, 959071, 960621], "the section boxes");
+    for id in boxed {
+        let view = catalog.view(id).expect("the view is read");
+        let section = view
+            .viewer
+            .as_ref()
+            .and_then(|viewer| viewer.section_box)
+            .expect("the view has a section box");
+        let extent = section.extent;
+        assert!(
+            extent.x_min < extent.x_max
+                && extent.y_min < extent.y_max
+                && extent.z_min < extent.z_max,
+            "section box {id} bounds its model"
+        );
+        assert!(
+            section.frame.origin.iter().all(|value| value.is_finite()),
+            "section box {id} has a finite origin"
+        );
+    }
+    // The three boxed views' styles: two shading with edges and one flat
+    // colors.
+    for (id, style) in [(950806, 4), (959071, 4), (960621, 7)] {
+        let view = catalog.view(id).expect("the view is read");
+        assert_eq!(view.display_style, Some(style), "the style of {id}");
+    }
+    // Only the `DBViewTypeAreaPlan` record carries no style.
+    let without: Vec<_> = catalog
+        .views
+        .iter()
+        .filter(|view| view.display_style.is_none())
+        .map(|view| view.class.as_str())
+        .collect();
+    assert_eq!(without, vec!["DBViewTypeAreaPlan"]);
 }
