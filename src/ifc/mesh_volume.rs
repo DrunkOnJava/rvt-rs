@@ -10,9 +10,11 @@
 //! a polyhedron is its solid's, where a tessellated curved face is not.
 
 use super::entities::BrepTriangle;
+use crate::cores;
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Points this close, feet, are one vertex.
 const WELD_FEET: f64 = 1e-6;
@@ -234,7 +236,7 @@ fn solid_behind_each_face(vertices: &[[f64; 3]], triangles: &[BrepTriangle], out
         return false;
     };
     let length = |v: [f64; 3]| dot(v, v).sqrt();
-    corners.iter().all(|&[a, b, c]| {
+    let solid_behind = |&[a, b, c]: &[[f64; 3]; 3]| {
         let normal = cross(sub(b, a), sub(c, a));
         let twice_area = length(normal);
         let longest = length(sub(b, a))
@@ -248,17 +250,82 @@ fn solid_behind_each_face(vertices: &[[f64; 3]], triangles: &[BrepTriangle], out
         let behind = outward * BEHIND_FEET.min(inside / 10.0) / twice_area;
         let point: [f64; 3] =
             std::array::from_fn(|k| (a[k] + b[k] + c[k]) / 3.0 - behind * normal[k]);
-        let half_angles: f64 = corners
-            .iter()
-            .map(|corners| {
-                let [a, b, c] = corners.map(|corner| sub(corner, point));
-                let (la, lb, lc) = (length(a), length(b), length(c));
-                let below = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb;
-                dot(a, cross(b, c)).atan2(below)
-            })
-            .sum();
-        (outward * half_angles / (2.0 * std::f64::consts::PI)).round() >= 1.0
-    })
+        let mut half_angles = AngleSum::new();
+        for corners in &corners {
+            let [a, b, c] = corners.map(|corner| sub(corner, point));
+            let (la, lb, lc) = (length(a), length(b), length(c));
+            let below = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb;
+            half_angles.add(dot(a, cross(b, c)), below);
+        }
+        (outward * half_angles.total() / (2.0 * std::f64::consts::PI)).round() >= 1.0
+    };
+    let cores = if corners.len() < SPREAD_FACES {
+        1
+    } else {
+        cores::count()
+    };
+    // Once one face has no solid behind it, the others needn't be looked behind.
+    let missing = AtomicBool::new(false);
+    cores::map(
+        &corners,
+        cores,
+        || (),
+        |(), face| {
+            if !missing.load(Ordering::Relaxed) && !solid_behind(face) {
+                missing.store(true, Ordering::Relaxed);
+            }
+        },
+    );
+    !missing.into_inner()
+}
+
+/// The fewest triangles whose faces are looked behind on every core: fewer are
+/// done sooner than threads are started for them.
+const SPREAD_FACES: usize = 200;
+
+/// A sum of angles, each given as `atan2` takes it. The angles are added by
+/// multiplying complex numbers, and the whole turns are counted, so that `atan2`
+/// is taken once and not for each.
+struct AngleSum {
+    /// The sum but for its whole turns, as a point in its direction.
+    x: f64,
+    y: f64,
+    turns: f64,
+    /// The half turns, which have no side to count a whole turn by.
+    halves: f64,
+}
+
+impl AngleSum {
+    fn new() -> Self {
+        Self {
+            x: 1.0,
+            y: 0.0,
+            turns: 0.0,
+            halves: 0.0,
+        }
+    }
+
+    /// Add `y.atan2(x)`.
+    fn add(&mut self, y: f64, x: f64) {
+        if y == 0.0 {
+            self.halves += y.atan2(x);
+            return;
+        }
+        let (next_x, next_y) = (self.x * x - self.y * y, self.x * y + self.y * x);
+        // Two angles of one side that add up to the other side have gone past the half turn.
+        if self.y >= 0.0 && y > 0.0 && next_y < 0.0 {
+            self.turns += 1.0;
+        } else if self.y < 0.0 && y < 0.0 && next_y >= 0.0 {
+            self.turns -= 1.0;
+        }
+        let size = next_x.abs() + next_y.abs();
+        self.x = next_x / size;
+        self.y = next_y / size;
+    }
+
+    fn total(&self) -> f64 {
+        self.turns * 2.0 * std::f64::consts::PI + self.y.atan2(self.x) + self.halves
+    }
 }
 
 /// The most open edges [`bounded_open_mesh_volume`] traces.
