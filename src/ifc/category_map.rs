@@ -1651,7 +1651,9 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// counts a sketched run as a flight only where its path is one segment, so a
 /// stair all of whose runs are sketched on paths of several segments falls
 /// through to `NOTDEFINED`, whatever its landings, and `StairsExporter` hands
-/// that to the same `IFCExportInfoPair` step. The path is the run's
+/// that to the same `IFCExportInfoPair` step. A stair of straight runs alone
+/// falls through too where its landings do not fit their number
+/// (`native_stairs::straight_runs_unnamed`, RE-217 §17). The path is the run's
 /// `StairsSketchedRunCell.m_oPathSegments`, the centre line of the run's body:
 /// on the BIM4LCA timber office's two such runs it sits half the run's width
 /// inside three sides of Revit's own flight body, whose stairs Revit 24.0.5

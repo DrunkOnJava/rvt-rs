@@ -75,8 +75,8 @@ pub struct TypedProductionAppend {
     /// The ElementIds of the stair runs whose native graph holds a sketched
     /// run cell (`STAIR_RUN_SKETCHED_FIELD`, #2110).
     pub sketched_runs: std::collections::BTreeSet<u32>,
-    /// The ElementIds of the stairs with no run revit-ifc counts as a flight,
-    /// whose type no export parameter sets (`STAIR_WITHOUT_FLIGHTS_FIELD`,
+    /// The ElementIds of the stairs revit-ifc leaves `NOTDEFINED` by their
+    /// runs and landings, whose type no export parameter sets (`STAIR_WITHOUT_FLIGHTS_FIELD`,
     /// #2110).
     pub stairs_without_flights: std::collections::BTreeSet<u32>,
     /// The standard property sets Revit's export gives each type object, by

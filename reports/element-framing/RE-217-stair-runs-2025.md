@@ -286,3 +286,29 @@ gh workflow run measure.yml --ref main -f ref=480d75ce9ea0a0c724d2b26ddbbeb0fc39
   -f models="nordic-* r2025-* core-interior einhoven re1-*" \
   -f probe=probe_2110_run_types -f probe_scorer=stair_runs_vs_ifc -f scorers=none
 ```
+
+## 17. Addendum (2026-12-30): straight runs whose landings do not fit, on Revit 2027 saves (#2110)
+
+**Status: positive on Revit 2024 for which stairs, unmeasured on Revit 2027.** For a stair of straight runs and no other, revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) names one run whatever its landings, and two, three or four runs only with one landing fewer than runs. Any other number of landings, and any stair of more than four runs, stays `NOTDEFINED` whichever way the runs climb. The exporter then writes it `USERDEFINED` from 27.3, as in §16. rvt-rs now does so on a Revit 2027 save, for a stair type all of whose stairs are left unnamed by this rule or §16's.
+
+The rule counts landings, so §15's caution applies: a landing that is not decoded reads as none. It is taken only where
+
+- the runs whose records name the stair (`m_stairsId`) are its run parts, each with one `StairsStraightRunCell` and treads that all give `m_runType` 0;
+- the landings whose records name it are its landing parts;
+- every run and landing record of the file is decoded and names a stair, and every partition is read.
+
+Two to four runs with the fitting number of landings, which the exporter names or not by the runs' directions, are left as they were.
+
+**Measured** with `probe_2110_run_types`, whose `stair-type` lines give each stair's runs, landings and whether the rule takes it, by Tag against Revit 24.0.5's own exports of five BIM4LCA files (the timber housing and the concrete office, as built and at permit, and the terrain housing in concrete at permit):
+
+| Revit's type | runs | landings | stairs | rule takes |
+|---|---|---:|---:|---:|
+| `NOTDEFINED` | two straight | 0 | 6 | 6 |
+| `HALF_TURN_STAIR` | two straight | 1 | 4 | 0 |
+| `DOUBLE_RETURN_STAIR` | three straight | 2 | 20 | 0 |
+| `STRAIGHT_RUN_STAIR` | one straight | 0 or 1 | 11 | 0 |
+| `SPIRAL_STAIR` | one spiral | 1 | 2 | 0 |
+
+The six are three stairs of the timber housing, on both its files. Every stair with a run is there. On Autodesk's `rac_basic` and `rac_advanced` 2027 saves the rule takes no stair.
+
+**Not covered.** No Revit 2027 file read here holds such a stair, so no output changes on them, and the `USERDEFINED` rests on §14's exporter step. On #2046's reporter's 2027 model, the counts posted there leave four stairs of two straight runs that Revit writes `USERDEFINED`; their landings are not read, so whether this rule reaches them is not known.

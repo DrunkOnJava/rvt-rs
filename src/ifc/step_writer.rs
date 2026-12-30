@@ -758,8 +758,8 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         } => tag.parse::<u32>().ok(),
         _ => None,
     };
-    // #2110: the same for a stair type every stair of which has no run
-    // revit-ifc counts as a flight (`IfcModel::stairs_without_flights`).
+    // #2110: the same for a stair type every stair of which revit-ifc leaves
+    // unnamed (`IfcModel::stairs_without_flights`).
     for group in &mut groups {
         let typed = if group.entity.eq_ignore_ascii_case("IFCSTAIRTYPE") {
             &model.stairs_without_flights

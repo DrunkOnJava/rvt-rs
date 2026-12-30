@@ -925,8 +925,8 @@ pub(super) fn attach_stair_run_shapes(
             _ => None,
         })
     };
-    // Each stair's runs, by id with their shapes, and its landing count.
-    type StairParts = (Vec<(u32, Option<crate::native_stairs::RunShape>)>, usize);
+    // Each stair's runs, by id with their shapes, and its landings.
+    type StairParts = (Vec<(u32, Option<crate::native_stairs::RunShape>)>, Vec<u64>);
     let mut parts: BTreeMap<u32, StairParts> = BTreeMap::new();
     for element in products.iter() {
         let (Some(stair), Some(id)) = (whole(element), element.id) else {
@@ -938,7 +938,7 @@ pub(super) fn attach_stair_run_shapes(
                 .or_default()
                 .0
                 .push((id, shapes.get(&u64::from(id)).copied())),
-            "StairsLanding" => parts.entry(stair).or_default().1 += 1,
+            "StairsLanding" => parts.entry(stair).or_default().1.push(u64::from(id)),
             _ => {}
         }
     }
@@ -968,7 +968,26 @@ pub(super) fn attach_stair_run_shapes(
                         .values()
                         .all(|segments| segments.is_some_and(|n| n >= 2))
             });
-        if without_flights {
+        // A stair whose runs are all straight, in a number that its landings
+        // leave unnamed, is `NOTDEFINED` too. That counts the landings, so
+        // those whose records name the stair must be its landing parts, and
+        // no run or landing record of the file may be missing.
+        let straight_unnamed = !reads.parts_missing
+            && element.id.map(u64::from).is_some_and(|stair| {
+                let native_landings = reads.landings_of_stair.get(&stair);
+                reads.runs_of_stair.get(&stair).is_some_and(|native| {
+                    native
+                        .keys()
+                        .copied()
+                        .eq(runs.iter().map(|(id, _)| u64::from(*id)))
+                        && native.keys().all(|run| reads.straight.contains(run))
+                }) && runs.iter().all(|(_, shape)| {
+                    shape.is_some_and(|shape| shape.run_type == 0 && shape.direction.is_some())
+                }) && landings.iter().copied().collect::<BTreeSet<_>>()
+                    == native_landings.cloned().unwrap_or_default()
+                    && crate::native_stairs::straight_runs_unnamed(runs.len(), landings.len())
+            });
+        if without_flights || straight_unnamed {
             element.fields.push((
                 STAIR_WITHOUT_FLIGHTS_FIELD.into(),
                 InstanceField::Integer {
@@ -985,7 +1004,7 @@ pub(super) fn attach_stair_run_shapes(
         else {
             continue;
         };
-        if let Some(kind) = crate::native_stairs::stair_predefined_type(&shapes, *landings) {
+        if let Some(kind) = crate::native_stairs::stair_predefined_type(&shapes, landings.len()) {
             element
                 .fields
                 .push((STAIR_TYPE_FIELD.into(), InstanceField::String(kind.into())));

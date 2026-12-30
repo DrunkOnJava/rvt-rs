@@ -221,9 +221,10 @@ pub struct IfcModel {
     /// step only for a flight type all of whose flights are such runs.
     #[serde(default)]
     pub sketched_runs: std::collections::BTreeSet<u32>,
-    /// The ElementIds of the stairs with no run revit-ifc counts as a
-    /// flight, every run being sketched on a path of more than one segment
-    /// (#2110): the type writer takes the Revit 2027 `USERDEFINED` step for a
+    /// The ElementIds of the stairs revit-ifc leaves `NOTDEFINED`: those with
+    /// no run it counts as a flight, every run being sketched on a path of
+    /// more than one segment, and those of straight runs whose number the
+    /// landings do not fit (#2110): the type writer takes the Revit 2027 `USERDEFINED` step for a
     /// stair type only where every stair it types is one.
     #[serde(default)]
     pub stairs_without_flights: std::collections::BTreeSet<u32>,
