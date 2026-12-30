@@ -30,6 +30,22 @@ that is not active does not bound the view, and a section whose far clip is
 off has `z_max` inactive. Where the annotation crop is on, the view carries its
 four margins (`Viewer::annotation_crop`), in feet on the sheet.
 
+A view's sun is `View::sun`, from the `SunAndShadowSettings` whose
+`m_ownerDBViewId` names the view: a still time, a one-day or multi-day study
+with its active frame, or a direction with no date. A setting no view owns is
+a study of the project itself, and those are `ViewCatalog::sun_studies`: they
+carry the sunrise and sunset pairs. Times are the site's standard time, without
+daylight saving time: the four pairs of Snowdon Towers are centred on solar
+noon to within a minute of the model's own site, and on the three Autodesk
+samples that hold the Boston template's five pairs, four of them are centred to
+within 2.4 minutes. The fifth, for 21 March 2006, is an hour later, because the
+United States began daylight saving time on 12 March 2006. A stored pair is
+not always the file's own site: `rme_basic` holds the Boston pair, and the
+BIM4LCA office as-built holds pairs named for Leppävirta, 195 km north of
+Helsinki, that do not match its site. So a pair is to be held against the
+name and the site's own coordinates, which `rvt::RevitFile::site_location`
+gives.
+
 A sheet is a `DBViewDrafting` record with an `m_sheetNumber`: its number, name,
 date, drawn-by, checked-by, designed-by, approved-by and issue-date fields,
 whether it is scheduled, the ids of the viewports placed on it, the revisions
