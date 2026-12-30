@@ -7,7 +7,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::identifier_i64;
 use crate::native_parameters::ObjectGraph;
 use anyhow::bail;
@@ -91,7 +91,7 @@ pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectI
         ..Options::default()
     };
     let mut found = Vec::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some(CLASS) {
             found.push(record.graph.as_ref().and_then(texts));
         }

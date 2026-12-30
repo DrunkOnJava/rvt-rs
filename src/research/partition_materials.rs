@@ -36,7 +36,7 @@
 
 use crate::graph_value::Fv;
 use crate::le_bytes;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -145,7 +145,7 @@ pub fn material_records(rf: &mut RevitFile) -> std::sync::Arc<BTreeMap<u32, Mate
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    let read = extract_graphs(rf, &options, |record| {
+    let read = visit_graphs(rf, &options, |record| {
         let material = record.graph.as_ref().and_then(|graph| {
             graph
                 .objects
@@ -690,7 +690,7 @@ fn category_style_materials(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<i64, 
         ..Options::default()
     };
     let mut out: BTreeMap<i64, BTreeSet<u32>> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

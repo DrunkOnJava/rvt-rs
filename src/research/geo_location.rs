@@ -125,7 +125,7 @@ pub fn read(rf: &mut RevitFile) -> anyhow::Result<Option<ActiveSite>> {
     let mut active: Vec<Option<u64>> = Vec::new();
     let mut locations: BTreeMap<u64, Location> = BTreeMap::new();
     let mut sites: BTreeMap<u64, (Option<f64>, Option<f64>)> = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());

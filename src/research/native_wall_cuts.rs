@@ -173,7 +173,7 @@ fn read_wall_records(rf: &mut RevitFile, walls: &BTreeSet<u64>) -> anyhow::Resul
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -283,7 +283,7 @@ pub fn rect_opening_corners(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -439,7 +439,7 @@ pub fn wall_location_lines(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -603,7 +603,7 @@ pub fn instance_cut_boxes(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -631,7 +631,7 @@ pub fn instance_cut_boxes(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("FamilySymbol") {
             return Ok(());
         }

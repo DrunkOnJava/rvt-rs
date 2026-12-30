@@ -33,7 +33,7 @@ pub fn instance_parameter_materials(
         selected_ids: instances.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

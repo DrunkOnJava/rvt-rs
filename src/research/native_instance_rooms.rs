@@ -13,7 +13,7 @@
 use crate::RevitFile;
 use crate::element_record_plan_profiles::{PlanProfile, inside};
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, Record, visit_graphs};
 use crate::native_json::identifier_i64;
 use crate::native_saved_mesh::level_faces::{self, LevelFace};
 use crate::native_saved_scene::{GRAPH_VALUES, extract_at_detail, graphics_of};
@@ -82,7 +82,7 @@ pub fn stored_places(
             "m_superInstanceId",
         ])
     });
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = &record.graph else {
             return Ok(());
         };
@@ -125,8 +125,8 @@ pub fn datums_of_planes(
         return Ok(found);
     }
     let options = options(planes.clone(), |_| Some(&["m_id", "m_datumPlaneId"]));
-    extract_graphs(rf, &options, |record| {
-        let datum = object(&record, "OnDatumPlaneRef").and_then(|on| named(on, "m_datumPlaneId"));
+    visit_graphs(rf, &options, |record| {
+        let datum = object(record, "OnDatumPlaneRef").and_then(|on| named(on, "m_datumPlaneId"));
         let plane = u32::try_from(record.identity.element_id).ok();
         let datum = datum.and_then(|id| u32::try_from(id).ok());
         if let (Some(plane), Some(datum)) = (plane, datum) {
@@ -210,8 +210,8 @@ pub fn own_points(
             Some(&["m_id", "m_hasRoomCalculationPoint"])
         })
     };
-    extract_graphs(rf, &of_class, |record| {
-        let has = object(&record, "Family")
+    visit_graphs(rf, &of_class, |record| {
+        let has = object(record, "Family")
             .and_then(|family| family.get("m_hasRoomCalculationPoint")?.as_bool());
         if has == Some(true) {
             families.insert(record.identity.element_id);
@@ -224,8 +224,8 @@ pub fn own_points(
     let mut family_of: BTreeMap<u64, u64> = BTreeMap::new();
     let types = instances.values().copied().collect();
     let options_of_types = options(types, |_| Some(&["m_id", "m_familyId"]));
-    extract_graphs(rf, &options_of_types, |record| {
-        let family = object(&record, "FamilySymbol").and_then(|of| named(of, "m_familyId"));
+    visit_graphs(rf, &options_of_types, |record| {
+        let family = object(record, "FamilySymbol").and_then(|of| named(of, "m_familyId"));
         if let Some(family) = family.filter(|family| families.contains(family)) {
             family_of.insert(record.identity.element_id, family);
         }
@@ -245,12 +245,12 @@ pub fn own_points(
     let placed = options(with_one, |_| {
         Some(&["m_id", "m_flippedX", "m_flippedY", "m_Trf", "m_3x3", "m_or"])
     });
-    extract_graphs(rf, &placed, |record| {
+    visit_graphs(rf, &placed, |record| {
         let id = record.identity.element_id;
         let point = || {
             let [x, y, z] = *points.get(family_of.get(instances.get(&id)?)?)?;
-            let instance = object(&record, "FamilyInstance")?;
-            let (rows, origin) = placement(object(&record, "InstanceInfo")?.get("m_Trf")?)?;
+            let instance = object(record, "FamilyInstance")?;
+            let (rows, origin) = placement(object(record, "InstanceInfo")?.get("m_Trf")?)?;
             // A flipped instance is drawn by a mirrored symbol, which the point isn't.
             let flip = |name: &str| {
                 Some(if instance.get(name)?.as_bool()? {

@@ -13,7 +13,7 @@
 
 use crate::RevitFile;
 use crate::cores;
-use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, Record, visit_graphs};
 use crate::native_graphics_traversal::{
     NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC, select_solids,
 };
@@ -219,7 +219,7 @@ pub fn family_instances(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("FamilyInstance") {
             found.insert(record.identity.element_id);
         }
@@ -263,13 +263,13 @@ pub fn structural_materials(
     if instances.is_empty() {
         return Ok(found);
     }
-    extract_graphs(rf, &options(instances.clone()), |record| {
+    visit_graphs(rf, &options(instances.clone()), |record| {
         let id = record.identity.element_id;
-        let master = objects(&record)
+        let master = objects(record)
             .next()
             .and_then(|root| identifier_i64(root.fields.get("m_masterSymbolId")?))
             .and_then(|id| u64::try_from(id).ok());
-        if let Some(material) = material(&record) {
+        if let Some(material) = material(record) {
             found.insert(id, material);
         } else if let Some(master) = master.filter(|id| *id > 0) {
             of_type.entry(master).or_default().push(id);
@@ -279,8 +279,8 @@ pub fn structural_materials(
     if of_type.is_empty() {
         return Ok(found);
     }
-    extract_graphs(rf, &options(of_type.keys().copied().collect()), |record| {
-        if let Some(material) = material(&record) {
+    visit_graphs(rf, &options(of_type.keys().copied().collect()), |record| {
+        if let Some(material) = material(record) {
             let of = of_type.remove(&record.identity.element_id);
             found.extend(of.into_iter().flatten().map(|id| (id, material)));
         }
@@ -302,8 +302,8 @@ pub fn a_system_has_a_material(rf: &mut RevitFile) -> anyhow::Result<bool> {
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
-        found |= objects(&record)
+    visit_graphs(rf, &options, |record| {
+        found |= objects(record)
             .filter(|object| object.class_name == "GMaterialOverrider")
             .filter_map(|object| identifier_i64(object.fields.get("m_materialId")?))
             .any(|id| id > 0);
@@ -379,7 +379,7 @@ pub fn solid_materials(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());

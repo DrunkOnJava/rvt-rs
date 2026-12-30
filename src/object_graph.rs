@@ -329,29 +329,36 @@ pub(crate) fn extract_partition_string_records(rf: &mut RevitFile) -> Result<Vec
     // is scanned where it lies, after the records that begin in the separator
     // before it, with its records' offsets moved to where they lie in the
     // joined bytes, and the partition is not copied to be read (#1075).
-    let mut records = Vec::new();
+    let mut chunks: Vec<(usize, &[u8])> = Vec::new();
     let mut chunk_start = 0usize;
-    for (index, chunk) in inflated.chunks().enumerate() {
-        let mut from = 0usize;
-        if index > 0 {
+    for chunk in inflated.chunks() {
+        if !chunks.is_empty() {
             chunk_start += STRING_CHUNK_SEPARATOR.len();
-            if let Some((mut record, end)) = record_in_separator(chunk) {
+        }
+        chunks.push((chunk_start, chunk));
+        chunk_start += chunk.len();
+    }
+    let of_chunk =
+        |&(chunk_start, chunk): &(usize, &[u8])| {
+            let mut records = Vec::new();
+            let mut from = 0usize;
+            let in_separator = (chunk_start > 0).then(|| record_in_separator(chunk));
+            if let Some((mut record, end)) = in_separator.flatten() {
                 record.offset += chunk_start - STRING_CHUNK_SEPARATOR.len();
                 records.push(record);
                 from = end - STRING_CHUNK_SEPARATOR.len();
             }
-        }
-        records.extend(
-            extract_string_records_from(chunk, from)
-                .into_iter()
-                .map(|mut record| {
+            records.extend(extract_string_records_from(chunk, from).into_iter().map(
+                |mut record| {
                     record.offset += chunk_start;
                     record
-                }),
-        );
-        chunk_start += chunk.len();
-    }
-    Ok(records)
+                },
+            ));
+            records
+        };
+    let cores = crate::cores::count();
+    let made = crate::cores::map(&chunks, cores, || (), |(), chunk| of_chunk(chunk));
+    Ok(made.into_iter().flatten().collect())
 }
 
 /// What the string scan puts between a partition's chunks.

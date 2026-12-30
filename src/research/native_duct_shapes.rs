@@ -67,7 +67,7 @@ pub fn duct_type_shapes(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("AbsDuctType") {
             return Ok(());
         }

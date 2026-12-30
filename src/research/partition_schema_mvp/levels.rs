@@ -263,7 +263,7 @@ pub(super) fn attach_levels_32(
         releases: native_document::NATIVE_RELEASES,
         ..Options::default()
     };
-    if native_document::extract_graphs(rf, &base_options, |record| {
+    if native_document::visit_graphs(rf, &base_options, |record| {
         if let (Some(base), Ok(id)) = (&record.base, u32::try_from(record.identity.element_id)) {
             agree_levels(&mut bases, id, base.associated_level_id);
         }
@@ -303,7 +303,7 @@ pub(super) fn attach_levels_32(
             releases: native_document::NATIVE_RELEASES,
             ..Options::default()
         };
-        let read = native_document::extract_graphs(rf, &graph_options, |record| {
+        let read = native_document::visit_graphs(rf, &graph_options, |record| {
             let (Some(graph), Ok(id)) = (
                 record.graph.as_ref(),
                 u32::try_from(record.identity.element_id),

@@ -13,7 +13,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::{identifier_i64, identifier_u64};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -70,7 +70,7 @@ fn material(root: &Fv, name: &str) -> Option<Option<u32>> {
 impl Types {
     fn read(rf: &mut RevitFile, types: BTreeSet<u64>) -> anyhow::Result<Self> {
         let mut read = Self::default();
-        extract_graphs(rf, &options(types), |record| {
+        visit_graphs(rf, &options(types), |record| {
             let Some(root) = record
                 .graph
                 .as_ref()
@@ -151,7 +151,7 @@ pub fn stair_part_materials(
         }
     }
     if !joined.is_empty() {
-        extract_graphs(rf, &options(joined.keys().copied().collect()), |record| {
+        visit_graphs(rf, &options(joined.keys().copied().collect()), |record| {
             let id = record.identity.element_id;
             let runs = record
                 .graph

@@ -232,7 +232,7 @@ pub fn linked_models(rf: &mut RevitFile) -> anyhow::Result<Vec<LinkedModel>> {
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    let summary = native_document::extract_graphs(rf, &options, |record| {
+    let summary = native_document::visit_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         let class = record.class_name.as_deref().unwrap_or("unknown");
         let Some(graph) = record.graph.as_ref() else {

@@ -127,9 +127,35 @@ pub(crate) fn runs_each<T: Send>(
     })
 }
 
+/// Fewer items than this are looked at sooner than threads are started for them.
+const SPREAD_ITEMS: usize = 1 << 12;
+
+/// What `keep` makes of each of `items`, in their order. For many items that each take little.
+pub(crate) fn sift<T: Sync, R: Send>(items: &[T], keep: impl Fn(&T) -> Option<R> + Sync) -> Vec<R> {
+    let cores = if items.len() < SPREAD_ITEMS {
+        1
+    } else {
+        count()
+    };
+    if cores < 2 {
+        return items.iter().filter_map(keep).collect();
+    }
+    let parts: Vec<&[T]> = items.chunks(items.len().div_ceil(cores * 8)).collect();
+    let made = map(
+        &parts,
+        cores,
+        || (),
+        |(), part| part.iter().filter_map(&keep).collect::<Vec<R>>(),
+    );
+    made.into_iter().flatten().collect()
+}
+
 /// What `search` gives for each of the parts of `0..len`, from where to where, one after the
 /// other. The threads each take some of them.
-fn in_parts<T: Send>(len: usize, search: impl Fn(usize, usize) -> Vec<T> + Sync) -> Vec<T> {
+pub(crate) fn in_parts<T: Send>(
+    len: usize,
+    search: impl Fn(usize, usize) -> Vec<T> + Sync,
+) -> Vec<T> {
     let cores = if len < SPREAD_BYTES { 1 } else { count() };
     if cores < 2 {
         return search(0, len);

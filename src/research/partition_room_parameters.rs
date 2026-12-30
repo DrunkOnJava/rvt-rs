@@ -170,32 +170,32 @@ pub fn find_room_parameters(
     buf: &[u8],
     rooms: &BTreeSet<u32>,
 ) -> Vec<RoomParameters> {
-    let mut out = Vec::new();
     let (Some(&low), Some(&high)) = (rooms.first(), rooms.last()) else {
-        return out;
+        return Vec::new();
     };
     if buf.len() < 8 {
-        return out;
+        return Vec::new();
     }
     // Most offsets hold no room id; the range test settles them before
     // the set lookup.
     let (low, high) = (u64::from(low), u64::from(high));
-    for owner_at in 0..=(buf.len() - 8) {
-        let Some(raw) = le_bytes::u64_at(buf, owner_at) else {
-            continue;
-        };
-        if raw == 0 || raw < low || raw > high {
-            continue;
+    crate::cores::in_parts(buf.len() - 7, |from, until| {
+        let mut out = Vec::new();
+        for owner_at in from..until {
+            let Some(raw) = le_bytes::u64_at(buf, owner_at) else {
+                continue;
+            };
+            if raw == 0 || raw < low || raw > high {
+                continue;
+            }
+            let element_id = raw as u32;
+            if !rooms.contains(&element_id) {
+                continue;
+            }
+            out.extend(decode_at(stream, buf, owner_at, element_id));
         }
-        let element_id = raw as u32;
-        if !rooms.contains(&element_id) {
-            continue;
-        }
-        if let Some(block) = decode_at(stream, buf, owner_at, element_id) {
-            out.push(block);
-        }
-    }
-    out
+        out
+    })
 }
 
 /// Scan every `Partitions/*` stream for the parameter block of each
@@ -344,9 +344,7 @@ pub fn data_objects(buf: &[u8]) -> Vec<(usize, DataObject)> {
     // its size, so the pass is linear and finds the objects a full Adler-32
     // of each payload finds.
     let sums = RangeAdler::new(buf);
-    let mut out = Vec::new();
-    let mut p = 0;
-    while p + DATA_OBJECT_HEADER <= buf.len() {
+    let object_at = |p: usize| {
         let size = u32_at(p + 12) as usize;
         // On a 32-bit target a size read from arbitrary bytes can carry the
         // end past `usize::MAX` (#836); such an object cannot be in `buf`.
@@ -360,17 +358,51 @@ pub fn data_objects(buf: &[u8]) -> Vec<(usize, DataObject)> {
                 // 4 bytes, which lie together.
                 && sums.adler32(p + 16, end - 4) == u32_at(p + 8)
         });
-        match object {
-            Some(end) => {
-                let object = DataObject {
-                    element_id: u32_at(p),
-                    class: u32_at(p + 16),
-                    end,
-                };
-                out.push((p, object));
-                p = end;
+        object.map(|end| DataObject {
+            element_id: u32_at(p),
+            class: u32_at(p + 16),
+            end,
+        })
+    };
+    let starts = (buf.len() + 1).saturating_sub(DATA_OBJECT_HEADER);
+    // Each part of the stream passes over what lies in the objects that begin in it. One that
+    // begins in an object of the part before is left out below, and with it can go the ones it
+    // hid, so the search goes on from where that object ends.
+    let mut found = crate::cores::in_parts(starts, |from, until| {
+        let mut found = Vec::new();
+        let mut p = from;
+        while p < until {
+            match object_at(p) {
+                Some(object) => {
+                    found.push((p, object));
+                    p = object.end;
+                }
+                None => p += 1,
             }
-            None => p += 1,
+        }
+        found
+    })
+    .into_iter()
+    .peekable();
+    let mut out: Vec<(usize, DataObject)> = Vec::new();
+    let mut end = 0;
+    while let Some((start, object)) = found.next() {
+        if start >= end {
+            end = object.end;
+            out.push((start, object));
+            continue;
+        }
+        // Search again where this one hid others: up to the next that was found.
+        let until = found.peek().map_or(starts, |(next, _)| *next);
+        let hidden = object.end.min(until);
+        while end < hidden {
+            match object_at(end) {
+                Some(object) => {
+                    out.push((end, object));
+                    end = object.end;
+                }
+                None => end += 1,
+            }
         }
     }
     out
@@ -400,8 +432,9 @@ impl<'a> RangeAdler<'a> {
         let mut marks = Vec::with_capacity(buf.len() / ADLER_BLOCK + 2);
         let (mut sum, mut weighted) = (0u64, 0u64);
         marks.push((0, 0));
-        for (block, bytes) in buf.chunks(ADLER_BLOCK).enumerate() {
-            let (block_sum, block_weighted) = block_sums(bytes);
+        let blocks: Vec<&[u8]> = buf.chunks(ADLER_BLOCK).collect();
+        let sums = crate::cores::sift(&blocks, |bytes| Some(block_sums(bytes)));
+        for (block, (block_sum, block_weighted)) in sums.into_iter().enumerate() {
             let base = (block * ADLER_BLOCK) as u64 % ADLER_MOD;
             sum = (sum + block_sum) % ADLER_MOD;
             weighted = (weighted + base * block_sum + block_weighted) % ADLER_MOD;
@@ -530,18 +563,15 @@ pub fn scan_text_parameter(
         };
         let partition = partition_number(&stream);
         let buf = inflated.bytes();
-        for hit in memchr::memmem::find_iter(buf, &tag) {
+        let entries = crate::cores::sift(&crate::cores::places(buf, &tag), |&hit| {
             let value = match le_bytes::u32_at(buf, hit + tag.len()) {
                 Some(0) => String::new(),
-                _ => match utf16_entry(buf, hit + tag.len(), 256) {
-                    Some(value) => value,
-                    None => continue,
-                },
+                _ => utf16_entry(buf, hit + tag.len(), 256)?,
             };
-            let Some(element) = data_object_owner(&objects, hit).filter(|id| elements.contains(id))
-            else {
-                continue;
-            };
+            let element = data_object_owner(&objects, hit).filter(|id| elements.contains(id))?;
+            Some((element, value))
+        });
+        for (element, value) in entries {
             found.offer(element, partition, value);
         }
     }
@@ -592,7 +622,7 @@ pub fn scan_integer_parameter(
         };
         let partition = partition_number(&stream);
         let buf = inflated.bytes();
-        for hit in memchr::memmem::find_iter(buf, &tag) {
+        for hit in crate::cores::places(buf, &tag) {
             let Some(value) = le_bytes::u32_at(buf, hit + tag.len()) else {
                 continue;
             };
@@ -722,17 +752,15 @@ pub fn scan_parameter_entries(
         };
         let partition = partition_number(&stream);
         let buf = inflated.bytes();
-        for (start, object) in objects.iter() {
-            if !elements.contains(&object.element_id) {
-                continue;
-            }
+        let wanted: Vec<&(usize, DataObject)> = objects
+            .iter()
+            .filter(|(_, object)| elements.contains(&object.element_id))
+            .collect();
+        let entries = crate::cores::sift(&wanted, |(start, object)| {
             let payload_start = start + DATA_OBJECT_HEADER;
-            let Some(payload) = buf.get(payload_start..object.end) else {
-                continue;
-            };
-            for ((finder, (_, kind)), latest) in
-                finders.iter().zip(parameters).zip(found.iter_mut())
-            {
+            let payload = buf.get(payload_start..object.end)?;
+            let mut entries = Vec::new();
+            for (which, (finder, (_, kind))) in finders.iter().zip(parameters).enumerate() {
                 for hit in finder.find_iter(payload) {
                     let at = payload_start + hit;
                     if data_object_owner(&objects, at) != Some(object.element_id) {
@@ -741,10 +769,15 @@ pub fn scan_parameter_entries(
                     if *kind == EntryKind::Real && hit < 8 {
                         continue;
                     }
-                    if let Some(value) = read_entry(buf, at, *kind) {
-                        latest.offer(object.element_id, partition, value);
-                    }
+                    let value = read_entry(buf, at, *kind);
+                    entries.extend(value.map(|value| (which, value)));
                 }
+            }
+            (!entries.is_empty()).then_some((object.element_id, entries))
+        });
+        for (element, entries) in entries {
+            for (which, value) in entries {
+                found[which].offer(element, partition, value);
             }
         }
     }
@@ -789,7 +822,7 @@ pub fn find_parameter_definitions(rf: &mut RevitFile, revit_version: u32) -> BTr
             continue;
         };
         let buf = inflated.bytes();
-        for hit in memchr::memmem::find_iter(buf, &needle) {
+        for hit in crate::cores::places(buf, &needle) {
             let Some(group) = hit.checked_sub(4).and_then(|at| utf16_entry(buf, at, 256)) else {
                 continue;
             };
@@ -893,18 +926,15 @@ pub fn scan_room_parameter_entries(
         };
         let partition = partition_number(&stream);
         let buf = inflated.bytes();
-        for hit in memchr::memmem::find_iter(buf, &[1u8, 0, 0, 0]) {
-            let Some(id) = layout.id_at(buf, hit + 4).filter(|id| match &room_bits {
+        // Four bytes of which no two can overlap, so every place is one.
+        let entries = crate::cores::find_each(buf, &[1u8, 0, 0, 0], |hit| {
+            let id = layout.id_at(buf, hit + 4).filter(|id| match &room_bits {
                 Some(bits) => bits.contains(*id),
                 None => rooms.contains(id),
-            }) else {
-                continue;
-            };
+            })?;
             let start = hit + 4 + id_len;
             let end = (start + ROOM_PARAMETER_ENTRY_WINDOW).min(buf.len());
-            let Some(window) = buf.get(start..end) else {
-                continue;
-            };
+            let window = buf.get(start..end)?;
             let pair = number_finder.find_iter(window).find_map(|at| {
                 let at = start + at;
                 let (number, after) = string_at(buf, at + number_tag.len(), 64)?;
@@ -912,9 +942,9 @@ pub fn scan_room_parameter_entries(
                 let (name, _) = string_at(buf, after + name_tag.len(), 256)?;
                 Some((number, name))
             });
-            let Some(pair) = pair else {
-                continue;
-            };
+            Some((id, pair?))
+        });
+        for (id, pair) in entries {
             found.offer(id, partition, pair);
         }
     }

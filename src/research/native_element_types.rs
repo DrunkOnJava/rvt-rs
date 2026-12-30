@@ -164,7 +164,7 @@ pub fn system_types_in(
     let mut types: BTreeMap<u64, Option<(u64, &'static str)>> = BTreeMap::new();
     type Named = (String, Option<&'static str>, &'static str);
     let mut names: BTreeMap<u64, Option<Named>> = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());

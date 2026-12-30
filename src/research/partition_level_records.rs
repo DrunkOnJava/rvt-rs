@@ -1206,7 +1206,7 @@ pub fn scan_partition_levels(
 /// whose records frame ([`crate::native_document::NATIVE_RELEASES`]); `None`
 /// where they cannot be read. Only the records' classes are read (RE-440).
 fn native_level_ids(rf: &mut RevitFile) -> Option<BTreeSet<u64>> {
-    use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+    use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
     let options = Options {
         selected_classes: BTreeSet::from(["Level".to_string()]),
         graph_classes: Some(BTreeSet::new()),
@@ -1214,7 +1214,7 @@ fn native_level_ids(rf: &mut RevitFile) -> Option<BTreeSet<u64>> {
         ..Options::default()
     };
     let mut ids = BTreeSet::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("Level") {
             ids.insert(record.identity.element_id);
         }
@@ -1237,7 +1237,7 @@ const NATIVE_LEVEL_FIELDS: &[&str] = &["m_id", "m_text", "m_isBuildingStory", "m
 /// of the one plane it draws, and `m_isBuildingStory`. False where a record is not
 /// read.
 fn native_levels_agree(rf: &mut RevitFile, levels: &[PartitionLevel]) -> bool {
-    use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+    use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
     let options = Options {
         selected_ids: levels
             .iter()
@@ -1248,7 +1248,7 @@ fn native_levels_agree(rf: &mut RevitFile, levels: &[PartitionLevel]) -> bool {
         ..Options::default()
     };
     let mut agree: BTreeSet<u32> = BTreeSet::new();
-    let read = extract_graphs(rf, &options, |record| {
+    let read = visit_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         let level = levels
             .iter()

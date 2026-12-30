@@ -122,7 +122,7 @@ pub fn read(rf: &mut RevitFile) -> Result<Option<ProjectUnits>> {
             None => {
                 count_read(1);
                 let mut found = Vec::new();
-                native_document::extract_graphs(rf, &options, |record| {
+                native_document::visit_graphs(rf, &options, |record| {
                     let Some(root) = record
                         .graph
                         .as_ref()

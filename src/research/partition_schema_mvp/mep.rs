@@ -1203,7 +1203,7 @@ pub(super) fn attach_native_pipes(
     };
     let mut pipes: BTreeMap<u64, Option<NativePipe>> = BTreeMap::new();
     let mut type_names: BTreeMap<u64, Option<String>> = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -1596,7 +1596,7 @@ pub(super) fn attach_native_ducts(
     };
     let mut ducts: BTreeMap<u64, Option<NativeDuct>> = BTreeMap::new();
     let mut types: BTreeMap<u64, Option<(String, Option<DuctShape>)>> = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -1953,7 +1953,7 @@ pub(super) fn attach_electrical_equipment_names(
             releases: NATIVE_RELEASES,
             ..Options::default()
         };
-        let read = native_document::extract_graphs(rf, &options, |record| {
+        let read = native_document::visit_graphs(rf, &options, |record| {
             let (id, Some(graph)) = (record.identity.element_id, record.graph.as_ref()) else {
                 return Ok(());
             };

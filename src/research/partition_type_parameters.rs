@@ -233,7 +233,7 @@ fn family_owners(rf: &mut RevitFile, owners: BTreeSet<u32>) -> BTreeSet<u32> {
         ..crate::native_document::Options::default()
     };
     let mut families = BTreeSet::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("Family") {
             if let Ok(id) = u32::try_from(record.identity.element_id) {
                 families.insert(id);
@@ -889,7 +889,7 @@ pub fn type_named_lengths_at(
             selected_ids: parameters,
             ..crate::native_document::Options::default()
         };
-        let read = crate::native_document::extract_graphs(rf, &options, |record| {
+        let read = crate::native_document::visit_graphs(rf, &options, |record| {
             let (Some("ParamElemFamily"), Some(graph)) =
                 (record.class_name.as_deref(), record.graph.as_ref())
             else {

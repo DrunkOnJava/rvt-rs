@@ -657,7 +657,7 @@ fn body_sizes(
     let mut opts = options.clone();
     opts.selected_ids = ids;
     opts.graph_classes = Some(BTreeSet::new());
-    native_document::extract_graphs(file, &opts, |record| {
+    native_document::visit_graphs(file, &opts, |record| {
         sizes.insert(record.identity.element_id, record.source.body_bytes);
         Ok(())
     })?;
@@ -742,7 +742,8 @@ fn mesh_buffer(
     for element in elements {
         visit(element)?;
     }
-    buffer.clear();
+    let bytes = buffer.values().map(|record| record.source.body_bytes).sum();
+    native_document::let_go(std::mem::take(buffer).into_values().collect(), bytes);
     Ok(())
 }
 /// [`extract_at_detail_with_control`] for a caller that takes each element as

@@ -1129,7 +1129,7 @@ pub(super) fn attach_slab_uncut(rf: &mut RevitFile, lists: &mut [&mut Vec<Decode
     let mut cut: BTreeMap<u64, bool> = BTreeMap::new();
     let mut shapes: BTreeMap<u64, SlabShape> = BTreeMap::new();
     let mut blind: BTreeSet<u64> = BTreeSet::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             blind.insert(record.identity.element_id);
             return Ok(());

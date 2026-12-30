@@ -17,7 +17,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::identifier_i64;
 use crate::native_parameters::ObjectGraph;
 use crate::native_saved_mesh::pointer;
@@ -280,7 +280,7 @@ pub fn material_appearances(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, 
         ..Options::default()
     };
     let mut named: BTreeMap<u64, u64> = BTreeMap::new();
-    let summary = extract_graphs(rf, &select("MaterialElem"), |record| {
+    let summary = visit_graphs(rf, &select("MaterialElem"), |record| {
         let objects = record.graph.iter().flat_map(|graph| &graph.objects);
         let asset = objects
             .filter(|object| object.class_name == "Material")
@@ -296,7 +296,7 @@ pub fn material_appearances(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, 
         summary.unread_partitions
     );
     let mut assets: BTreeMap<u64, Appearance> = BTreeMap::new();
-    extract_graphs(rf, &select("AppearanceAssetElem"), |record| {
+    visit_graphs(rf, &select("AppearanceAssetElem"), |record| {
         let element_id = record.identity.element_id;
         let appearance = record.graph.as_ref().and_then(|graph| {
             let at = graph

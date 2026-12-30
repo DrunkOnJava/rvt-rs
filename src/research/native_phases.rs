@@ -402,7 +402,7 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
     let mut phases: Vec<(u64, i64, i64)> = Vec::new();
     let mut rooms: BTreeMap<u64, Option<i64>> = BTreeMap::new();
     let mut bounded_by_link: BTreeSet<u64> = BTreeSet::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if let Some(base) = &record.base {
             if base.created_phase_id != -1 {
                 phases.push((

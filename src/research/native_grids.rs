@@ -192,7 +192,7 @@ pub fn grids(rf: &mut RevitFile) -> anyhow::Result<NativeGrids> {
         ..native_document::Options::default()
     };
     let mut read: BTreeMap<u64, Option<Shape>> = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("Grid") {
             let id = record.identity.element_id;
             let grid = record.graph.as_ref().and_then(|graph| shape(id, graph));

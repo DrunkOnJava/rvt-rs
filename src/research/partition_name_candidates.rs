@@ -6,7 +6,7 @@
 //! binding yet. Callers that need storey names should further filter with
 //! [`is_building_storey_name`] before attaching labels to elevations.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// Coarse buckets for partition display-name candidates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -32,8 +32,7 @@ pub fn is_display_name(s: &str) -> bool {
     {
         return false;
     }
-    let hexish: String = t.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if hexish.len() >= 32 {
+    if t.bytes().filter(u8::is_ascii_hexdigit).count() >= 32 {
         return false;
     }
     if !t.chars().any(|c| c.is_alphabetic()) {
@@ -99,7 +98,12 @@ where
     I: IntoIterator<Item = &'a str>,
 {
     let mut out = BTreeSet::new();
+    // A model holds the same strings many times over, and each is looked at once.
+    let mut seen = HashSet::new();
     for s in strings {
+        if !seen.insert(s) {
+            continue;
+        }
         if let Some(bucket) = classify_name(s) {
             out.insert((bucket, s.trim().to_string()));
         }

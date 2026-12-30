@@ -185,7 +185,7 @@ pub fn assemblies(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, NativeAsse
     let mut read: BTreeMap<u64, Option<(NativeAssembly, Option<u64>)>> = BTreeMap::new();
     let mut streams: BTreeMap<u64, String> = BTreeMap::new();
     let mut type_names: BTreeMap<u64, Option<String>> = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

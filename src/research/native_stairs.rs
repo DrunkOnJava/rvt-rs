@@ -48,7 +48,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph_value::Fv;
 
 use crate::RevitFile;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::{agree, finite_triple, identifier_u64};
 use crate::native_multistory_stairs as multistory;
 use crate::partition_stairs::{RunSketch, RunType};
@@ -137,7 +137,7 @@ pub fn native_run_base_cuts(
         ..Options::default()
     };
     let mut out = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("StairsRun") {
             return Ok(());
         }
@@ -309,7 +309,7 @@ pub fn native_run_reads(rf: &mut RevitFile, runs: &BTreeSet<u64>) -> anyhow::Res
         selected_classes: ["StairsRun".to_string()].into(),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("StairsRun") {
             return Ok(());
         }
@@ -486,7 +486,7 @@ fn run_graphs(rf: &mut RevitFile, runs: &BTreeMap<u64, u64>) -> anyhow::Result<R
     };
     let mut types: BTreeMap<u64, RunType> = BTreeMap::new();
     let mut found: BTreeMap<u64, (Fv, Vec<Fv>)> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -623,7 +623,7 @@ pub fn native_stair_counts(
         selected_ids: stairs.union(runs).copied().collect(),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(root)) = (
             record.class_name.as_deref(),
             record
@@ -880,7 +880,7 @@ pub fn native_landings_and_type_names(
     let mut tops: BTreeMap<u64, f64> = BTreeMap::new();
     let mut thicknesses: BTreeMap<u64, f64> = BTreeMap::new();
     let mut names: BTreeMap<u64, String> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -967,7 +967,7 @@ pub fn railing_type_heights(
         ..Options::default()
     };
     let mut out = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -1109,7 +1109,7 @@ pub fn railing_records(
         },
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         if record.class_name.as_deref() == Some("RampAttributes") {
             let material = record
@@ -1218,7 +1218,7 @@ pub fn railing_records(
         selected_classes: ["StairsRun".to_string()].into(),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -1410,7 +1410,7 @@ pub fn native_stair_types(
         selected_ids: type_ids.clone(),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some("StairsType"), Some(graph)) =
             (record.class_name.as_deref(), record.graph.as_ref())
         else {
@@ -1454,7 +1454,7 @@ pub fn stairs_with_a_notch(
     };
     let mut types: BTreeMap<u64, u64> = BTreeMap::new();
     let mut notched: BTreeSet<u64> = BTreeSet::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -1527,7 +1527,7 @@ pub fn stair_members(rf: &mut RevitFile, parts: &BTreeSet<u64>) -> anyhow::Resul
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -1566,7 +1566,7 @@ pub fn component_type_ids(rf: &mut RevitFile) -> anyhow::Result<[BTreeSet<u32>; 
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if let Ok(id) = u32::try_from(record.identity.element_id) {
             match record.class_name.as_deref() {
                 Some("StairsRunType") => ids[0].insert(id),
@@ -1623,7 +1623,7 @@ pub fn native_stair_parts(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(root)) = (
             record.class_name.as_deref(),
             record
@@ -1679,7 +1679,7 @@ pub fn native_stair_parts(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());
@@ -1927,7 +1927,7 @@ pub fn native_tread_landings(
     let mut tread_types: BTreeSet<u64> = BTreeSet::new();
     let mut run_stairs: BTreeMap<u64, u64> = BTreeMap::new();
     let mut treads: BTreeMap<u64, f64> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());

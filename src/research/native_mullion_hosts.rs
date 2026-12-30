@@ -72,7 +72,7 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
     };
     let mut links: BTreeMap<u64, Option<(u64, u64)>> = BTreeMap::new();
     let mut plain: BTreeMap<u64, Option<bool>> = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
             return Ok(());

@@ -1107,6 +1107,54 @@ pub fn read_graphs<T: Send>(
     note_walk("extract_graphs", caller, options, &summary, started);
     Ok(summary)
 }
+
+/// As [`extract_graphs`], for a caller that only looks at each record: `visit` is lent it, and
+/// what's been looked at is let go of on every core, which on one took up to a tenth of an
+/// export.
+#[track_caller]
+pub fn visit_graphs(
+    file: &mut RevitFile,
+    options: &Options,
+    mut visit: impl FnMut(&Record) -> Result<()>,
+) -> Result<Summary> {
+    let mut seen = Vec::new();
+    let mut seen_bytes = 0;
+    let summary = read_graphs(file, options, std::convert::identity, |record| {
+        visit(&record)?;
+        seen_bytes += record.source.body_bytes;
+        seen.push(record);
+        if seen_bytes >= WAITING_BYTES {
+            let_go(std::mem::take(&mut seen), std::mem::take(&mut seen_bytes));
+        }
+        Ok(())
+    });
+    let_go(seen, seen_bytes);
+    summary
+}
+
+/// Drop `records`, whose bodies have `bytes`, on every core.
+pub(crate) fn let_go(records: Vec<Record>, bytes: usize) {
+    let cores = crate::cores::count().min(records.len());
+    if cores < 2 || bytes < SPREAD_BYTES {
+        return;
+    }
+    let records = std::sync::Mutex::new(records.into_iter());
+    let work = || {
+        loop {
+            let next = records.lock().ok().and_then(|mut records| records.next());
+            if next.is_none() {
+                return;
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        for _ in 1..cores {
+            scope.spawn(work);
+        }
+        work();
+    });
+}
+
 /// The releases the readers built on the native records are measured on by
 /// default: Revit 2015 to 2027 (RE-280, RE-281). A reader measured on more of
 /// [`FRAMED_RELEASES`] names them in [`Options::releases`].
@@ -1472,15 +1520,13 @@ fn extract_records<T: Send>(
         .filter(|name| file.stream_size(name).is_some_and(|size| size > limit))
         .map(|name| name[11..].parse())
         .collect::<Result<_, _>>()?;
-    let selected: BTreeSet<_> = index
-        .identities
-        .keys()
-        .filter(|id| {
-            (options.selected_ids.is_empty() && options.selected_classes.is_empty())
-                || options.selected_ids.contains(id)
-        })
-        .copied()
-        .collect();
+    let selected: BTreeSet<u64> =
+        if options.selected_ids.is_empty() && options.selected_classes.is_empty() {
+            index.identities.keys().copied().collect()
+        } else {
+            let ids = options.selected_ids.iter().copied();
+            ids.filter(|id| index.identities.contains_key(id)).collect()
+        };
     // A record is selected by its id or by the class its body's tag names.
     let is_selected = |id: u64, body: &[u8]| {
         selected.contains(&id)
@@ -1548,10 +1594,9 @@ fn extract_records<T: Send>(
     let mut indexed: Option<(Vec<IndexedRecord>, Vec<usize>)> =
         (channel.is_some() && record_index.is_none() && options.index_records)
             .then(Default::default);
-    // #1694: a read that walks without the handle's copies inflates only the
-    // groups that hold a selected record, each copy of it, as the index names
-    // them: an id's other copies decide which one is current, as they do in a
-    // walk of every group. `None` inflates every group.
+    // #1694: a read reads only the groups that hold a selected record, each
+    // copy of it, where the handle has the record index that names them: an id's other copies decide which one is current, as they do in a
+    // walk of every group. `None` reads every group.
     let mut wanted_groups: Option<BTreeSet<(u32, usize)>> = None;
     let walked: Option<BTreeSet<u32>> = record_index.as_ref().map(|record_index| {
         let mut groups = BTreeSet::new();
@@ -1571,7 +1616,7 @@ fn extract_records<T: Send>(
                 groups.insert((partition, group));
             }
         }
-        wanted_groups = options.uncached_partitions.then_some(groups);
+        wanted_groups = Some(groups);
         holders.values().flatten().copied().collect()
     });
     for name in names.iter().filter(|_| walked.is_none()) {
@@ -1586,10 +1631,16 @@ fn extract_records<T: Send>(
             registry,
             walk_budget(max_group_bytes, options, inflated.as_deref()),
             |source, bytes| {
-                if source.content_key.is_some() || !options.channels.contains(&source.channel) {
+                if source.content_key.is_some() {
                     return Ok(());
                 }
-                for (id, pos, start, end) in group_records(source, bytes, version)? {
+                // Every channel's framing is checked here, as the walk below may pass over
+                // the groups of the others.
+                let records = group_records(source, bytes, version)?;
+                if !options.channels.contains(&source.channel) {
+                    return Ok(());
+                }
+                for (id, pos, start, end) in records {
                     let body = &bytes[start..end];
                     if let Some((indexed, group_starts)) = indexed.as_mut() {
                         let tag = le_bytes::u16_at(body, 0);
