@@ -325,12 +325,13 @@ fn connector_points(
     if grid.cells.is_empty() {
         return (found, offsets);
     }
-    let marker = ENTRY_MARKER;
     let mut tests = 0usize;
-    for at in memchr::memmem::find_iter(buf, marker.as_slice()) {
-        let Some(point) = entry_point(buf, at) else {
-            continue;
-        };
+    // No two of the marker can overlap, so every place is one.
+    let entries = crate::cores::find_each(buf, &ENTRY_MARKER, |at| {
+        let point = entry_point(buf, at)?;
+        (!grid.near(point).is_empty()).then_some((at, point))
+    });
+    for (at, point) in entries {
         let near = grid.near(point);
         tests = tests.saturating_add(near.len());
         if tests > MAX_CONNECTOR_TESTS {
@@ -403,10 +404,7 @@ pub fn scan_pipe_end_keys(
                 grid.entry(key).or_default().push((*id, slot, *point));
             }
         }
-        for at in memchr::memmem::find_iter(buf, ENTRY_MARKER.as_slice()) {
-            let Some(point) = entry_point(buf, at) else {
-                continue;
-            };
+        let cells_of = |point: [f64; 3]| {
             // The cells the point could share with an end, 0.0001 ft either
             // way on each axis.
             let mut cells: Vec<[i64; 3]> = Vec::with_capacity(8);
@@ -424,14 +422,20 @@ pub fn scan_pipe_end_keys(
                     }
                 }
             }
-            let candidates: Vec<&(u32, usize, [f64; 3])> = cells
+            cells
+        };
+        // No two of the marker can overlap, so every place is one.
+        let entries = crate::cores::find_each(buf, &ENTRY_MARKER, |at| {
+            let point = entry_point(buf, at)?;
+            let shared = cells_of(point).iter().any(|key| grid.contains_key(key));
+            shared.then_some((at, point))
+        });
+        for (at, point) in entries {
+            let candidates: Vec<&(u32, usize, [f64; 3])> = cells_of(point)
                 .iter()
                 .filter_map(|key| grid.get(key))
                 .flatten()
                 .collect();
-            if candidates.is_empty() {
-                continue;
-            }
             tests = tests.saturating_add(candidates.len());
             if tests > MAX_CONNECTOR_TESTS {
                 crate::budget::stopped("pipe_end_keys");

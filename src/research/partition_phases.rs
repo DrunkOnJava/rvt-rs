@@ -37,8 +37,8 @@ pub const OST_PHASES: i64 = -2_000_112;
 /// 32 zero bytes and `01 00 00 00`.
 pub const PHASE_CLASS_TAG_BEFORE_ID: usize = 2 + 32 + 4;
 
-/// The run of `ff` between a phase's ElementId and its name.
-const FILL: [u8; 56] = [0xff; 56];
+/// How long the run of `ff` is between a phase's ElementId and its name.
+const FILL_LEN: usize = 56;
 
 /// Releases the frame is measured on.
 pub const PHASE_SUPPORTED_REVIT_VERSIONS: &[u32] = &[2024];
@@ -52,17 +52,15 @@ pub fn find_phase_names(
     phase_records: &BTreeSet<u32>,
     element_data_header: &[u8; 10],
 ) -> Vec<(u32, String)> {
-    let mut out = Vec::new();
-    for fill in crate::cores::places(buf, &FILL) {
+    // The ElementId before the fill ends in zeros, so the fill is where a run of `ff` starts.
+    crate::cores::runs_each(buf, 0xff, FILL_LEN, |fill| {
         let (Some(id_at), Some(rest)) = (fill.checked_sub(8), buf.get(fill + 56..fill + 63)) else {
-            continue;
+            return None;
         };
         if rest[..3] != [0, 0, 0] || id_at < 4 || buf[id_at - 4..id_at] != [1, 0, 0, 0] {
-            continue;
+            return None;
         }
-        let Some(id) = le_bytes::u64_at(buf, id_at).and_then(|v| u32::try_from(v).ok()) else {
-            continue;
-        };
+        let id = le_bytes::u64_at(buf, id_at).and_then(|v| u32::try_from(v).ok())?;
         let tagged = phase_tag.is_some_and(|tag| {
             id_at
                 .checked_sub(PHASE_CLASS_TAG_BEFORE_ID)
@@ -73,32 +71,27 @@ pub fn find_phase_names(
             && id_at >= 10
             && buf[id_at - 10..id_at] == element_data_header[..];
         if !tagged && !own_data {
-            continue;
+            return None;
         }
-        let Some(units) = le_bytes::u32_at(rest, 3) else {
-            continue;
-        };
+        let units = le_bytes::u32_at(rest, 3)?;
         let units = units as usize;
         if !(1..=crate::partition_names::NAME_MAX_UNITS).contains(&units) {
-            continue;
+            return None;
         }
-        let Some(bytes) = buf.get(fill + 63..fill + 63 + 2 * units) else {
-            continue;
-        };
+        let bytes = buf.get(fill + 63..fill + 63 + 2 * units)?;
         let code_units: Vec<u16> = le_bytes::u16_units(bytes).collect();
         let Ok(name) = String::from_utf16(&code_units) else {
-            continue;
+            return None;
         };
         if name.trim().is_empty()
             || name
                 .chars()
                 .any(|c| c.is_control() || matches!(c, '\u{fffd}' | '\u{fffe}' | '\u{ffff}'))
         {
-            continue;
+            return None;
         }
-        out.push((id, name));
-    }
-    out
+        Some((id, name))
+    })
 }
 
 /// The file's phases by ElementId. An id whose frames disagree is dropped.

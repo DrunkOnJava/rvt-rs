@@ -1148,19 +1148,14 @@ fn sketch_list_copies_at(
         let Ok(hits) = rf.header_hits(&stream, &header) else {
             continue;
         };
-        for (index, &hit) in hits.iter().enumerate() {
-            let end = hits
-                .get(index + 1)
-                .copied()
-                .unwrap_or(buf.len())
-                .min(hit.saturating_add(SKETCH_DATA_WINDOW));
-            let Some(data) = buf.get(hit..end) else {
-                continue;
-            };
-            let Some((sketch, owner, curves)) = sketch_curve_list(data, header.len(), sketch_lines)
-            else {
-                continue;
-            };
+        let nexts = hits.iter().copied().skip(1).chain([buf.len()]);
+        let spans: Vec<(usize, usize)> = hits.iter().copied().zip(nexts).collect();
+        let lists = crate::cores::sift(&spans, |&(hit, next)| {
+            let end = next.min(hit.saturating_add(SKETCH_DATA_WINDOW));
+            let list = sketch_curve_list(buf.get(hit..end)?, header.len(), sketch_lines)?;
+            Some((hit, list))
+        });
+        for (hit, (sketch, owner, curves)) in lists {
             found
                 .entry(owner)
                 .or_default()
