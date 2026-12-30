@@ -13,8 +13,8 @@
 //! not a comparison with Revit. That's in `tests/viewports_against_api.rs`.
 
 use rvt::RevitFile;
-use rvt::research::views::{ViewCatalog, ViewKind};
-use std::path::PathBuf;
+use rvt::research::views::{Sun, SunStudy, SunTime, ViewCatalog, ViewKind};
+use std::path::{Path, PathBuf};
 
 fn office() -> Option<PathBuf> {
     let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
@@ -201,4 +201,193 @@ fn the_same_file_gives_the_same_catalog_twice() {
         assert_eq!(a.id, b.id);
         assert_eq!(a.center, b.center);
     }
+}
+
+/// The sample projects CI fetches into `RVT_SAMPLE_PROJECTS_DIR`: Autodesk's
+/// basic samples of 2019 to 2023. Their file names differ from one release
+/// to the next (`2019-rac_basic_sample_project.rvt`,
+/// `2021-racbasicsampleproject.rvt`).
+fn sample_projects() -> Option<Vec<PathBuf>> {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is not set");
+        return None;
+    };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .expect("samples dir")
+        .map(|entry| entry.expect("entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rvt"))
+        .collect();
+    files.sort();
+    if files.is_empty() {
+        eprintln!("skipping: {} holds no .rvt", dir.display());
+        return None;
+    }
+    Some(files)
+}
+
+/// A file name reduced to its letters and digits, so that the two spellings
+/// of a sample's name (`rac_basic_sample_project` and
+/// `racbasicsampleproject`) read the same.
+fn family_key(path: &Path) -> String {
+    path.file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect()
+}
+
+/// The files of one family in the corpus.
+fn family<'a>(files: &'a [PathBuf], key: &str) -> Vec<&'a PathBuf> {
+    files
+        .iter()
+        .filter(|path| family_key(path).contains(key))
+        .collect()
+}
+
+/// The sun a view carries, on Autodesk's basic samples, which CI fetches.
+///
+/// The counts are the same from one release to the next, and the setting
+/// each view carries is named: the plan views of `rac_basic` hold a one-day
+/// study of the 1st of June 2010, its 3D views a still sun or a direction.
+/// The project's own studies, the ones no view owns, are read apart: their
+/// start and end are the sunrise and the sunset of a day.
+#[test]
+fn rac_basic_views_carry_their_sun() {
+    let Some(files) = sample_projects() else {
+        return;
+    };
+    let samples = family(&files, "racbasicsampleproject");
+    assert!(!samples.is_empty(), "the corpus holds Autodesk's rac_basic");
+    for path in samples {
+        let mut file = RevitFile::open(path).expect("open the sample");
+        let catalog = ViewCatalog::read(&mut file).expect("read views");
+        assert_eq!(
+            catalog.views.len(),
+            51,
+            "{}: the sample's views",
+            path.display()
+        );
+
+        // The views that carry a sun, and what kind of setting it is.
+        let mut kinds: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for view in catalog.views.iter().filter(|view| view.sun.is_some()) {
+            *kinds
+                .entry(kind_of(view.sun.as_ref().expect("a sun")))
+                .or_default() += 1;
+        }
+        assert_eq!(kinds.len(), 4, "{}: four kinds of setting", path.display());
+        assert_eq!(
+            kinds["lighting"],
+            11,
+            "{}: the lighting views",
+            path.display()
+        );
+        assert_eq!(kinds["one_day"], 4, "{}: the one-day views", path.display());
+        assert_eq!(
+            kinds["multi_day"],
+            1,
+            "{}: the multi-day view",
+            path.display()
+        );
+        assert_eq!(kinds["still"], 14, "{}: the still views", path.display());
+        assert_eq!(
+            kinds.values().sum::<usize>(),
+            30,
+            "{}: the views that carry a sun",
+            path.display()
+        );
+
+        // The plan view "Level 1" holds a one-day study of the 1st of June
+        // 2010, from 9 in the morning to 4 in the afternoon, and it is the
+        // eighth frame of that day.
+        let level_1 = catalog
+            .view(312)
+            .and_then(|view| view.sun.as_ref())
+            .expect("the sun of Level 1");
+        assert_eq!(level_1.study, SunStudy::OneDay);
+        assert_eq!(time_of(level_1.start), (2010, 6, 1, 9, 0));
+        assert_eq!(
+            level_1.end.map(time_of),
+            Some((2010, 6, 1, 16, 0)),
+            "{}: the end of Level 1's study",
+            path.display()
+        );
+        assert_eq!(level_1.frame, 8.0, "{}: Level 1's frame", path.display());
+        assert_eq!(
+            level_1.interval,
+            3,
+            "{}: Level 1's interval",
+            path.display()
+        );
+        assert!(level_1.relative_to_view);
+        assert!(!level_1.sunrise_to_sunset);
+
+        // The 3D view "Solar Analysis" holds a multi-day study of a year,
+        // and the 464th frame of it is the active one.
+        let analysis = catalog
+            .view(959071)
+            .and_then(|view| view.sun.as_ref())
+            .expect("the sun of Solar Analysis");
+        assert_eq!(analysis.study, SunStudy::MultiDay);
+        assert_eq!(time_of(analysis.start), (2013, 3, 1, 6, 31));
+        assert_eq!(analysis.end.map(time_of), Some((2014, 3, 1, 17, 49)));
+        assert_eq!(analysis.frame, 464.0);
+
+        // A 3D view holds a still sun: a date and a time, and no end.
+        let kitchen = catalog
+            .view(699851)
+            .and_then(|view| view.sun.as_ref())
+            .expect("the sun of Kitchen");
+        assert_eq!(kitchen.study, SunStudy::Still);
+        assert_eq!(time_of(kitchen.start), (2010, 12, 21, 11, 0));
+        assert_eq!(kitchen.frame, 1.0);
+
+        // The project's own studies: the ones no view owns. They are the
+        // sample's own solar studies, whose start and end are the sunrise
+        // and the sunset of a day.
+        assert_eq!(
+            catalog.sun_studies.len(),
+            29,
+            "{}: the project's own studies",
+            path.display()
+        );
+        let mut own: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for study in &catalog.sun_studies {
+            *own.entry(kind_of(study)).or_default() += 1;
+        }
+        assert_eq!(own["lighting"], 2);
+        assert_eq!(own["one_day"], 10);
+        assert_eq!(own["multi_day"], 12);
+        assert_eq!(own["still"], 5);
+
+        // The one-day study of Boston runs from the sunrise to the sunset of
+        // the 9th of November 2006.
+        let boston = catalog
+            .sun_studies
+            .iter()
+            .find(|study| study.name.starts_with("One Day Solar Study - Boston"))
+            .expect("the one-day study of Boston");
+        assert_eq!(boston.study, SunStudy::OneDay);
+        assert_eq!(time_of(boston.start), (2006, 11, 9, 6, 27));
+        assert_eq!(boston.end.map(time_of), Some((2006, 11, 9, 16, 28)));
+        assert!(boston.sunrise_to_sunset);
+        assert!(!boston.relative_to_view);
+    }
+}
+
+/// A setting's kind, as the name of its variant.
+fn kind_of(sun: &Sun) -> &'static str {
+    match sun.study {
+        SunStudy::Still => "still",
+        SunStudy::OneDay => "one_day",
+        SunStudy::MultiDay => "multi_day",
+        SunStudy::Lighting => "lighting",
+    }
+}
+
+/// A date and a time, as the numbers they are stored as.
+fn time_of(time: SunTime) -> (u32, u32, u32, u32, u32) {
+    (time.year, time.month, time.day, time.hour, time.minute)
 }
