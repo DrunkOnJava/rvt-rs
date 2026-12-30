@@ -274,6 +274,9 @@ pub fn native_run_shapes(
 /// for `Sketched`, so a sketched run is `NOTDEFINED` (CLEANROOM.md source 5).
 pub const SKETCHED_RUN_CELL: &str = "StairsSketchedRunCell";
 
+/// The run cell class of a straight run (see [`SKETCHED_RUN_CELL`]).
+pub const STRAIGHT_RUN_CELL: &str = "StairsStraightRunCell";
+
 /// What [`native_run_reads`] reads in its one pass over a file's stair runs.
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
@@ -292,11 +295,22 @@ pub struct RunReads {
     /// 47678154339); a stair's own record does not list its runs
     /// (`m_runsAndLandings` is empty on all 103 read).
     pub runs_of_stair: BTreeMap<u64, BTreeMap<u64, Option<usize>>>,
+    /// The runs of the file whose graph holds one run cell, a
+    /// [`STRAIGHT_RUN_CELL`].
+    pub straight: BTreeSet<u64>,
+    /// Every landing record of the file, by the stair its `m_stairsId` names.
+    pub landings_of_stair: BTreeMap<u64, BTreeSet<u64>>,
+    /// Whether some run or landing of the file is in neither
+    /// [`Self::runs_of_stair`] nor [`Self::landings_of_stair`]: its graph is
+    /// not decoded, it names no stair, or a partition was not read. No
+    /// stair's count of landings is then known to be whole.
+    pub parts_missing: bool,
 }
 
 /// [`native_run_shapes`], the runs in `runs` whose graph holds one run cell,
-/// a [`SKETCHED_RUN_CELL`], and every run record's stair and path segments
-/// ([`RunReads::runs_of_stair`]), read in the same pass.
+/// a [`SKETCHED_RUN_CELL`], and every run and landing record's stair
+/// ([`RunReads::runs_of_stair`], [`RunReads::landings_of_stair`]), read in
+/// the same pass.
 pub fn native_run_reads(rf: &mut RevitFile, runs: &BTreeSet<u64>) -> anyhow::Result<RunReads> {
     let mut reads = RunReads::default();
     if runs.is_empty() {
@@ -305,17 +319,35 @@ pub fn native_run_reads(rf: &mut RevitFile, runs: &BTreeSet<u64>) -> anyhow::Res
     let options = Options {
         selected_ids: runs.clone(),
         // Every run record, not only the decoded ones: revit-ifc types a stair
-        // from all of its runs (#2110).
-        selected_classes: ["StairsRun".to_string()].into(),
+        // from all of its runs and landings (#2110).
+        selected_classes: ["StairsRun".to_string(), "StairsLanding".to_string()].into(),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
-        if record.class_name.as_deref() != Some("StairsRun") {
-            return Ok(());
-        }
+    let summary = extract_graphs(rf, &options, |record| {
+        let landing = match record.class_name.as_deref() {
+            Some("StairsRun") => false,
+            Some("StairsLanding") => true,
+            _ => return Ok(()),
+        };
         let Some(graph) = record.graph.as_ref() else {
+            reads.parts_missing = true;
             return Ok(());
         };
+        let stair = graph
+            .objects
+            .first()
+            .and_then(|root| element_id(&root.fields, "m_stairsId"));
+        reads.parts_missing |= stair.is_none();
+        if landing {
+            if let Some(stair) = stair {
+                reads
+                    .landings_of_stair
+                    .entry(stair)
+                    .or_default()
+                    .insert(record.identity.element_id);
+            }
+            return Ok(());
+        }
         let cells: Vec<&str> = graph
             .objects
             .iter()
@@ -323,11 +355,10 @@ pub fn native_run_reads(rf: &mut RevitFile, runs: &BTreeSet<u64>) -> anyhow::Res
             .map(|o| o.class_name.as_str())
             .collect();
         let sketched_cell = cells == [SKETCHED_RUN_CELL];
-        if let Some(stair) = graph
-            .objects
-            .first()
-            .and_then(|root| element_id(&root.fields, "m_stairsId"))
-        {
+        if cells == [STRAIGHT_RUN_CELL] {
+            reads.straight.insert(record.identity.element_id);
+        }
+        if let Some(stair) = stair {
             let segments = graph
                 .objects
                 .iter()
@@ -403,6 +434,7 @@ pub fn native_run_reads(rf: &mut RevitFile, runs: &BTreeSet<u64>) -> anyhow::Res
         }
         Ok(())
     })?;
+    reads.parts_missing |= !summary.unread_partitions.is_empty();
     Ok(reads)
 }
 
@@ -471,6 +503,17 @@ pub fn stair_predefined_type(runs: &[RunShape], landings: usize) -> Option<&'sta
         ([_, _, _, _], 3) if square(&directions) => Some("THREE_QUARTER_TURN_STAIR"),
         _ => None,
     }
+}
+
+/// Whether revit-ifc's `StairsExporter.GetValidatedStairType` (CLEANROOM.md
+/// source 5) leaves a stair of `runs` straight runs, no other run and
+/// `landings` landings `NOTDEFINED` whichever way its runs climb (#2110). It
+/// names one straight run whatever its landings, and two, three or four of
+/// them only with one landing fewer than runs, there being no winder to make
+/// up for one. Two to four runs with that number of landings are named or not
+/// by their directions, so they are not taken here.
+pub fn straight_runs_unnamed(runs: usize, landings: usize) -> bool {
+    runs > 4 || (runs > 1 && landings + 1 != runs)
 }
 
 /// The run types, and each run's `StairsRun` fields with its treads'

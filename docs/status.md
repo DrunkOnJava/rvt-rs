@@ -166,7 +166,8 @@ runs (RE-217 §14), which is written `USERDEFINED` with `NOTDEFINED` as its
 and 27.4 write theirs (#2110), and likewise a stair type all of whose stairs
 have runs that are all sketched on paths of several segments, which the exporter
 counts as no flight (RE-217 §16; one stair type on the models Measure reads, on
-a file no Revit export checks), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
+a file no Revit export checks), or are all straight with landings that do not
+fit their number (RE-217 §17; measured on Revit 2024 files only), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
 plates, MEP terminals ...) is not measured on 2027 (#1692). A typed beam, column,
 plate and covering is left out as well, taken from the exporter's source and not
 from a measured export: no Revit 2027 export holds one of them, and the 2027

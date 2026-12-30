@@ -27,6 +27,9 @@
 //!     segment count: the exporter counts a stair's runs, `Stairs.GetStairsRuns`)
 //!   stair-record <stair id> <the StairsElement root's fields as JSON, first 1,500 characters>
 //!   runs <n> with a shape <n>
+//!   stair-type <stair id> runs <n> straight <n> landings <n> type <rvt-rs's name|none> unnamed <bool>
+//!     (every stair a run names; `unnamed` is whether the export takes it for one the
+//!     exporter leaves `NOTDEFINED`, `IfcModel::stairs_without_flights`)
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2110_run_types -- MODEL.rvt
@@ -34,10 +37,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
+use rvt::ifc::Exporter;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{Options, extract_graphs};
 use rvt::research::native_saved_mesh::pointer;
-use rvt::research::native_stairs::native_run_shapes;
+use rvt::research::native_stairs::{native_run_reads, stair_predefined_type};
 
 /// A run's tread count, the `m_runType` values its treads give, and the
 /// classes of the run cells its graph holds.
@@ -208,7 +212,8 @@ fn main() -> anyhow::Result<()> {
         Ok(())
     })?;
     let ids: BTreeSet<u64> = runs.keys().copied().collect();
-    let shapes = native_run_shapes(&mut rf, &ids)?;
+    let reads = native_run_reads(&mut rf, &ids)?;
+    let shapes = &reads.shapes;
     for (id, (treads, values, cells)) in &runs {
         let values: Vec<String> = values
             .iter()
@@ -232,5 +237,25 @@ fn main() -> anyhow::Result<()> {
         );
     }
     println!("runs {} with a shape {}", runs.len(), shapes.len());
+    if reads.parts_missing {
+        println!("parts-missing: a run or landing record is not read");
+    }
+    let model = rvt::ifc::RvtDocExporter.export(&mut rf)?;
+    for (stair, runs) in &reads.runs_of_stair {
+        let landings = reads.landings_of_stair.get(stair).map_or(0, BTreeSet::len);
+        let straight = runs.keys().filter(|id| reads.straight.contains(id)).count();
+        let named = runs
+            .keys()
+            .map(|id| shapes.get(id).copied())
+            .collect::<Option<Vec<_>>>()
+            .and_then(|shapes| stair_predefined_type(&shapes, landings));
+        let unnamed =
+            u32::try_from(*stair).is_ok_and(|stair| model.stairs_without_flights.contains(&stair));
+        println!(
+            "stair-type {stair} runs {} straight {straight} landings {landings} type {} unnamed {unnamed}",
+            runs.len(),
+            named.unwrap_or("none")
+        );
+    }
     Ok(())
 }
