@@ -547,7 +547,7 @@ pub(super) fn attach_beam_lengths(
         ..Default::default()
     };
     let mut drawn: BTreeMap<u64, Option<f64>> = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         if let Some(graph) = record.graph.as_ref() {
             let mut lengths = graph
                 .objects
@@ -643,7 +643,7 @@ pub(super) fn attach_beam_rotations(
     let mut rotations: BTreeMap<u64, Option<f64>> = BTreeMap::new();
     let mut usages: BTreeMap<u64, Option<u64>> = BTreeMap::new();
     let mut structural_types: BTreeMap<u64, Option<u64>> = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

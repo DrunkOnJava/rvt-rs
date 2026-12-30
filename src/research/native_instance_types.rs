@@ -76,7 +76,7 @@ pub fn empty_panel_types(rf: &mut RevitFile) -> anyhow::Result<BTreeSet<u32>> {
         ..native_document::Options::default()
     };
     let mut empty = BTreeSet::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if record.graph.as_ref().is_some_and(is_empty_panel_type) {
             empty.extend(u32::try_from(record.identity.element_id));
         }
@@ -157,7 +157,7 @@ pub fn instance_types(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -269,7 +269,7 @@ pub fn original_symbols(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (Some("FamilyInstance"), Some(graph)) =
             (record.class_name.as_deref(), record.graph.as_ref())
         else {

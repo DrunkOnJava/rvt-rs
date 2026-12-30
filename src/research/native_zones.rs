@@ -59,7 +59,7 @@ pub fn zones(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, NativeZone>> {
         ..native_document::Options::default()
     };
     let mut read = BTreeMap::new();
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("ZoneElement") {
             let zone = record.graph.as_ref().and_then(zone);
             agree(&mut read, record.identity.element_id, zone);

@@ -30,7 +30,7 @@ pub fn rendered_content_types(
         selected_ids: types.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if let Some(family) = record
             .graph
             .as_ref()
@@ -47,7 +47,7 @@ pub fn rendered_content_types(
         selected_ids: family_of.values().copied().collect(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let render_type = record
             .graph
             .as_ref()

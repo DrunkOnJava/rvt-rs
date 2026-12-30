@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::RevitFile;
-use crate::native_document::{Options, extract_graphs};
+use crate::native_document::{Options, visit_graphs};
 use crate::native_json::{agree, element_id};
 use crate::native_parameters::ObjectGraph;
 
@@ -75,7 +75,7 @@ pub fn repeated_stairs(rf: &mut RevitFile) -> anyhow::Result<Vec<RepeatedStair>>
         ..Options::default()
     };
     let mut read: BTreeMap<u64, Option<RepeatedStair>> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("StairsElement") {
             let id = record.identity.element_id;
             let stair = record.graph.as_ref().and_then(|graph| repeated(id, graph));

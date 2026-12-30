@@ -221,7 +221,7 @@ const NATIVE_WALL_CLASSES: [&str; 2] = ["ArcWall", "SWall"];
 /// where the records cannot be read: the byte pattern alone is not evidence of
 /// a wall. Only the records' classes are read, not their graphs.
 fn native_walls_only(rf: &mut RevitFile, walls: Vec<PartitionArcWall>) -> Vec<PartitionArcWall> {
-    use crate::native_document::{Options, extract_graphs};
+    use crate::native_document::{Options, visit_graphs};
     let selected_ids: BTreeSet<u64> = walls
         .iter()
         .filter_map(PartitionArcWall::element_id)
@@ -236,7 +236,7 @@ fn native_walls_only(rf: &mut RevitFile, walls: Vec<PartitionArcWall>) -> Vec<Pa
         ..Options::default()
     };
     let mut wall_ids = BTreeSet::new();
-    let read = extract_graphs(rf, &options, |record| {
+    let read = visit_graphs(rf, &options, |record| {
         if record
             .class_name
             .as_deref()

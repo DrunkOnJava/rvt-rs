@@ -1247,12 +1247,12 @@ pub fn area_regions(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    let read = native_document::extract_graphs(rf, &options, |record| {
+    let read = native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
         let place = if recording {
-            record_place(&record)
+            record_place(record)
         } else {
             None
         };
@@ -1327,14 +1327,14 @@ pub fn area_regions(
             releases: native_document::NATIVE_RELEASES,
             ..native_document::Options::default()
         };
-        let read = native_document::extract_graphs(rf, &options, |record| {
+        let read = native_document::visit_graphs(rf, &options, |record| {
             if let (Some(graph), Ok(id)) = (
                 record.graph.as_ref(),
                 i64::try_from(record.identity.element_id),
             ) {
                 if let Some(mut curve) = boundary_curve(&graph.objects) {
                     if recording {
-                        curve.record = record_place(&record);
+                        curve.record = record_place(record);
                     }
                     curves.insert(id, curve);
                 }

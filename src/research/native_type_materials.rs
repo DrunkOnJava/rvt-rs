@@ -81,7 +81,7 @@ pub fn geometry_maps(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(root) = record
             .graph
             .as_ref()

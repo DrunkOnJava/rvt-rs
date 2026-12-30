@@ -16,7 +16,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::{agree, identifier_i64};
 use crate::native_parameters::ObjectGraph;
 use crate::native_saved_mesh::pointer;
@@ -290,7 +290,7 @@ pub fn read(file: &mut RevitFile) -> Result<Schedules> {
     let mut elevations = BTreeMap::new();
     let mut area_schemes = BTreeMap::new();
     let mut sheets = BTreeMap::new();
-    extract_graphs(file, &options, |record| {
+    visit_graphs(file, &options, |record| {
         let Some(graph) = &record.graph else {
             return Ok(());
         };

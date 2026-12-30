@@ -599,7 +599,7 @@ pub fn door_operations(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (id, graph) = (record.identity.element_id, record.graph.as_ref());
         match record.class_name.as_deref() {
             Some("NewCurtainWallType") => {
@@ -648,7 +648,7 @@ pub fn door_operations(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());

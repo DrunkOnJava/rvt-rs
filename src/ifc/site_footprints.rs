@@ -76,7 +76,7 @@ fn style_colours(
         ..Default::default()
     };
     let mut colours: BTreeMap<i64, Option<[u8; 3]>> = BTreeMap::new();
-    let result = doc::extract_graphs(rf, &opts, |record| {
+    let result = doc::visit_graphs(rf, &opts, |record| {
         let id = record.identity.element_id as i64;
         let Some(graph) = &record.graph else {
             return Ok(());

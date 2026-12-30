@@ -6,7 +6,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::agree;
 use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,7 +36,7 @@ pub(crate) fn outer_instances(
     };
     let mut outer: BTreeMap<u64, Option<u64>> = BTreeMap::new();
     let mut nested: BTreeMap<u64, Option<BTreeSet<u64>>> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let root = record
             .graph
             .as_ref()

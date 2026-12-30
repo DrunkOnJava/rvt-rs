@@ -495,7 +495,7 @@ pub fn scan_rafter_cuts(
         value_source: Some("roof_rafter_cut"),
         ..crate::native_document::Options::default()
     };
-    let _ = crate::native_document::extract_graphs(rf, &options, |record| {
+    let _ = crate::native_document::visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("ProfileRoof") {
             return Ok(());
         }

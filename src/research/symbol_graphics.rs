@@ -222,7 +222,7 @@ pub fn read(
             max_graph_objects: 1_000_000,
             ..Options::default()
         };
-        native_document::extract_graphs(file, &options, |record| {
+        native_document::visit_graphs(file, &options, |record| {
             if let Some(graph) = record.graph.as_ref() {
                 out.insert(record.identity.element_id, decode(graph));
             }
@@ -251,7 +251,7 @@ pub fn placements(file: &mut RevitFile) -> Result<BTreeMap<u64, (u64, Transform)
         graph_classes: Some(BTreeSet::new()),
         ..Options::default()
     };
-    native_document::extract_graphs(file, &list, |record| {
+    native_document::visit_graphs(file, &list, |record| {
         instances.insert(record.identity.element_id);
         Ok(())
     })?;
@@ -266,7 +266,7 @@ pub fn placements(file: &mut RevitFile) -> Result<BTreeMap<u64, (u64, Transform)
         max_graph_objects: 1_000_000,
         ..Options::default()
     };
-    native_document::extract_graphs(file, &options, |record| {
+    native_document::visit_graphs(file, &options, |record| {
         if let Some(placed) = record.graph.as_ref().and_then(instance_symbol) {
             out.insert(record.identity.element_id, placed);
         }
