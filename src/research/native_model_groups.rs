@@ -11,7 +11,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::{agree, element_id};
 use crate::native_parameters::ObjectGraph;
 use std::collections::{BTreeMap, BTreeSet};
@@ -127,7 +127,7 @@ pub fn model_groups(rf: &mut RevitFile) -> anyhow::Result<Arc<BTreeMap<u64, Mode
         ..Options::default()
     };
     let mut records = GroupRecords::default();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if let (Some(graph), Some(class)) = (record.graph.as_ref(), record.class_name.as_deref()) {
             records.meet(class, record.identity.element_id, graph);
         }

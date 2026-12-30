@@ -7,7 +7,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, Record, visit_graphs};
 use crate::native_json::element_id;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -49,9 +49,9 @@ fn read(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if let Some(class) = record.class_name.clone() {
-            each(&class, &record);
+            each(&class, record);
         }
         Ok(())
     })?;

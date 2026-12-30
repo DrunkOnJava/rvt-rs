@@ -315,7 +315,7 @@ pub(super) fn attach_room_heights(
         ..crate::native_document::Options::default()
     };
     let mut heights: BTreeMap<u64, f64> = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+    let read = crate::native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

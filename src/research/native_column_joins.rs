@@ -74,7 +74,7 @@ pub fn joins(rf: &mut RevitFile, columns: &BTreeSet<u64>) -> anyhow::Result<Colu
         selected_ids: columns.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -150,7 +150,7 @@ pub fn wall_sides(
         selected_ids: walls.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

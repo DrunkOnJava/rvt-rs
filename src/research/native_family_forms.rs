@@ -737,7 +737,7 @@ fn read_graphs(
         selected_ids: ids.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         if let Some(graph) = record.graph.as_ref() {
             each(record.identity.element_id, graph);
         }

@@ -333,7 +333,7 @@ pub fn instance_hosts(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -387,7 +387,7 @@ pub fn instance_cuts_and_symbols(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -518,7 +518,7 @@ pub fn symbol_wire_widths(
         channels: BTreeSet::from([103]),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -641,7 +641,7 @@ pub fn face_hosted_cuts(
         selected_ids: instances.clone(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
@@ -673,7 +673,7 @@ pub fn face_hosted_cuts(
             .collect(),
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

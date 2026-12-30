@@ -46,7 +46,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph_value::Fv;
 
 use crate::RevitFile;
-use crate::native_document::{Options, extract_graphs};
+use crate::native_document::{Options, visit_graphs};
 use crate::native_json::{element_id_i64, identifier_i64, identifier_u64};
 use crate::native_wall_types::{WallType, type_function, wall_type_id, wall_types};
 
@@ -454,7 +454,7 @@ pub fn curtain_wall_types(
         releases,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() != Some("NewCurtainWallType") {
             return Ok(());
         }
@@ -868,7 +868,7 @@ impl WallReads {
         let mut angled: BTreeSet<u64> = BTreeSet::new();
         let mut top_joined: BTreeMap<u64, bool> = BTreeMap::new();
         let mut bearing: BTreeMap<u64, bool> = BTreeMap::new();
-        extract_graphs(rf, &options, |record| {
+        visit_graphs(rf, &options, |record| {
             let Some(graph) = record.graph.as_ref() else {
                 return Ok(());
             };
@@ -1106,7 +1106,7 @@ fn drawn_lines(
         graph_classes: Some(BTreeSet::new()),
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if record.class_name.as_deref() == Some("CurveElem") {
             lines.insert(record.identity.element_id);
         }
@@ -1163,7 +1163,7 @@ pub fn native_walls_and_top_joins_into(
     let mut types: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
     let mut extensions: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
     let mut unlocked: BTreeMap<u64, [Vec<usize>; 2]> = BTreeMap::new();
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if let Some(graph) = record.graph.as_ref() {
             let id = record.identity.element_id;
             if walls.contains(&id) || facts_only.contains(&id) {

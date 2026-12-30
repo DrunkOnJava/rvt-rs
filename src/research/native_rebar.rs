@@ -444,7 +444,7 @@ pub fn bar_sets(
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    native_document::extract_graphs(rf, &options, |record| {
+    native_document::visit_graphs(rf, &options, |record| {
         let (id, Some(graph)) = (record.identity.element_id, record.graph.as_ref()) else {
             return Ok(());
         };

@@ -285,9 +285,19 @@ impl InflatedStream {
             }
         } else {
             let mut total = 0usize;
-            for offset in find_gzip_offsets(prepared) {
+            let offsets = find_gzip_offsets(prepared);
+            let mut aside = MembersAside::default();
+            for (at, &offset) in offsets.iter().enumerate() {
                 let start = concat.len();
-                match inflate_member_into(prepared, offset, limits, &mut concat) {
+                let made = match aside.take(prepared, &offsets, at, limits) {
+                    Some(Ok((consumed, member))) => {
+                        concat.extend_from_slice(&member);
+                        Ok(consumed)
+                    }
+                    Some(Err(error)) => Err(error),
+                    None => inflate_member_into(prepared, offset, limits, &mut concat),
+                };
+                match made {
                     Ok(consumed) => {
                         let len = concat.len() - start;
                         if total.saturating_add(len) > aggregate {
@@ -696,6 +706,69 @@ pub fn inflate_member_at_with_limits(
     // amortised-growth slack so retained buffers cost what they hold.
     out.shrink_to_fit();
     Ok((out, consumed))
+}
+
+/// How many members are inflated together, at the most.
+const MEMBERS_TOGETHER: usize = 32;
+
+/// How many stored bytes the members inflated together span, at the most.
+const STORED_TOGETHER: usize = 1 << 20;
+
+/// The most a member inflated with others may hold, so that those of a hostile file hold no more
+/// than [`MEMBERS_TOGETHER`] times this at once. A larger one is inflated on its own.
+const MEMBER_ASIDE_BYTES: usize = 4 << 20;
+
+/// A member, with the bytes its header and DEFLATE stream take.
+type Member = (usize, Vec<u8>);
+
+/// Members inflated on every core ahead of the walk that joins them in order.
+#[derive(Default)]
+struct MembersAside {
+    /// The first offset that isn't inflated yet, by its place among the offsets.
+    until: usize,
+    made: std::collections::VecDeque<Option<Result<Member>>>,
+}
+
+impl MembersAside {
+    /// The member at `offsets[at]`, with the bytes it takes of `prepared`, or none where it's to
+    /// be inflated on its own. Asked for each of `offsets` in turn.
+    fn take(
+        &mut self,
+        prepared: &[u8],
+        offsets: &[usize],
+        at: usize,
+        limits: InflateLimits,
+    ) -> Option<Result<Member>> {
+        if at >= self.until {
+            let first = *offsets.get(at)?;
+            let some = offsets[at..]
+                .iter()
+                .take(MEMBERS_TOGETHER)
+                .take_while(|&&offset| offset - first < STORED_TOGETHER)
+                .count();
+            self.until = at + some;
+            let cores = crate::cores::count();
+            if cores > 1 && some > 1 {
+                let aside = InflateLimits {
+                    max_output_bytes: limits.max_output_bytes.min(MEMBER_ASIDE_BYTES),
+                };
+                self.made = crate::cores::map(
+                    &offsets[at..self.until],
+                    cores,
+                    || (),
+                    |(), &offset| {
+                        let mut member = Vec::new();
+                        match inflate_member_into(prepared, offset, aside, &mut member) {
+                            Err(Error::DecompressLimitExceeded(_)) => None,
+                            made => Some(made.map(|consumed| (consumed, member))),
+                        }
+                    },
+                )
+                .into();
+            }
+        }
+        self.made.pop_front().flatten()
+    }
 }
 
 /// Inflate the member at `offset` onto the end of `out`, under the same

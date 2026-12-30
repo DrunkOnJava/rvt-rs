@@ -7,7 +7,7 @@
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
-use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, visit_graphs};
 use crate::native_json::{identifier_i64, identifier_u64};
 use crate::native_parameters::ObjectGraph;
 use std::collections::{BTreeMap, BTreeSet};
@@ -74,7 +74,7 @@ pub fn ground_surfaces(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };

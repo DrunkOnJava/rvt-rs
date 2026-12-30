@@ -18,7 +18,7 @@
 //! is unset is in `<Unnamed>` in Revit's exports.
 
 use crate::RevitFile;
-use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
+use crate::native_document::{NATIVE_RELEASES, Options, Record, visit_graphs};
 use crate::native_json::identifier_i64;
 use crate::native_stair_materials::PartMaterials;
 use crate::partition_materials::native_category_material;
@@ -60,9 +60,9 @@ fn read(
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
-    extract_graphs(rf, &options, |record| {
+    visit_graphs(rf, &options, |record| {
         if let Some(class) = record.class_name.clone() {
-            each(&class, &record);
+            each(&class, record);
         }
         Ok(())
     })?;
