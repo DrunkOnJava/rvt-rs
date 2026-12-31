@@ -21,7 +21,7 @@ use crate::element_parameters::{Written, nordic_dir, revit_values};
 use crate::is_external::{entities, list, split_args};
 use rvt::RevitFile;
 use rvt::ifc::entities::IfcEntity;
-use rvt::ifc::{RvtDocExporter, write_step};
+use rvt::ifc::{ExportOptions, RvtDocExporter, run_export, write_step};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -180,8 +180,15 @@ fn rme_basic_sample() -> Option<PathBuf> {
         }
         None
     }
-    let wanted = "rme_basic_sample_project.rvt";
-    for var in ["RVT_SAMPLES_DIR", "RVT_PROJECT_CORPUS_DIR"] {
+    // CI's tier-two runner fetches Autodesk's 2019-2023 projects into
+    // RVT_SAMPLE_PROJECTS_DIR under their year-prefixed names. Local corpora
+    // are kept as a fallback for developers.
+    let candidates = [
+        ("RVT_SAMPLE_PROJECTS_DIR", "2023-rmebasicsampleproject.rvt"),
+        ("RVT_SAMPLES_DIR", "rme_basic_sample_project.rvt"),
+        ("RVT_PROJECT_CORPUS_DIR", "rme_basic_sample_project.rvt"),
+    ];
+    for (var, wanted) in candidates {
         if let Some(dir) = std::env::var_os(var).map(PathBuf::from) {
             if let Some(path) = search(&dir, 4, wanted) {
                 return Some(path);
@@ -191,25 +198,33 @@ fn rme_basic_sample() -> Option<PathBuf> {
     None
 }
 
-/// A product that is both mechanical/plumbing/fire equipment and on an
-/// electrical circuit receives derived system properties in one domain set
-/// only: on the official RME basic sample the 44 dual-domain equipment
-/// products keep Mechanical or Plumbing and do not also get an
-/// `Electrical - Circuiting` copy (rme_basic/full Pset ownership anomaly).
+/// A product that belongs to several mapped system domains keeps a written
+/// set for every non-electrical domain and gets `Electrical - Circuiting` only
+/// when it has no non-electrical domain. On the official RME basic sample the
+/// 44 dual-domain products keep their Mechanical or Plumbing set and do not
+/// get an `Electrical - Circuiting` copy (rme_basic/full Pset ownership
+/// anomaly); the diagnostics report the same counts.
 #[test]
 fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
     let Some(path) = rme_basic_sample() else {
         eprintln!(
-            "skipping: the official RME basic sample is not in RVT_SAMPLES_DIR/RVT_PROJECT_CORPUS_DIR"
+            "skipping: the official RME basic sample is not in RVT_SAMPLE_PROJECTS_DIR/RVT_SAMPLES_DIR/RVT_PROJECT_CORPUS_DIR"
         );
         return;
     };
     let mut file = RevitFile::open(&path).expect("RME basic model");
-    let mut model = RvtDocExporter
-        .export_with_diagnostics(&mut file)
-        .expect("export")
-        .model;
-    rvt::ifc::revit_property_sets::attach(&mut file, &mut model).expect("property sets");
+    let run = run_export(
+        &mut file,
+        &ExportOptions::default().with_revit_property_sets(true),
+    )
+    .expect("RME basic export");
+    let model = &run.model;
+    let system_stats = run
+        .diagnostics
+        .revit_property_sets_systems
+        .as_ref()
+        .expect("system property-set diagnostics");
+    assert_eq!(system_stats.error, None, "system property read failed");
     let domains = [
         "Mechanical",
         "Plumbing",
@@ -234,7 +249,11 @@ fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
             _ => None,
         })
         .collect();
+    type SystemProperties = Vec<(String, String)>;
+    type SystemSets<'a> = BTreeMap<&'a str, BTreeMap<&'a str, SystemProperties>>;
     let mut psets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut system_sets: SystemSets<'_> = BTreeMap::new();
+    let mut electrical_names = 0usize;
     for entity in &model.entities {
         let IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
@@ -247,17 +266,61 @@ fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
         {
             continue;
         }
+        if set.name == "Electrical - Circuiting" {
+            let name = set
+                .properties
+                .iter()
+                .find(|property| property.name == "System Name")
+                .expect("electrical set has System Name");
+            assert!(
+                matches!(
+                    &name.value,
+                    rvt::ifc::entities::PropertyValue::Text(value) if !value.is_empty()
+                ),
+                "electrical-only set has no circuit number: {name:?}"
+            );
+            electrical_names += 1;
+        }
         if let Some(tag) = tags_by_index.get(element) {
             psets.entry(tag).or_default().insert(set.name.as_str());
+            let properties: SystemProperties = set
+                .properties
+                .iter()
+                .filter(|property| system_names.contains(&property.name.as_str()))
+                .map(|property| {
+                    (
+                        property.name.clone(),
+                        match &property.value {
+                            rvt::ifc::entities::PropertyValue::Text(value) => value.clone(),
+                            other => panic!("system property must be text: {other:?}"),
+                        },
+                    )
+                })
+                .collect();
+            system_sets
+                .entry(tag)
+                .or_default()
+                .insert(set.name.as_str(), properties);
         }
     }
-    let mut multiple = Vec::new();
+    let electrical = "Electrical - Circuiting";
+    let mut multi_non_electrical = 0usize;
+    let mut multi_domain = 0usize;
     let mut mechanical = 0usize;
     let mut plumbing = 0usize;
-    let mut electrical = 0usize;
+    let mut fire = 0usize;
+    let mut electrical_only = 0usize;
     for (&tag, sets) in &psets {
         if sets.len() > 1 {
-            multiple.push(format!("{tag}: {sets:?}"));
+            multi_domain += 1;
+            assert!(
+                !sets.contains(electrical),
+                "product {tag} has Electrical - Circuiting alongside a non-electrical set: {sets:?}"
+            );
+            multi_non_electrical += 1;
+        }
+        if sets.len() == 1 && sets.contains(electrical) {
+            electrical_only += 1;
         }
         if sets.contains("Mechanical") {
             mechanical += 1;
@@ -265,25 +328,145 @@ fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
         if sets.contains("Plumbing") {
             plumbing += 1;
         }
-        if sets.contains("Electrical - Circuiting") {
-            electrical += 1;
+        if sets.contains("Fire Protection") {
+            fire += 1;
         }
     }
-    assert!(
-        multiple.is_empty(),
-        "{} products carry system attributes in more than one domain set: {:?}",
-        multiple.len(),
-        &multiple[..multiple.len().min(10)]
+    assert_eq!(
+        multi_non_electrical, 0,
+        "the RME basic sample must not have products in two non-electrical domains"
+    );
+    assert_eq!(
+        multi_domain, 0,
+        "all RME basic multi-domain products are electrical plus one non-electrical domain, so they must have one written set"
+    );
+    assert_eq!(mechanical, 2246, "Mechanical products");
+    assert_eq!(plumbing, 175, "Plumbing products");
+    assert_eq!(fire, 29, "Fire Protection products");
+    assert_eq!(electrical_only, 896, "Electrical-only products");
+    assert_eq!(
+        electrical_names, electrical_only,
+        "each Electrical - Circuiting set must carry its circuit number"
     );
     assert_eq!(
         psets
             .get("422922")
             .map(|sets| sets.iter().copied().collect::<Vec<_>>()),
         Some(vec!["Mechanical"]),
-        "the official RME basic dual-domain product 422922 must keep only Mechanical"
+        "the official RME basic dual-domain product 422922 must keep Mechanical and suppress Electrical - Circuiting"
+    );
+    assert_eq!(
+        system_stats.systems, 238,
+        "expected native MEP system count"
+    );
+    assert_eq!(
+        system_stats.products_with_multiple_domain_systems, 44,
+        "diagnostic multi-domain product count"
+    );
+    assert_eq!(
+        system_stats.suppressed_products_by_set,
+        BTreeMap::from([(electrical.to_string(), 44)]),
+        "only the suppressed electrical set is counted"
+    );
+    assert_eq!(
+        system_stats.products_by_set,
+        BTreeMap::from([
+            (electrical.to_string(), 896),
+            ("Fire Protection".to_string(), 29),
+            ("Mechanical".to_string(), 2246),
+            ("Plumbing".to_string(), 175),
+        ]),
+        "products_by_set counts the products actually assigned to each written set"
+    );
+    assert_eq!(
+        system_stats.systems_by_set,
+        BTreeMap::from([
+            (electrical.to_string(), 187),
+            ("Fire Protection".to_string(), 1),
+            ("Mechanical".to_string(), 47),
+            ("Plumbing".to_string(), 3),
+        ]),
+        "systems_by_set counts mapped systems by written domain"
+    );
+    assert_eq!(
+        system_stats.properties_by_set,
+        BTreeMap::from([
+            (electrical.to_string(), 896),
+            ("Fire Protection".to_string(), 87),
+            ("Mechanical".to_string(), 6738),
+            ("Plumbing".to_string(), 525),
+        ]),
+        "properties_by_set counts derived properties actually added"
     );
     assert!(
-        mechanical > 2000 && plumbing > 100 && electrical > 500,
-        "unexpected RME basic domain counts: mechanical {mechanical}, plumbing {plumbing}, electrical {electrical}"
+        psets.len() < tags_by_index.len(),
+        "products without a mapped system must not receive a derived system set"
+    );
+    assert_eq!(
+        system_stats.products_by_set.values().sum::<usize>(),
+        psets.len(),
+        "every written derived set must belong to a member product"
+    );
+
+    // A product that is a member of several systems in one domain keeps that
+    // domain's set, ordered by ascending native system id; the first system
+    // supplies its available fields and a later one only fills a missing
+    // name. Product 386031 is in Mechanical systems 387403 (Supply Air),
+    // 713001 (Return Air), 726643 (Hydronic Return) and 730260 (Hydronic
+    // Supply), plus an electrical circuit that must stay suppressed.
+    assert_eq!(
+        system_sets.get("386031"),
+        Some(&BTreeMap::from([(
+            "Mechanical",
+            vec![
+                (
+                    "System Classification".to_string(),
+                    "Supply Air".to_string()
+                ),
+                (
+                    "System Name".to_string(),
+                    "Mechanical Supply Air 1".to_string()
+                ),
+                ("System Type".to_string(), "Supply Air".to_string()),
+            ],
+        )])),
+        "product 386031 must keep Mechanical and use ascending system-id precedence"
+    );
+
+    // Product 591320 is in two Plumbing systems (590306 Domestic Hot Water,
+    // 591892 Domestic Cold Water) and an electrical circuit 693139; its
+    // Plumbing set follows the lower system id and its circuit set is
+    // suppressed.
+    assert_eq!(
+        system_sets.get("591320"),
+        Some(&BTreeMap::from([(
+            "Plumbing",
+            vec![
+                (
+                    "System Classification".to_string(),
+                    "Domestic Hot Water".to_string()
+                ),
+                (
+                    "System Name".to_string(),
+                    "Domestic Hot Water 1".to_string()
+                ),
+                (
+                    "System Type".to_string(),
+                    "Domestic Hot Water 1".to_string()
+                ),
+            ],
+        )])),
+        "product 591320 must keep Plumbing and suppress its circuit set"
+    );
+
+    // Product 471596 has only electrical circuits; among its circuits the
+    // lowest native system id 471829 supplies the circuit number "1".
+    assert_eq!(
+        system_sets.get("471596"),
+        Some(&BTreeMap::from([(
+            "Electrical - Circuiting",
+            vec![("System Name".to_string(), "1".to_string())],
+        )])),
+        "electrical-only product 471596 must keep its circuit set in system-id order"
     );
 }

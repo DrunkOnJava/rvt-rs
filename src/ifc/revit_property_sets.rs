@@ -407,6 +407,9 @@ pub(crate) fn attach_counting_local_only(
         let mut derived_added = 0;
         if let Some(sets) = derived.by_element.get(id) {
             for (label, properties) in sets {
+                if properties.is_empty() {
+                    continue;
+                }
                 let set = instance.entry(*label).or_default();
                 for property in properties {
                     if !set.iter().any(|p| p.name == property.name) {
@@ -553,12 +556,14 @@ fn system_classification_label(classification: i64) -> Option<&'static str> {
 /// `Electrical - Circuiting`; an electrical circuit never writes to
 /// `Mechanical` or `Plumbing`.
 ///
-/// Each member element receives derived system properties in one domain set
-/// only: the first non-electrical set its systems name (in ascending native
-/// system id order), or `Electrical - Circuiting` when it belongs to no
-/// non-electrical system. A product that is both mechanical/plumbing/fire
-/// equipment and on an electrical circuit therefore keeps its domain set and
-/// does not also get an `Electrical - Circuiting` set from the circuit.
+/// Each member element receives derived system properties in every mapped
+/// non-electrical domain it belongs to, one set per domain; a value is taken
+/// from the lowest native system id in that domain that supplies it. An
+/// `Electrical - Circuiting` set is written only when the member belongs to
+/// no mapped non-electrical domain. A product that is both
+/// mechanical/plumbing/fire equipment and on an electrical circuit therefore
+/// keeps all of its non-electrical sets and does not also get an
+/// `Electrical - Circuiting` set from the circuit.
 fn system_property_set(domain: crate::native_connectors::MepSystemDomain) -> Option<&'static str> {
     use crate::native_connectors::MepSystemDomain;
     match domain {
@@ -604,22 +609,31 @@ pub struct SystemPropertySetDiagnostics {
     pub systems_unmapped_by_classification: BTreeMap<String, usize>,
     /// Distinct member products that belong to systems of more than one
     /// mapped property set (for example mechanical equipment on an electrical
-    /// circuit). Only one of those sets is written; the others are counted
-    /// in `suppressed_products_by_set`.
+    /// circuit, or equipment on both a plumbing and a fire protection
+    /// system). All mapped non-electrical sets are written; an electrical
+    /// set is suppressed when the product also belongs to a non-electrical
+    /// domain and is counted in `suppressed_products_by_set`.
     #[serde(default)]
     pub products_with_multiple_domain_systems: usize,
-    /// Distinct member products whose system attributes in a mapped set were
-    /// not written because another set was selected for the product, by the
-    /// suppressed set name. A product counts once per suppressed set.
+    /// Distinct member products whose mapped set was suppressed because the
+    /// product also belongs to a non-electrical domain, by the suppressed
+    /// set name (`Electrical - Circuiting` under the current policy). This
+    /// is a product-level upper bound on products that actually lose
+    /// attributes: a product counts once per suppressed set even when every
+    /// entry of the suppressed systems was empty or collided with an already
+    /// written property of the same name.
     #[serde(default)]
     pub suppressed_products_by_set: BTreeMap<String, usize>,
-    /// Distinct member products actually assigned to each property set.
+    /// Distinct member products actually assigned to each written property
+    /// set (a set with at least one derived property actually written). A
+    /// product can appear in several non-electrical sets, and never in both
+    /// `Electrical - Circuiting` and a non-electrical set.
     pub products_by_set: BTreeMap<String, usize>,
     /// Distinct member products actually assigned to each property set, by
-    /// the chosen system's classification (`"none"` where the type record
-    /// has none): the per-classification mapping counts. A product belongs
-    /// to exactly one set, but may have systems of several classifications
-    /// within that set.
+    /// the classification of the systems of that set (`"none"` where the
+    /// type record has none): the per-classification mapping counts. A
+    /// product may appear in several non-electrical sets, and within one set
+    /// may have systems of several classifications.
     pub products_by_set_classification: BTreeMap<String, BTreeMap<String, usize>>,
     /// Systems whose type classification was unrecognized; their
     /// `System Classification` property is omitted, other properties stay.
@@ -650,8 +664,10 @@ pub struct SystemPropertySetDiagnostics {
 /// native system and system type records (`native_connectors::connector_ports`,
 /// RE-538): its classification, name, type and abbreviation, written in the
 /// property set of the system's domain ([`system_property_set`]). A member
-/// with several systems takes the first system's value for each name in
-/// each set.
+/// receives one set for every mapped non-electrical domain it belongs to and
+/// an `Electrical - Circuiting` set only when it has no mapped non-electrical
+/// domain; within a domain the lowest native system id supplying each
+/// non-empty value wins. A set with no actual derived property is not kept.
 fn system_properties(
     file: &mut RevitFile,
     model: &IfcModel,
@@ -705,9 +721,10 @@ fn system_properties(
     let mut products_by_set: BTreeMap<&'static str, BTreeSet<u64>> = BTreeMap::new();
     let mut products_by_set_classification: BTreeMap<(&'static str, String), BTreeSet<u64>> =
         BTreeMap::new();
-    // Mapped systems, and the member lookup used to choose one set per
-    // product: a product can be a member of a duct/pipe system and of an
-    // electrical circuit at the same time.
+    // Mapped systems, and the member lookup used to choose the written sets
+    // per product: a product can be a member of a duct/pipe system and of
+    // an electrical circuit at the same time, and every mapped
+    // non-electrical domain keeps its own set.
     struct MappedSystem {
         label: &'static str,
         classification_key: String,
@@ -778,55 +795,67 @@ fn system_properties(
     }
     let electrical = "Electrical - Circuiting";
     for (member, system_ids) in members_by_system {
-        // Prefer the first non-electrical set in ascending system id order;
-        // fall back to electrical circuiting when that is the only domain.
-        let selected = system_ids
+        let labels: BTreeSet<&'static str> = system_ids
             .iter()
-            .find_map(|system_id| {
-                let system = &mapped[system_id];
-                (system.label != electrical).then_some(system.label)
-            })
-            .unwrap_or(electrical);
-        let mut labels: BTreeSet<&'static str> = BTreeSet::new();
-        for system_id in &system_ids {
-            labels.insert(mapped[system_id].label);
-        }
+            .map(|system_id| mapped[system_id].label)
+            .collect();
+        let non_electrical: BTreeSet<&'static str> = labels
+            .iter()
+            .copied()
+            .filter(|label| *label != electrical)
+            .collect();
+        // Keep every non-electrical domain; electrical circuiting is only
+        // written when the product has no mapped non-electrical domain.
+        let selected: BTreeSet<&'static str> = if non_electrical.is_empty() {
+            labels.clone()
+        } else {
+            non_electrical
+        };
         if labels.len() > 1 {
             stats.products_with_multiple_domain_systems += 1;
         }
-        for label in labels.iter().filter(|label| **label != selected) {
+        for label in labels.iter().filter(|label| !selected.contains(*label)) {
             *stats
                 .suppressed_products_by_set
                 .entry((*label).to_string())
                 .or_default() += 1;
         }
-        products_by_set.entry(selected).or_default().insert(member);
-        let set = out
-            .by_element
-            .entry(member)
-            .or_default()
-            .entry(selected)
-            .or_default();
-        for system_id in &system_ids {
-            let system = &mapped[system_id];
-            if system.label != selected {
-                continue;
-            }
-            products_by_set_classification
-                .entry((selected, system.classification_key.clone()))
-                .or_default()
-                .insert(member);
-            for (name, value) in &system.entries {
-                let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
+        for label in selected {
+            let mut properties: Vec<Property> = Vec::new();
+            for system_id in &system_ids {
+                let system = &mapped[system_id];
+                if system.label != label {
                     continue;
-                };
-                if !set.iter().any(|property| property.name == *name) {
-                    set.push(Property {
-                        name: (*name).to_string(),
-                        value: PropertyValue::Text(value.to_string()),
-                    });
+                }
+                for (name, value) in &system.entries {
+                    let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
+                        continue;
+                    };
+                    if !properties.iter().any(|property| property.name == *name) {
+                        properties.push(Property {
+                            name: (*name).to_string(),
+                            value: PropertyValue::Text(value.to_string()),
+                        });
+                    }
                 }
             }
+            if properties.is_empty() {
+                continue;
+            }
+            products_by_set.entry(label).or_default().insert(member);
+            for system_id in &system_ids {
+                let system = &mapped[system_id];
+                if system.label == label {
+                    products_by_set_classification
+                        .entry((label, system.classification_key.clone()))
+                        .or_default()
+                        .insert(member);
+                }
+            }
+            out.by_element
+                .entry(member)
+                .or_default()
+                .insert(label, properties);
         }
     }
     for (label, members) in products_by_set {

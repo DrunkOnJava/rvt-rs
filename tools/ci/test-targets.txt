@@ -175,7 +175,7 @@ real      re19_door_window_wall_negative   corpus=project
 real      reference_values                 corpus=project
 real      reinforcing_bars                 corpus=sample-projects
 real      revit_global_ids                 corpus=project
-real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
+real      revit_property_sets              corpus=project,sample-projects local=nordic_office_fire_exit_is_revits_in_identity_data needs:sample-projects=rme_basic_derived_system_properties_have_one_domain_pset_each
 real      room_height_before_2024          corpus=sample-projects
 real      room_net_volume_before_2024      corpus=sample-projects
 real      rooms_by_their_solid             corpus=none
