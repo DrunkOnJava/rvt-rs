@@ -224,22 +224,11 @@ pub(super) fn recover_2023_records(
         .filter(|element| element.class == "StructuralFraming")
         .filter_map(|element| element.id.and_then(|id| selected.get(&id)).cloned())
         .collect();
-    let columns: Vec<per::PartitionElementRecord> = selected
-        .values()
-        .filter(|record| {
-            matches!(
-                record.builtin_category,
-                per::OST_COLUMNS | per::OST_STRUCTURAL_COLUMNS
-            )
-        })
-        .cloned()
-        .collect();
-    let beam_trims = crate::element_record_beam_cuts::beam_column_trims(&framing, &columns);
-    for beam in out.products.iter_mut() {
-        if let Some(trim) = beam.id.and_then(|id| beam_trims.get(&id)) {
-            apply_beam_column_trim(beam, trim);
-        }
-    }
+    // Round 9: the RE-122 column-face trim is not applied. It was fitted on
+    // eight beams of one Revit 2023 model, while on the NX Revit 2020 save and
+    // B13 it moves record boxes that already match the saved mesh, and it kept
+    // the saved-graphics pass from replacing them. Measured results are in the
+    // round-9 report; re-enable only behind a measured gate.
     // --- Rooms' numbers and names (RE-117) ---
     let room_ids: BTreeSet<u32> = out.rooms.iter().filter_map(|room| room.id).collect();
     attach_room_parameter_entries(rf, revit_version, &room_ids, &mut out.rooms);
