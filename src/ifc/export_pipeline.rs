@@ -368,6 +368,14 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
+    /// Revit's own parameter sets were written, but the derived MEP system
+    /// properties could not be read; only those derived properties are
+    /// skipped.
+    #[non_exhaustive]
+    RevitPropertySetsSystemsSkipped {
+        /// The reason.
+        error: String,
+    },
     /// Family instances related to the ones nested in them (#2368).
     #[non_exhaustive]
     NestedParts {
@@ -555,6 +563,7 @@ impl ExportNote {
             | Self::FamilyRevolutionsSkipped { error }
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
+            | Self::RevitPropertySetsSystemsSkipped { error }
             | Self::NestedPartsSkipped { error }
             | Self::NestedDevicesSkipped { error }
             | Self::ProjectNamesSkipped { error }
@@ -609,6 +618,10 @@ impl fmt::Display for ExportNote {
             Self::RevitPropertySetsSkipped { error } => {
                 write!(f, "Revit property sets not written: {error}")
             }
+            Self::RevitPropertySetsSystemsSkipped { error } => write!(
+                f,
+                "Revit property sets written without derived MEP system properties: {error}"
+            ),
             Self::NestedParts { wholes, parts } => write!(
                 f,
                 "{parts} nested family instances related to the {wholes} they are placed in"
@@ -1134,6 +1147,9 @@ fn run_export_steps(
                 // as after every other step that changes the model.
                 recount_exported(&mut diagnostics, &model);
                 diagnostics.revit_property_sets_local_only_values = Some(local_only_values);
+                if let Some(error) = systems.error.clone() {
+                    notes.push(ExportNote::RevitPropertySetsSystemsSkipped { error });
+                }
                 diagnostics.revit_property_sets_systems = Some(systems);
                 notes.push(ExportNote::RevitPropertySets {
                     elements: report.elements,

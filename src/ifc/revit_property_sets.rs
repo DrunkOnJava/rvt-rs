@@ -335,7 +335,18 @@ pub(crate) fn attach_counting_local_only(
     let mut report = Report::default();
     let ids: BTreeSet<u64> = by_id.keys().copied().collect();
     let saved = crate::research::native_element_parameters::read(file, &ids)?;
-    let (derived, mut system_stats) = system_properties(file, model)?;
+    // A connector or native-system read failure only loses the derived
+    // system properties: the native Revit parameter sets are still attached.
+    let (derived, mut system_stats) = match system_properties(file, model) {
+        Ok(system) => system,
+        Err(error) => (
+            SystemProperties::default(),
+            SystemPropertySetDiagnostics {
+                error: Some(format!("{error:#}")),
+                ..SystemPropertySetDiagnostics::default()
+            },
+        ),
+    };
     // Where each element's sets already are, by (element, set name).
     let mut held: BTreeMap<(usize, String), usize> = BTreeMap::new();
     for (position, entity) in model.entities.iter().enumerate() {
@@ -494,9 +505,12 @@ fn curtain_wall_lengths(model: &IfcModel) -> impl Iterator<Item = (usize, f64)> 
 /// Revit's English label for a system type's `m_basicSystemType`, the
 /// classification RE-538 measured on the systems of `rme_basic`,
 /// `rme_advanced` and Snowdon Towers. A class none of those files has (for
-/// example `Other Air`, `Vent` or `Dry Fire Protection`) has no measured
-/// label and returns `None`: the system classification is left out and
-/// counted in [`SystemPropertySetDiagnostics::classifications_unknown`].
+/// example `Other Air`, `Vent`, `Dry Fire Protection`, `Pre-Action Fire
+/// Protection` or `Other Fire Protection`) has no measured label and returns
+/// `None`: the `System Classification` property is left out and the
+/// classification number is counted in
+/// [`SystemPropertySetDiagnostics::classifications_unknown`], even where the
+/// property set itself is known from the group description.
 fn system_classification_label(classification: i64) -> Option<&'static str> {
     match classification {
         1 => Some("Supply Air"),
@@ -517,20 +531,35 @@ fn system_classification_label(classification: i64) -> Option<&'static str> {
 ///
 /// The set names follow Revit's English parameter group labels
 /// (`LabelUtils.GetLabelForGroup`, the convention of [`GROUP_LABELS`] and
-/// RE-210/RE-515): a duct system (`RbsHvacSystem`) is mechanical, a pipe
-/// system (`RbsPipingSystem`, which also serves cable carriers and conduits)
-/// is plumbing, and an electrical circuit (`RbsElectricalSystem`) is
-/// electrical circuiting. None of these is claimed to be an IFC standard
-/// property set; they are Revit's own property-set names as the rest of this
-/// module writes them. A circuit's only saved value is its number
-/// (`m_number`), written as `System Name` in `Electrical - Circuiting`; an
-/// electrical circuit never writes to `Mechanical`.
-fn system_property_set(domain: crate::native_connectors::MepSystemDomain) -> &'static str {
+/// RE-210/RE-515). The native record family alone does not choose the set:
+/// `RbsPipingSystem` carries plumbing, mechanical (hydronic) and fire
+/// protection systems, and [`crate::native_connectors::MepSystemDomain`] is
+/// resolved from the type's classification (RE-538, RE-530, and the MEP
+/// `probe_system_type_fields` names):
+///
+/// - `Mechanical`: duct systems (`RbsHvacSystem`, classifications 1-3) and
+///   hydronic supply/return pipe systems (classifications 7, 8);
+/// - `Plumbing`: sanitary (16), vent (17), domestic hot water (19) and
+///   domestic cold water (20) pipe systems;
+/// - `Fire Protection`: wet (23), dry (24), pre-action (25) and other (26)
+///   fire protection pipe systems (`GROUP_LABELS`'s `fireProtection` label);
+/// - `Electrical - Circuiting`: electrical circuits (`RbsElectricalSystem`).
+///
+/// A pipe system whose domain is `Unmapped` (classification 22 "Other",
+/// missing, or unobserved) takes no derived property set at all. None of
+/// these is claimed to be an IFC standard property set; they are Revit's own
+/// property-set names as the rest of this module writes them. A circuit's
+/// only saved value is its number (`m_number`), written as `System Name` in
+/// `Electrical - Circuiting`; an electrical circuit never writes to
+/// `Mechanical` or `Plumbing`.
+fn system_property_set(domain: crate::native_connectors::MepSystemDomain) -> Option<&'static str> {
     use crate::native_connectors::MepSystemDomain;
     match domain {
-        MepSystemDomain::Hvac => "Mechanical",
-        MepSystemDomain::Piping => "Plumbing",
-        MepSystemDomain::ElectricalCircuit => "Electrical - Circuiting",
+        MepSystemDomain::Mechanical => Some("Mechanical"),
+        MepSystemDomain::Plumbing => Some("Plumbing"),
+        MepSystemDomain::FireProtection => Some("Fire Protection"),
+        MepSystemDomain::ElectricalCircuit => Some("Electrical - Circuiting"),
+        MepSystemDomain::Unmapped => None,
     }
 }
 
@@ -551,12 +580,35 @@ pub struct SystemPropertySetDiagnostics {
     pub derived_only_elements: usize,
     /// MEP systems read from the file.
     pub systems: usize,
-    /// Systems mapped to each property set, by set name.
+    /// Flow systems mapped to each property set, by set name. Systems with
+    /// no evidenced domain are counted in `systems_unmapped`, not here.
     pub systems_by_set: BTreeMap<String, usize>,
+    /// Flow systems by the classification number their type record holds
+    /// (`m_basicSystemType`); `"none"` counts flow systems whose type record
+    /// has no classification. Circuits have no classification and are not
+    /// counted here.
+    pub systems_by_classification: BTreeMap<String, usize>,
+    /// Flow systems whose domain has no evidenced property set
+    /// (`MepSystemDomain::Unmapped`); their derived system properties are
+    /// skipped.
+    pub systems_unmapped: usize,
+    /// Those unmapped flow systems, by classification (`"none"` where the
+    /// type record has none).
+    pub systems_unmapped_by_classification: BTreeMap<String, usize>,
+    /// Distinct member products assigned to each property set.
+    pub products_by_set: BTreeMap<String, usize>,
+    /// Distinct member products assigned to each property set, by the
+    /// system's classification (`"none"` where the type record has none):
+    /// the per-classification mapping counts. A product may belong to
+    /// several classifications and sets.
+    pub products_by_set_classification: BTreeMap<String, BTreeMap<String, usize>>,
     /// Systems whose type classification was unrecognized; their
     /// `System Classification` property is omitted, other properties stay.
+    /// Classification 0 is unrecognized and counted here.
     pub classification_unknown_systems: usize,
-    /// Unrecognized classification numbers and how many systems held each.
+    /// Unrecognized classification numbers (including `"0"`) and how many
+    /// systems held each. Flow systems with no classification at all are
+    /// counted under `"none"` in `systems_by_classification`.
     pub classifications_unknown: BTreeMap<String, usize>,
     /// Flow systems with a non-empty system type abbreviation written.
     pub abbreviations_present: usize,
@@ -568,8 +620,10 @@ pub struct SystemPropertySetDiagnostics {
     /// Flow systems whose type record was not found (no type name,
     /// classification or abbreviation).
     pub type_records_missing: usize,
-    /// Set when the native read failed and no system properties were
-    /// attached; the export note carries the same error.
+    /// Set when the MEP system read failed. The derived system properties
+    /// are skipped, while the native Revit parameter sets are still
+    /// attached; the export note `RevitPropertySetsSystemsSkipped` carries
+    /// the same error.
     pub error: Option<String>,
 }
 
@@ -629,11 +683,20 @@ fn system_properties(
         systems: read.systems.len(),
         ..SystemPropertySetDiagnostics::default()
     };
+    let mut products_by_set: BTreeMap<&'static str, BTreeSet<u64>> = BTreeMap::new();
+    let mut products_by_set_classification: BTreeMap<(&'static str, String), BTreeSet<u64>> =
+        BTreeMap::new();
     for system in read.systems.values() {
-        let label = system_property_set(system.domain);
-        *stats.systems_by_set.entry(label.to_string()).or_default() += 1;
         use crate::native_connectors::MepSystemDomain;
+        let classification_key = system
+            .classification
+            .map(|classification| classification.to_string())
+            .unwrap_or_else(|| "none".to_string());
         if system.domain != MepSystemDomain::ElectricalCircuit {
+            *stats
+                .systems_by_classification
+                .entry(classification_key.clone())
+                .or_default() += 1;
             if system.abbreviation.is_some() {
                 stats.abbreviations_present += 1;
             } else if system.type_name.is_some() || system.classification.is_some() {
@@ -642,7 +705,7 @@ fn system_properties(
                 stats.type_records_missing += 1;
             }
             if let Some(classification) = system.classification {
-                if classification != 0 && system_classification_label(classification).is_none() {
+                if system_classification_label(classification).is_none() {
                     stats.classification_unknown_systems += 1;
                     *stats
                         .classifications_unknown
@@ -651,6 +714,15 @@ fn system_properties(
                 }
             }
         }
+        let Some(label) = system_property_set(system.domain) else {
+            stats.systems_unmapped += 1;
+            *stats
+                .systems_unmapped_by_classification
+                .entry(classification_key)
+                .or_default() += 1;
+            continue;
+        };
+        *stats.systems_by_set.entry(label.to_string()).or_default() += 1;
         let entries = [
             (
                 "System Classification",
@@ -664,6 +736,11 @@ fn system_properties(
             ("System Abbreviation", system.abbreviation.clone()),
         ];
         for &member in &system.members {
+            products_by_set.entry(label).or_default().insert(member);
+            products_by_set_classification
+                .entry((label, classification_key.clone()))
+                .or_default()
+                .insert(member);
             let set = out
                 .by_element
                 .entry(member)
@@ -682,6 +759,18 @@ fn system_properties(
                 }
             }
         }
+    }
+    for (label, members) in products_by_set {
+        stats
+            .products_by_set
+            .insert(label.to_string(), members.len());
+    }
+    for ((label, classification), members) in products_by_set_classification {
+        stats
+            .products_by_set_classification
+            .entry(label.to_string())
+            .or_default()
+            .insert(classification, members.len());
     }
     Ok((out, stats))
 }

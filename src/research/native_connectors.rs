@@ -169,9 +169,10 @@ const POWER_CIRCUIT: i64 = 6;
 /// An MEP system, from its own native record (RE-538).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MepSystem {
-    /// The native record family the system came from: a duct or pipe system,
-    /// or an electrical circuit. A circuit's members are electrical loads or
-    /// conduit, never mechanical or plumbing elements.
+    /// The Revit property-group domain the system's derived properties belong
+    /// to, from the native record family and the type's classification
+    /// ([`property_set_domain`]): mechanical, plumbing, fire protection,
+    /// electrical circuiting, or no evidenced domain (`Unmapped`).
     pub domain: MepSystemDomain,
     /// A duct or pipe system's `m_strName`, or a circuit's `m_number`.
     pub name: Option<String>,
@@ -192,23 +193,71 @@ pub struct MepSystem {
     pub ports: BTreeSet<(u64, u32)>,
 }
 
-/// Which native system record a [`MepSystem`] came from (RE-538).
+/// The Revit property-group domain of a [`MepSystem`]'s derived properties
+/// (RE-538, RE-530, and `probe_system_type_fields` on the MEP model).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MepSystemDomain {
-    /// `RbsHvacSystem`, a duct system.
+    /// Duct systems of `RbsHvacSystem`, and hydronic supply/return pipe
+    /// systems of `RbsPipingSystem` (classifications 7 and 8).
     #[default]
+    Mechanical,
+    /// Sanitary, vent, domestic hot water and domestic cold water pipe
+    /// systems (classifications 16, 17, 19 and 20).
+    Plumbing,
+    /// Wet, dry, pre-action and other fire protection pipe systems
+    /// (classifications 23, 24, 25 and 26).
+    FireProtection,
+    /// `RbsElectricalSystem`, an electrical circuit.
+    ElectricalCircuit,
+    /// A pipe system whose classification has no evidenced domain (for
+    /// example classification 22 "Other", an unobserved class, or none): its
+    /// derived system properties are skipped and counted, never assigned to
+    /// another group.
+    Unmapped,
+}
+
+/// Which native record family a duct or pipe system came from (RE-538).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FlowRecordFamily {
+    /// `RbsHvacSystem`, a duct system.
     Hvac,
     /// `RbsPipingSystem`, a pipe system.
     Piping,
-    /// `RbsElectricalSystem`, an electrical circuit.
-    ElectricalCircuit,
+}
+
+/// The property-group domain of a flow system from its native family and
+/// the system type's `m_basicSystemType` classification.
+///
+/// - Duct systems (`RbsHvacSystem`, classifications 1 Supply Air, 2 Return
+///   Air, 3 Exhaust Air) are mechanical.
+/// - Pipe classifications 7 and 8 are hydronic supply and return (RE-530
+///   names them "supply and return hydronic"; the MEP probe names the types
+///   `M-空调冷水供水系统` and `M-空调冷水回水系统`), so they are mechanical.
+/// - 16 Sanitary, 17 vent, 19 Domestic Hot Water and 20 Domestic Cold Water
+///   are plumbing (RE-530; the MEP probe names 17 `P-通气系统`).
+/// - 23 Wet Fire Protection (RE-530/RE-538), 24 dry, 25 pre-action and 26
+///   other fire protection are fire protection (the MEP probe names 24
+///   `干式消防系统`, 25 `预作用消防系统` and 26 `其他消防系统`; RE-530 records
+///   revit-ifc naming dry and pre-action sprinklers).
+/// - Classification 22 "Other pipe" (RE-530) or an unobserved/missing
+///   classification on a pipe system has no evidenced group: `Unmapped`.
+fn property_set_domain(family: FlowRecordFamily, classification: Option<i64>) -> MepSystemDomain {
+    match family {
+        FlowRecordFamily::Hvac => MepSystemDomain::Mechanical,
+        FlowRecordFamily::Piping => match classification {
+            Some(7 | 8) => MepSystemDomain::Mechanical,
+            Some(16 | 17 | 19 | 20) => MepSystemDomain::Plumbing,
+            Some(23..=26) => MepSystemDomain::FireProtection,
+            _ => MepSystemDomain::Unmapped,
+        },
+    }
 }
 
 /// What a system's record holds of [`MepSystem`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SystemRecord {
     Flow {
-        domain: MepSystemDomain,
+        family: FlowRecordFamily,
         name: Option<String>,
         type_id: Option<u64>,
     },
@@ -226,11 +275,11 @@ fn text(fields: &crate::graph_value::Fv, name: &str) -> Option<String> {
 /// A duct or pipe system's record.
 fn flow_system(
     graph: &crate::native_parameters::ObjectGraph,
-    domain: MepSystemDomain,
+    family: FlowRecordFamily,
 ) -> Option<SystemRecord> {
     let fields = &graph.objects.first()?.fields;
     Some(SystemRecord::Flow {
-        domain,
+        family,
         name: text(fields, "m_strName").filter(|name| !name.is_empty()),
         type_id: fields.get("m_typeId").and_then(element_id),
     })
@@ -611,7 +660,7 @@ pub fn connector_ports(
                 agree(
                     &mut system_records,
                     id,
-                    flow_system(graph, MepSystemDomain::Piping),
+                    flow_system(graph, FlowRecordFamily::Piping),
                 );
             }
             Some("RbsElectricalSystem") => {
@@ -624,7 +673,7 @@ pub fn connector_ports(
                 agree(
                     &mut system_records,
                     id,
-                    flow_system(graph, MepSystemDomain::Hvac),
+                    flow_system(graph, FlowRecordFamily::Hvac),
                 );
                 let state = graph
                     .objects
@@ -720,15 +769,16 @@ pub fn connector_ports(
         .filter_map(|(&id, record)| {
             let system = match record.as_ref()? {
                 SystemRecord::Flow {
-                    domain,
+                    family,
                     name,
                     type_id,
                 } => {
                     let (type_name, classification, abbreviation) = type_id
                         .and_then(|type_id| system_types.get(&type_id).cloned().flatten())
                         .unwrap_or_default();
+                    let domain = property_set_domain(*family, classification);
                     MepSystem {
-                        domain: *domain,
+                        domain,
                         name: name.clone(),
                         type_name,
                         abbreviation,
