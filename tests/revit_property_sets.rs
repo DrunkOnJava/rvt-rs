@@ -201,11 +201,14 @@ fn rme_basic_sample() -> Option<PathBuf> {
 /// A product that belongs to several mapped system domains keeps a written
 /// set for every non-electrical domain and gets `Electrical - Circuiting` only
 /// when it has no non-electrical domain. On the official RME basic sample the
-/// 44 dual-domain products keep their Mechanical or Plumbing set and do not
+/// 44 dual-domain products all pair one non-electrical domain with an
+/// electrical circuit: they keep their Mechanical or Plumbing set and do not
 /// get an `Electrical - Circuiting` copy (rme_basic/full Pset ownership
-/// anomaly); the diagnostics report the same counts.
+/// anomaly); the diagnostics report the same counts. The multi-non-electrical
+/// branch is exercised by the synthetic systems in
+/// [`derived_system_properties_write_each_non_electrical_domain_and_suppress_electrical`].
 #[test]
-fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
+fn rme_basic_derived_system_properties_keep_non_electrical_psets_and_suppress_electrical() {
     let Some(path) = rme_basic_sample() else {
         eprintln!(
             "skipping: the official RME basic sample is not in RVT_SAMPLE_PROJECTS_DIR/RVT_SAMPLES_DIR/RVT_PROJECT_CORPUS_DIR"
@@ -376,7 +379,7 @@ fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
             ("Mechanical".to_string(), 2246),
             ("Plumbing".to_string(), 175),
         ]),
-        "products_by_set counts the products actually assigned to each written set"
+        "products_by_set counts the products with derived candidate properties in each written set"
     );
     assert_eq!(
         system_stats.systems_by_set,
@@ -469,4 +472,313 @@ fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
         )])),
         "electrical-only product 471596 must keep its circuit set in system-id order"
     );
+}
+
+/// Synthetic MEP systems exercise the branch the official samples do not:
+/// a product in at least two non-electrical mapped domains keeps an
+/// independent property set per domain, with ascending system-id precedence
+/// within a domain, no `Electrical - Circuiting` set, and diagnostics that
+/// count a classification only when that system contributed a property.
+#[test]
+fn derived_system_properties_write_each_non_electrical_domain_and_suppress_electrical() {
+    use rvt::ifc::revit_property_sets::derive_system_property_sets_for_systems;
+    use rvt::research::native_connectors::{MepSystem, MepSystemDomain};
+
+    fn system(
+        domain: MepSystemDomain,
+        name: Option<&str>,
+        type_name: Option<&str>,
+        abbreviation: Option<&str>,
+        classification: Option<i64>,
+        members: &[u64],
+    ) -> MepSystem {
+        MepSystem {
+            domain,
+            name: name.map(str::to_string),
+            type_name: type_name.map(str::to_string),
+            abbreviation: abbreviation.map(str::to_string),
+            classification,
+            predefined_type: None,
+            members: members.iter().copied().collect(),
+            ports: BTreeSet::new(),
+        }
+    }
+
+    let mut systems = BTreeMap::new();
+    // Product 100: one full Mechanical system, a second Mechanical system that
+    // supplies nothing new, a Plumbing system, a Fire Protection system and
+    // an electrical circuit whose set must be suppressed.
+    systems.insert(
+        10,
+        system(
+            MepSystemDomain::Mechanical,
+            Some("Mechanical Supply Air 1"),
+            Some("Supply Air"),
+            Some("SA"),
+            Some(1),
+            &[100],
+        ),
+    );
+    systems.insert(
+        11,
+        system(
+            MepSystemDomain::Mechanical,
+            Some("Mechanical Return Air 1"),
+            Some("Return Air"),
+            Some("RA"),
+            Some(2),
+            &[100],
+        ),
+    );
+    systems.insert(
+        20,
+        system(
+            MepSystemDomain::Plumbing,
+            Some("Domestic Cold Water 1"),
+            Some("Domestic Cold Water 1"),
+            Some("DCW"),
+            Some(20),
+            &[100],
+        ),
+    );
+    systems.insert(
+        30,
+        system(
+            MepSystemDomain::FireProtection,
+            Some("Wet Fire 1"),
+            Some("Wet Fire Protection 1"),
+            Some("WF"),
+            Some(23),
+            &[100],
+        ),
+    );
+    systems.insert(
+        40,
+        system(
+            MepSystemDomain::ElectricalCircuit,
+            Some("7"),
+            None,
+            None,
+            None,
+            &[100],
+        ),
+    );
+    // Product 200: two Mechanical systems of different classifications; the
+    // lower id supplies Classification/Type/Abbreviation, the higher id fills
+    // only the missing Name. It also belongs to Plumbing and an electrical
+    // circuit.
+    systems.insert(
+        50,
+        system(
+            MepSystemDomain::Mechanical,
+            None,
+            Some("Exhaust Air"),
+            Some("EA"),
+            Some(3),
+            &[200],
+        ),
+    );
+    systems.insert(
+        60,
+        system(
+            MepSystemDomain::Mechanical,
+            Some("Hydronic Supply 1"),
+            Some("Hydronic Supply"),
+            None,
+            Some(7),
+            &[200],
+        ),
+    );
+    systems.insert(
+        70,
+        system(
+            MepSystemDomain::Plumbing,
+            Some("Sanitary 1"),
+            Some("Sanitary 1"),
+            None,
+            Some(16),
+            &[200],
+        ),
+    );
+    systems.insert(
+        90,
+        system(
+            MepSystemDomain::ElectricalCircuit,
+            Some("8"),
+            None,
+            None,
+            None,
+            &[200],
+        ),
+    );
+    // Product 300: electrical only, so its circuit number is written.
+    systems.insert(
+        95,
+        system(
+            MepSystemDomain::ElectricalCircuit,
+            Some("3"),
+            None,
+            None,
+            None,
+            &[300],
+        ),
+    );
+
+    let (sets, stats) = derive_system_property_sets_for_systems(&systems);
+    let text = |member: u64, set: &str| -> Vec<(&str, &str)> {
+        sets[&member][set]
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect()
+    };
+
+    assert_eq!(
+        sets[&100].keys().map(String::as_str).collect::<Vec<_>>(),
+        vec!["Fire Protection", "Mechanical", "Plumbing"],
+        "product 100 gets one independent set per non-electrical domain"
+    );
+    assert_eq!(
+        text(100, "Mechanical"),
+        vec![
+            ("System Classification", "Supply Air"),
+            ("System Name", "Mechanical Supply Air 1"),
+            ("System Type", "Supply Air"),
+            ("System Abbreviation", "SA"),
+        ],
+        "Mechanical uses the lowest system id and keeps its property order"
+    );
+    assert_eq!(
+        text(100, "Plumbing"),
+        vec![
+            ("System Classification", "Domestic Cold Water"),
+            ("System Name", "Domestic Cold Water 1"),
+            ("System Type", "Domestic Cold Water 1"),
+            ("System Abbreviation", "DCW"),
+        ]
+    );
+    assert_eq!(
+        text(100, "Fire Protection"),
+        vec![
+            ("System Classification", "Wet Fire Protection"),
+            ("System Name", "Wet Fire 1"),
+            ("System Type", "Wet Fire Protection 1"),
+            ("System Abbreviation", "WF"),
+        ]
+    );
+    assert!(
+        !sets[&100].contains_key("Electrical - Circuiting"),
+        "circuit 40 is suppressed for product 100"
+    );
+
+    assert_eq!(
+        sets[&200].keys().map(String::as_str).collect::<Vec<_>>(),
+        vec!["Mechanical", "Plumbing"]
+    );
+    assert_eq!(
+        text(200, "Mechanical"),
+        vec![
+            ("System Classification", "Exhaust Air"),
+            ("System Type", "Exhaust Air"),
+            ("System Abbreviation", "EA"),
+            ("System Name", "Hydronic Supply 1"),
+        ],
+        "a later system fills only the property name still missing, after the first system's order"
+    );
+    assert_eq!(
+        text(200, "Plumbing"),
+        vec![
+            ("System Classification", "Sanitary"),
+            ("System Name", "Sanitary 1"),
+            ("System Type", "Sanitary 1"),
+        ]
+    );
+    assert!(
+        !sets[&200].contains_key("Electrical - Circuiting"),
+        "circuit 90 is suppressed for product 200"
+    );
+
+    assert_eq!(
+        sets[&300].keys().map(String::as_str).collect::<Vec<_>>(),
+        vec!["Electrical - Circuiting"]
+    );
+    assert_eq!(
+        text(300, "Electrical - Circuiting"),
+        vec![("System Name", "3")],
+        "Electrical - Circuiting carries only the circuit number"
+    );
+    assert_eq!(sets.len(), 3, "products 100, 200 and 300");
+
+    assert_eq!(stats.systems, 10);
+    assert_eq!(
+        stats.systems_by_set,
+        BTreeMap::from([
+            ("Electrical - Circuiting".to_string(), 3),
+            ("Fire Protection".to_string(), 1),
+            ("Mechanical".to_string(), 4),
+            ("Plumbing".to_string(), 2),
+        ])
+    );
+    assert_eq!(
+        stats.systems_by_classification,
+        BTreeMap::from([
+            ("1".to_string(), 1),
+            ("2".to_string(), 1),
+            ("3".to_string(), 1),
+            ("7".to_string(), 1),
+            ("16".to_string(), 1),
+            ("20".to_string(), 1),
+            ("23".to_string(), 1),
+        ])
+    );
+    assert_eq!(
+        stats.products_by_set,
+        BTreeMap::from([
+            ("Electrical - Circuiting".to_string(), 1),
+            ("Fire Protection".to_string(), 1),
+            ("Mechanical".to_string(), 2),
+            ("Plumbing".to_string(), 2),
+        ])
+    );
+    assert_eq!(
+        stats.products_by_set_classification,
+        BTreeMap::from([
+            (
+                "Electrical - Circuiting".to_string(),
+                BTreeMap::from([("none".to_string(), 1)])
+            ),
+            (
+                "Fire Protection".to_string(),
+                BTreeMap::from([("23".to_string(), 1)])
+            ),
+            (
+                "Mechanical".to_string(),
+                BTreeMap::from([
+                    ("1".to_string(), 1),
+                    ("3".to_string(), 1),
+                    ("7".to_string(), 1),
+                ])
+            ),
+            (
+                "Plumbing".to_string(),
+                BTreeMap::from([("16".to_string(), 1), ("20".to_string(), 1)])
+            ),
+        ]),
+        "Mechanical does not count product 100 under Return Air (2) because system 11 contributed no property"
+    );
+    assert_eq!(stats.products_with_multiple_domain_systems, 2);
+    assert_eq!(
+        stats.suppressed_products_by_set,
+        BTreeMap::from([("Electrical - Circuiting".to_string(), 2)])
+    );
+    assert_eq!(stats.abbreviations_present, 5);
+    assert_eq!(stats.abbreviations_absent, 2);
+    assert_eq!(stats.type_records_missing, 0);
+    assert_eq!(stats.systems_unmapped, 0);
+    assert_eq!(stats.classification_unknown_systems, 0);
+    assert_eq!(
+        stats.properties_by_set,
+        BTreeMap::new(),
+        "merge-dependent diagnostics stay zero in the pure derivation helper"
+    );
+    assert_eq!(stats.derived_only_elements, 0);
 }

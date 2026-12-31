@@ -624,16 +624,23 @@ pub struct SystemPropertySetDiagnostics {
     /// written property of the same name.
     #[serde(default)]
     pub suppressed_products_by_set: BTreeMap<String, usize>,
-    /// Distinct member products actually assigned to each written property
-    /// set (a set with at least one derived property actually written). A
-    /// product can appear in several non-electrical sets, and never in both
+    /// Distinct member products for which the derivation has at least one
+    /// non-empty candidate property in each named set, counted before the
+    /// merge with saved native parameters. A product whose candidate names
+    /// all already exist in the destination set is still counted here; use
+    /// `properties_by_set` for the properties actually added. A product can
+    /// appear in several non-electrical sets, and never in both
     /// `Electrical - Circuiting` and a non-electrical set.
     pub products_by_set: BTreeMap<String, usize>,
-    /// Distinct member products actually assigned to each property set, by
-    /// the classification of the systems of that set (`"none"` where the
-    /// type record has none): the per-classification mapping counts. A
+    /// Distinct member products for which a system of a given classification
+    /// contributed at least one property to the written set, by set and by
+    /// the contributing systems' classification (`"none"` where the type
+    /// record has none). A product counts once per contributing
+    /// classification, however many systems of that classification supplied
+    /// it. Systems that supplied only empty values, or only property names
+    /// already supplied by a lower native system id, are not counted. A
     /// product may appear in several non-electrical sets, and within one set
-    /// may have systems of several classifications.
+    /// may have contributing systems of several classifications.
     pub products_by_set_classification: BTreeMap<String, BTreeMap<String, usize>>,
     /// Systems whose type classification was unrecognized; their
     /// `System Classification` property is omitted, other properties stay.
@@ -713,9 +720,19 @@ fn system_properties(
         ));
     }
     let read = crate::native_connectors::connector_ports(file, &symbols, &carriers, &segments)?;
+    Ok(derive_system_properties(&read.systems))
+}
+
+/// Derive the system property sets and their diagnostics from already-read
+/// MEP systems. Kept separate from [`system_properties`] so the mapping can
+/// be exercised without a Revit file; the caller only adds the connectors
+/// read from the file.
+fn derive_system_properties(
+    systems: &BTreeMap<u64, crate::native_connectors::MepSystem>,
+) -> (SystemProperties, SystemPropertySetDiagnostics) {
     let mut out = SystemProperties::default();
     let mut stats = SystemPropertySetDiagnostics {
-        systems: read.systems.len(),
+        systems: systems.len(),
         ..SystemPropertySetDiagnostics::default()
     };
     let mut products_by_set: BTreeMap<&'static str, BTreeSet<u64>> = BTreeMap::new();
@@ -732,7 +749,7 @@ fn system_properties(
     }
     let mut mapped: BTreeMap<u64, MappedSystem> = BTreeMap::new();
     let mut members_by_system: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
-    for (&system_id, system) in &read.systems {
+    for (&system_id, system) in systems {
         use crate::native_connectors::MepSystemDomain;
         let classification_key = system
             .classification
@@ -822,11 +839,13 @@ fn system_properties(
         }
         for label in selected {
             let mut properties: Vec<Property> = Vec::new();
+            let mut contributing_classifications: BTreeSet<String> = BTreeSet::new();
             for system_id in &system_ids {
                 let system = &mapped[system_id];
                 if system.label != label {
                     continue;
                 }
+                let mut contributed = false;
                 for (name, value) in &system.entries {
                     let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
                         continue;
@@ -836,21 +855,22 @@ fn system_properties(
                             name: (*name).to_string(),
                             value: PropertyValue::Text(value.to_string()),
                         });
+                        contributed = true;
                     }
+                }
+                if contributed {
+                    contributing_classifications.insert(system.classification_key.clone());
                 }
             }
             if properties.is_empty() {
                 continue;
             }
             products_by_set.entry(label).or_default().insert(member);
-            for system_id in &system_ids {
-                let system = &mapped[system_id];
-                if system.label == label {
-                    products_by_set_classification
-                        .entry((label, system.classification_key.clone()))
-                        .or_default()
-                        .insert(member);
-                }
+            for classification in contributing_classifications {
+                products_by_set_classification
+                    .entry((label, classification))
+                    .or_default()
+                    .insert(member);
             }
             out.by_element
                 .entry(member)
@@ -870,7 +890,52 @@ fn system_properties(
             .or_default()
             .insert(classification, members.len());
     }
-    Ok((out, stats))
+    (out, stats)
+}
+
+/// Derive the system property sets and diagnostics from MEP systems already
+/// read, without a Revit file.
+///
+/// This is a research API for probes and integration tests of the mapping
+/// policy. It returns the text of each product's property sets by set name
+/// (`BTreeMap<member ElementId, BTreeMap<set name, Vec<(property name, value)>>>`)
+/// in the order the derivation writes them, together with the diagnostics.
+/// The counts of `properties_by_set` and `derived_only_elements` need the
+/// native parameter merge and stay zero here.
+#[cfg(feature = "unstable-research")]
+#[doc(hidden)]
+#[allow(clippy::type_complexity)]
+pub fn derive_system_property_sets_for_systems(
+    systems: &BTreeMap<u64, crate::research::native_connectors::MepSystem>,
+) -> (
+    BTreeMap<u64, BTreeMap<String, Vec<(String, String)>>>,
+    SystemPropertySetDiagnostics,
+) {
+    let (out, stats) = derive_system_properties(systems);
+    let sets = out
+        .by_element
+        .into_iter()
+        .map(|(member, sets)| {
+            let sets = sets
+                .into_iter()
+                .map(|(label, properties)| {
+                    let properties = properties
+                        .into_iter()
+                        .map(|property| {
+                            let value = match property.value {
+                                PropertyValue::Text(value) => value,
+                                other => panic!("derived system property must be text: {other:?}"),
+                            };
+                            (property.name, value)
+                        })
+                        .collect();
+                    (label.to_string(), properties)
+                })
+                .collect();
+            (member, sets)
+        })
+        .collect();
+    (sets, stats)
 }
 
 /// Derived system properties by member ElementId, and the set each belongs
