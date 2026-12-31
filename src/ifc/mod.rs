@@ -1001,6 +1001,12 @@ pub struct ExportedModelDiagnostics {
     /// `other`.
     #[serde(default)]
     pub synthesized_bodies_by_kind: std::collections::BTreeMap<String, usize>,
+    /// `RvtRebarParameters` sets (one per reinforcing bar with derived
+    /// properties) that omit `Layout Rule` because the saved layout rule was
+    /// absent or had a value outside the measured `RebarLayoutRule` mapping.
+    /// Such a bar also omits `Spacing`, since its placing rule is unknown.
+    #[serde(default)]
+    pub rebar_sets_without_layout_rule: usize,
     /// Of the exported `IfcSpace`s, those drawn as their record's bounding
     /// box (`SpaceOutlineSource` is `record_box`): a room whose outline was
     /// not read from its stored solid, or a family instance written as a space
@@ -5982,6 +5988,29 @@ fn synthesized_body_kind(source: &str) -> Option<&'static str> {
     }
 }
 
+/// Counts `RvtRebarParameters` sets that omit `Layout Rule`. Exposed for
+/// integration tests of the diagnostic (not a stability API).
+#[doc(hidden)]
+pub fn count_rebar_sets_without_layout_rule(entities: &[entities::IfcEntity]) -> usize {
+    entities
+        .iter()
+        .filter(|entity| match entity {
+            entities::IfcEntity::BuildingElement {
+                property_set: Some(set),
+                ..
+            } => {
+                set.name == "RvtRebarParameters"
+                    && !set.properties.iter().any(|p| p.name == "Layout Rule")
+            }
+            entities::IfcEntity::ElementPropertySet { set, .. } => {
+                set.name == "RvtRebarParameters"
+                    && !set.properties.iter().any(|p| p.name == "Layout Rule")
+            }
+            _ => false,
+        })
+        .count()
+}
+
 fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut by_ifc_type = std::collections::BTreeMap::<String, usize>::new();
     let mut building_elements = 0usize;
@@ -5994,6 +6023,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut approximate_bodies = 0usize;
     let mut synthesized_bodies = 0usize;
     let mut synthesized_bodies_by_kind = std::collections::BTreeMap::<String, usize>::new();
+    let rebar_sets_without_layout_rule = count_rebar_sets_without_layout_rule(&model.entities);
     let mut bounding_box_spaces = 0usize;
     let mut area_body_refusals = std::collections::BTreeMap::<String, usize>::new();
     let mut slab_shape_refusals = std::collections::BTreeMap::<String, usize>::new();
@@ -6233,6 +6263,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
         approximate_bodies,
         synthesized_bodies,
         synthesized_bodies_by_kind,
+        rebar_sets_without_layout_rule,
         bounding_box_spaces,
         area_body_refusals,
         slab_shape_refusals,
