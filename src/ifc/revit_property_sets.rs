@@ -552,6 +552,13 @@ fn system_classification_label(classification: i64) -> Option<&'static str> {
 /// only saved value is its number (`m_number`), written as `System Name` in
 /// `Electrical - Circuiting`; an electrical circuit never writes to
 /// `Mechanical` or `Plumbing`.
+///
+/// Each member element receives derived system properties in one domain set
+/// only: the first non-electrical set its systems name (in ascending native
+/// system id order), or `Electrical - Circuiting` when it belongs to no
+/// non-electrical system. A product that is both mechanical/plumbing/fire
+/// equipment and on an electrical circuit therefore keeps its domain set and
+/// does not also get an `Electrical - Circuiting` set from the circuit.
 fn system_property_set(domain: crate::native_connectors::MepSystemDomain) -> Option<&'static str> {
     use crate::native_connectors::MepSystemDomain;
     match domain {
@@ -595,12 +602,24 @@ pub struct SystemPropertySetDiagnostics {
     /// Those unmapped flow systems, by classification (`"none"` where the
     /// type record has none).
     pub systems_unmapped_by_classification: BTreeMap<String, usize>,
-    /// Distinct member products assigned to each property set.
+    /// Distinct member products that belong to systems of more than one
+    /// mapped property set (for example mechanical equipment on an electrical
+    /// circuit). Only one of those sets is written; the others are counted
+    /// in `suppressed_products_by_set`.
+    #[serde(default)]
+    pub products_with_multiple_domain_systems: usize,
+    /// Distinct member products whose system attributes in a mapped set were
+    /// not written because another set was selected for the product, by the
+    /// suppressed set name. A product counts once per suppressed set.
+    #[serde(default)]
+    pub suppressed_products_by_set: BTreeMap<String, usize>,
+    /// Distinct member products actually assigned to each property set.
     pub products_by_set: BTreeMap<String, usize>,
-    /// Distinct member products assigned to each property set, by the
-    /// system's classification (`"none"` where the type record has none):
-    /// the per-classification mapping counts. A product may belong to
-    /// several classifications and sets.
+    /// Distinct member products actually assigned to each property set, by
+    /// the chosen system's classification (`"none"` where the type record
+    /// has none): the per-classification mapping counts. A product belongs
+    /// to exactly one set, but may have systems of several classifications
+    /// within that set.
     pub products_by_set_classification: BTreeMap<String, BTreeMap<String, usize>>,
     /// Systems whose type classification was unrecognized; their
     /// `System Classification` property is omitted, other properties stay.
@@ -686,7 +705,17 @@ fn system_properties(
     let mut products_by_set: BTreeMap<&'static str, BTreeSet<u64>> = BTreeMap::new();
     let mut products_by_set_classification: BTreeMap<(&'static str, String), BTreeSet<u64>> =
         BTreeMap::new();
-    for system in read.systems.values() {
+    // Mapped systems, and the member lookup used to choose one set per
+    // product: a product can be a member of a duct/pipe system and of an
+    // electrical circuit at the same time.
+    struct MappedSystem {
+        label: &'static str,
+        classification_key: String,
+        entries: [(&'static str, Option<String>); 4],
+    }
+    let mut mapped: BTreeMap<u64, MappedSystem> = BTreeMap::new();
+    let mut members_by_system: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for (&system_id, system) in &read.systems {
         use crate::native_connectors::MepSystemDomain;
         let classification_key = system
             .classification
@@ -735,19 +764,59 @@ fn system_properties(
             ("System Type", system.type_name.clone()),
             ("System Abbreviation", system.abbreviation.clone()),
         ];
+        mapped.insert(
+            system_id,
+            MappedSystem {
+                label,
+                classification_key,
+                entries,
+            },
+        );
         for &member in &system.members {
-            products_by_set.entry(label).or_default().insert(member);
+            members_by_system.entry(member).or_default().push(system_id);
+        }
+    }
+    let electrical = "Electrical - Circuiting";
+    for (member, system_ids) in members_by_system {
+        // Prefer the first non-electrical set in ascending system id order;
+        // fall back to electrical circuiting when that is the only domain.
+        let selected = system_ids
+            .iter()
+            .find_map(|system_id| {
+                let system = &mapped[system_id];
+                (system.label != electrical).then_some(system.label)
+            })
+            .unwrap_or(electrical);
+        let mut labels: BTreeSet<&'static str> = BTreeSet::new();
+        for system_id in &system_ids {
+            labels.insert(mapped[system_id].label);
+        }
+        if labels.len() > 1 {
+            stats.products_with_multiple_domain_systems += 1;
+        }
+        for label in labels.iter().filter(|label| **label != selected) {
+            *stats
+                .suppressed_products_by_set
+                .entry((*label).to_string())
+                .or_default() += 1;
+        }
+        products_by_set.entry(selected).or_default().insert(member);
+        let set = out
+            .by_element
+            .entry(member)
+            .or_default()
+            .entry(selected)
+            .or_default();
+        for system_id in &system_ids {
+            let system = &mapped[system_id];
+            if system.label != selected {
+                continue;
+            }
             products_by_set_classification
-                .entry((label, classification_key.clone()))
+                .entry((selected, system.classification_key.clone()))
                 .or_default()
                 .insert(member);
-            let set = out
-                .by_element
-                .entry(member)
-                .or_default()
-                .entry(label)
-                .or_default();
-            for (name, value) in &entries {
+            for (name, value) in &system.entries {
                 let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
                     continue;
                 };

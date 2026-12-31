@@ -20,7 +20,9 @@
 use crate::element_parameters::{Written, nordic_dir, revit_values};
 use crate::is_external::{entities, list, split_args};
 use rvt::RevitFile;
+use rvt::ifc::entities::IfcEntity;
 use rvt::ifc::{RvtDocExporter, write_step};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[test]
@@ -155,4 +157,133 @@ fn re1_mep_flows_pressures_powers_and_voltages_are_in_si_units() {
     if dir.join("RE1-Electrical.rvt").exists() {
         assert!(written >= 56, "only {written} values of the five measures");
     }
+}
+
+/// Find the official Revit 2023 RME sample when a corpus directory contains
+/// it (the file is not redistributed in this repository).
+fn rme_basic_sample() -> Option<PathBuf> {
+    fn search(dir: &std::path::Path, depth: usize, wanted: &str) -> Option<PathBuf> {
+        let direct = dir.join(wanted);
+        if direct.exists() {
+            return Some(direct);
+        }
+        if depth == 0 {
+            return None;
+        }
+        for entry in std::fs::read_dir(dir).ok()?.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if let Some(found) = search(&path, depth - 1, wanted) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+    let wanted = "rme_basic_sample_project.rvt";
+    for var in ["RVT_SAMPLES_DIR", "RVT_PROJECT_CORPUS_DIR"] {
+        if let Some(dir) = std::env::var_os(var).map(PathBuf::from) {
+            if let Some(path) = search(&dir, 4, wanted) {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+/// A product that is both mechanical/plumbing/fire equipment and on an
+/// electrical circuit receives derived system properties in one domain set
+/// only: on the official RME basic sample the 44 dual-domain equipment
+/// products keep Mechanical or Plumbing and do not also get an
+/// `Electrical - Circuiting` copy (rme_basic/full Pset ownership anomaly).
+#[test]
+fn rme_basic_derived_system_properties_have_one_domain_pset_each() {
+    let Some(path) = rme_basic_sample() else {
+        eprintln!(
+            "skipping: the official RME basic sample is not in RVT_SAMPLES_DIR/RVT_PROJECT_CORPUS_DIR"
+        );
+        return;
+    };
+    let mut file = RevitFile::open(&path).expect("RME basic model");
+    let mut model = RvtDocExporter
+        .export_with_diagnostics(&mut file)
+        .expect("export")
+        .model;
+    rvt::ifc::revit_property_sets::attach(&mut file, &mut model).expect("property sets");
+    let domains = [
+        "Mechanical",
+        "Plumbing",
+        "Fire Protection",
+        "Electrical - Circuiting",
+    ];
+    let system_names = [
+        "System Classification",
+        "System Name",
+        "System Type",
+        "System Abbreviation",
+    ];
+    let tags_by_index: BTreeMap<usize, &str> = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ..
+            } => Some((index, tag.as_str())),
+            _ => None,
+        })
+        .collect();
+    let mut psets: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for entity in &model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if !domains.contains(&set.name.as_str())
+            || !set
+                .properties
+                .iter()
+                .any(|property| system_names.contains(&property.name.as_str()))
+        {
+            continue;
+        }
+        if let Some(tag) = tags_by_index.get(element) {
+            psets.entry(tag).or_default().insert(set.name.as_str());
+        }
+    }
+    let mut multiple = Vec::new();
+    let mut mechanical = 0usize;
+    let mut plumbing = 0usize;
+    let mut electrical = 0usize;
+    for (&tag, sets) in &psets {
+        if sets.len() > 1 {
+            multiple.push(format!("{tag}: {sets:?}"));
+        }
+        if sets.contains("Mechanical") {
+            mechanical += 1;
+        }
+        if sets.contains("Plumbing") {
+            plumbing += 1;
+        }
+        if sets.contains("Electrical - Circuiting") {
+            electrical += 1;
+        }
+    }
+    assert!(
+        multiple.is_empty(),
+        "{} products carry system attributes in more than one domain set: {:?}",
+        multiple.len(),
+        &multiple[..multiple.len().min(10)]
+    );
+    assert_eq!(
+        psets
+            .get("422922")
+            .map(|sets| sets.iter().copied().collect::<Vec<_>>()),
+        Some(vec!["Mechanical"]),
+        "the official RME basic dual-domain product 422922 must keep only Mechanical"
+    );
+    assert!(
+        mechanical > 2000 && plumbing > 100 && electrical > 500,
+        "unexpected RME basic domain counts: mechanical {mechanical}, plumbing {plumbing}, electrical {electrical}"
+    );
 }
