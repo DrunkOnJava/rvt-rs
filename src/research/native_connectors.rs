@@ -171,7 +171,7 @@ const POWER_CIRCUIT: i64 = 6;
 pub struct MepSystem {
     /// The Revit property-group domain the system's derived properties belong
     /// to, from the native record family and the type's classification
-    /// ([`property_set_domain`]): mechanical, plumbing, fire protection,
+    /// (`property_set_domain`): mechanical, plumbing, fire protection,
     /// electrical circuiting, or no evidenced domain (`Unmapped`).
     pub domain: MepSystemDomain,
     /// A duct or pipe system's `m_strName`, or a circuit's `m_number`.
