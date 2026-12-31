@@ -970,6 +970,13 @@ pub struct ExportedModelDiagnostics {
     /// (#409).
     #[serde(default)]
     pub bounding_box_bodies: usize,
+    /// Exported bodies whose `BodySource` starts with `partition_`: bodies
+    /// synthesized from the element's partition record (record box, beam
+    /// axis, cut profile, wall centreline, pipe axis, ...) rather than
+    /// decoded from saved graphics. They are approximations of the element's
+    /// shape, and each body's `BodySource` property names the construction.
+    #[serde(default)]
+    pub approximate_bodies: usize,
     /// Of the exported `IfcSpace`s, those drawn as their record's bounding
     /// box (`SpaceOutlineSource` is `record_box`): a room whose outline was
     /// not read from its stored solid, or a family instance written as a space
@@ -5937,6 +5944,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut building_elements_carried_by_parts = 0usize;
     let mut body_sources = std::collections::BTreeMap::<String, usize>::new();
     let mut bounding_box_bodies = 0usize;
+    let mut approximate_bodies = 0usize;
     let mut bounding_box_spaces = 0usize;
     let mut area_body_refusals = std::collections::BTreeMap::<String, usize>::new();
     let mut slab_shape_refusals = std::collections::BTreeMap::<String, usize>::new();
@@ -6073,6 +6081,9 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
             }
             if let Some(source) = source {
                 *body_sources.entry(source.clone()).or_insert(0) += 1;
+                if source.starts_with("partition_") {
+                    approximate_bodies += 1;
+                }
                 // A beam drawn as its record box along its line (RE-328) is
                 // still the record box's extents, only turned to the line.
                 if (source == export_content::RECORD_BBOX_BODY_SOURCE
@@ -6164,6 +6175,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
         layered_element_count: model.element_layers.len(),
         body_sources,
         bounding_box_bodies,
+        approximate_bodies,
         bounding_box_spaces,
         area_body_refusals,
         slab_shape_refusals,

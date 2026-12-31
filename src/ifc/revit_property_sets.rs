@@ -225,7 +225,13 @@ fn revit_property(parameter: &ElementParameter) -> Option<Property> {
         // the same name (as measured on Snowdon Towers Architectural; Revit
         // writes `Parameter.AsValueString`).
         "ElementId" => {
-            let name = parameter.target_name.clone()?;
+            let name = match parameter.target_name.clone() {
+                Some(name) => name,
+                // Revit displays an unset reference, such as a phase
+                // demolished parameter saved as -1, as "None".
+                None if parameter.value.as_i64() == Some(-1) => "None".to_string(),
+                None => return None,
+            };
             PropertyValue::Label(match &parameter.target_family {
                 Some(family) if *family != name => format!("{family} : {name}"),
                 _ => name,
@@ -328,6 +334,7 @@ pub(crate) fn attach_counting_local_only(
     let mut report = Report::default();
     let ids: BTreeSet<u64> = by_id.keys().copied().collect();
     let saved = crate::research::native_element_parameters::read(file, &ids)?;
+    let derived = system_properties(file, model);
     // Where each element's sets already are, by (element, set name).
     let mut held: BTreeMap<(usize, String), usize> = BTreeMap::new();
     for (position, entity) in model.entities.iter().enumerate() {
@@ -379,11 +386,19 @@ pub(crate) fn attach_counting_local_only(
             })
         };
         let named = parameters.iter().filter(|p| p.name.is_some()).filter(shown);
-        let ((instance, instance_local), left_out) = grouped(
+        let ((mut instance, instance_local), left_out) = grouped(
             named
                 .clone()
                 .filter(|p| p.level == ParameterLevel::Instance),
         );
+        if let Some(properties) = derived.get(id) {
+            let set = instance.entry("Mechanical").or_default();
+            for property in properties {
+                if !set.iter().any(|p| p.name == property.name) {
+                    set.push(property.clone());
+                }
+            }
+        }
         report.left_out += left_out;
         if !instance.is_empty() && !indices.iter().any(|i| wall_lengths.contains_key(i)) {
             report.elements += 1;
@@ -463,6 +478,107 @@ fn curtain_wall_lengths(model: &IfcModel) -> impl Iterator<Item = (usize, f64)> 
 
 /// Add `properties` to the set `label` of the element at `index`, after
 /// what that set already holds; a set of its own where it has none.
+/// Revit's English label for a system type's `m_basicSystemType`, the
+/// classification RE-538 measured.
+fn system_classification_label(classification: i64) -> Option<&'static str> {
+    match classification {
+        1 => Some("Supply Air"),
+        2 => Some("Return Air"),
+        3 => Some("Exhaust Air"),
+        4 => Some("Other Air"),
+        7 => Some("Hydronic Supply"),
+        8 => Some("Hydronic Return"),
+        16 => Some("Sanitary"),
+        17 => Some("Vent"),
+        19 => Some("Domestic Hot Water"),
+        20 => Some("Domestic Cold Water"),
+        22 => Some("Other Pipe"),
+        23 => Some("Wet Fire Protection"),
+        24 => Some("Dry Fire Protection"),
+        25 => Some("Pre-Action Fire Protection"),
+        26 => Some("Other Fire Protection"),
+        _ => None,
+    }
+}
+
+/// The MEP system properties Revit shows on each member element, from the
+/// native system and system type records (`native_connectors::connector_ports`,
+/// RE-538): its classification, name, type and abbreviation. A member with
+/// several systems takes the first system's values for each name.
+fn system_properties(file: &mut RevitFile, model: &IfcModel) -> BTreeMap<u64, Vec<Property>> {
+    let mut carriers = BTreeSet::new();
+    let mut symbols = BTreeMap::new();
+    let mut segments = BTreeSet::new();
+    for entity in &model.entities {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(tag),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if !super::export_content::is_distribution_element(ifc_type)
+            && ifc_type != "IFCBUILDINGELEMENTPROXY"
+        {
+            continue;
+        }
+        let Ok(id) = tag.parse::<u32>() else {
+            continue;
+        };
+        if matches!(
+            ifc_type.as_str(),
+            "IFCPIPESEGMENT" | "IFCDUCTSEGMENT" | "IFCCABLECARRIERSEGMENT" | "IFCCABLESEGMENT"
+        ) {
+            segments.insert(u64::from(id));
+            continue;
+        }
+        if ifc_type == "IFCCABLECARRIERFITTING" {
+            carriers.insert(u64::from(id));
+        }
+        if let Some(&symbol) = model.element_type_ids.get(&id) {
+            symbols.insert(u64::from(id), u64::from(symbol));
+        }
+    }
+    if symbols.is_empty() && segments.is_empty() {
+        return BTreeMap::new();
+    }
+    let Ok(read) = crate::native_connectors::connector_ports(file, &symbols, &carriers, &segments)
+    else {
+        return BTreeMap::new();
+    };
+    let mut properties: BTreeMap<u64, Vec<Property>> = BTreeMap::new();
+    for system in read.systems.values() {
+        let entries = [
+            (
+                "System Classification",
+                system
+                    .classification
+                    .and_then(system_classification_label)
+                    .map(str::to_string),
+            ),
+            ("System Name", system.name.clone()),
+            ("System Type", system.type_name.clone()),
+            ("System Abbreviation", system.abbreviation.clone()),
+        ];
+        for &member in &system.members {
+            let set = properties.entry(member).or_default();
+            for (name, value) in &entries {
+                let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
+                    continue;
+                };
+                if !set.iter().any(|property| property.name == *name) {
+                    set.push(Property {
+                        name: (*name).to_string(),
+                        value: PropertyValue::Text(value.to_string()),
+                    });
+                }
+            }
+        }
+    }
+    properties
+}
+
 fn merge_element_set(
     entities: &mut Vec<IfcEntity>,
     held: &mut BTreeMap<(usize, String), usize>,

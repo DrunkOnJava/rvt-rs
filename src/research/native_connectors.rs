@@ -173,6 +173,11 @@ pub struct MepSystem {
     pub name: Option<String>,
     /// The name of its system type; a circuit has none.
     pub type_name: Option<String>,
+    /// Its system type's abbreviation, where that record names one.
+    pub abbreviation: Option<String>,
+    /// Its system type's `m_basicSystemType` classification number, where
+    /// the type record and the system agree on one; a circuit has none.
+    pub classification: Option<i64>,
     /// The IFC4 `IfcDistributionSystemEnum` of its type's classification, or of a power
     /// circuit.
     pub predefined_type: Option<&'static str>,
@@ -233,8 +238,8 @@ fn circuit(graph: &crate::native_parameters::ObjectGraph, id: u64) -> Option<Sys
     })
 }
 
-/// A system type's name and classification.
-type SystemType = (Option<String>, Option<i64>);
+/// A system type's name, classification and abbreviation.
+type SystemType = (Option<String>, Option<i64>, Option<String>);
 
 fn system_type(graph: &crate::native_parameters::ObjectGraph) -> SystemType {
     let name = graph
@@ -242,11 +247,14 @@ fn system_type(graph: &crate::native_parameters::ObjectGraph) -> SystemType {
         .iter()
         .find(|object| object.class_name == "SymbolInfo")
         .and_then(|object| text(&object.fields, "m_name"));
-    let classification = graph
-        .objects
-        .first()
-        .and_then(|root| root.fields.get("m_basicSystemType")?.as_i64());
-    (name.filter(|name| !name.is_empty()), classification)
+    let root = graph.objects.first();
+    let classification = root.and_then(|root| root.fields.get("m_basicSystemType")?.as_i64());
+    let abbreviation = root.and_then(|root| text(&root.fields, "m_abbreviation"));
+    (
+        name.filter(|name| !name.is_empty()),
+        classification,
+        abbreviation.filter(|abbreviation| !abbreviation.is_empty()),
+    )
 }
 
 /// The IFC4 `FlowDirection` a connector direction numbered as a family's
@@ -683,12 +691,14 @@ pub fn connector_ports(
         .filter_map(|(&id, record)| {
             let system = match record.as_ref()? {
                 SystemRecord::Flow { name, type_id } => {
-                    let (type_name, classification) = type_id
+                    let (type_name, classification, abbreviation) = type_id
                         .and_then(|type_id| system_types.get(&type_id).cloned().flatten())
                         .unwrap_or_default();
                     MepSystem {
                         name: name.clone(),
                         type_name,
+                        abbreviation,
+                        classification,
                         predefined_type: classification.and_then(system_class_of),
                         ..MepSystem::default()
                     }
