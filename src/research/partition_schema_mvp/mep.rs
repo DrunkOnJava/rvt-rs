@@ -1239,16 +1239,6 @@ pub(super) fn attach_native_pipes(
     } else {
         BTreeMap::new()
     };
-    // The box of every other element, for trimming a pipe that the curve
-    // draws through a fitting it connects to on this release.
-    let connected_boxes: BTreeMap<u64, [f64; 6]> = products
-        .iter()
-        .filter_map(|element| {
-            let id = element.id.map(u64::from)?;
-            let bbox = element_record_bbox(element)?;
-            Some((id, bbox))
-        })
-        .collect();
     for element in products.iter_mut().filter(|element| wanting(element)) {
         let Some(Some(pipe)) = element.id.and_then(|id| pipes.get(&u64::from(id))) else {
             continue;
@@ -1313,12 +1303,6 @@ pub(super) fn attach_native_pipes(
         {
             continue;
         }
-        // On 2015 to 2023 the curve runs connector to connector, through
-        // the fittings at both ends, and the pipe body is the length
-        // between the faces of those fittings. Only the axis placed here
-        // changes: the record box that RE-131's test read above still holds
-        // the untrimmed run.
-        let (start, end) = trim_pipe_axis(start, end, pipe, &connected_boxes);
         for (names, point) in [(PIPE_AXIS_START_FIELDS, start), (PIPE_AXIS_END_FIELDS, end)] {
             for (name, value) in names.iter().zip(point) {
                 element
@@ -1343,90 +1327,6 @@ pub(super) fn attach_native_pipes(
             }
         }
     }
-}
-
-/// The pipe's axis between the boxes of the elements its two end
-/// connectors reference, when a connected element's record box lies
-/// wholly inside the run: the connected element is fitted into the pipe,
-/// and the pipe stops at its face. A box the pipe merely reaches or one
-/// that extends past the run is the ordinary pipe-to-pipe or pipe-to-
-/// fitting connection and leaves that end where the curve put it.
-fn trim_pipe_axis(
-    start: [f64; 3],
-    end: [f64; 3],
-    pipe: &NativePipe,
-    boxes: &BTreeMap<u64, [f64; 6]>,
-) -> ([f64; 3], [f64; 3]) {
-    use crate::partition_pipe_axes as ppa;
-    let length =
-        ((end[0] - start[0]).powi(2) + (end[1] - start[1]).powi(2) + (end[2] - start[2]).powi(2))
-            .sqrt();
-    if !length.is_finite() || length < ppa::MIN_LENGTH_FEET {
-        return (start, end);
-    }
-    let unit = [
-        (end[0] - start[0]) / length,
-        (end[1] - start[1]) / length,
-        (end[2] - start[2]) / length,
-    ];
-    let Some(connectors) = pipe.connectors else {
-        return (start, end);
-    };
-    let mut low = 0.0f64;
-    let mut high = length;
-    for (slot, connector) in connectors.iter().enumerate() {
-        let other = pipe
-            .joins
-            .iter()
-            .find(|(index, _, _)| index == connector)
-            .map(|(_, other, _)| *other);
-        let Some(bbox) = other.and_then(|id| boxes.get(&u64::from(id))) else {
-            continue;
-        };
-        let mut enter = f64::NEG_INFINITY;
-        let mut exit = f64::INFINITY;
-        let mut along = true;
-        for axis in 0..3 {
-            let direction = unit[axis];
-            if direction.abs() < 1e-9 {
-                if start[axis] < bbox[axis] || start[axis] > bbox[axis + 3] {
-                    along = false;
-                    break;
-                }
-                continue;
-            }
-            let first = (bbox[axis] - start[axis]) / direction;
-            let second = (bbox[axis + 3] - start[axis]) / direction;
-            enter = enter.max(first.min(second));
-            exit = exit.min(first.max(second));
-        }
-        if !along || !enter.is_finite() || !exit.is_finite() || exit <= enter {
-            continue;
-        }
-        if enter <= ppa::BOX_TOLERANCE_FEET || exit >= length - ppa::BOX_TOLERANCE_FEET {
-            continue;
-        }
-        if slot == 0 {
-            low = low.max(exit);
-        } else {
-            high = high.min(enter);
-        }
-    }
-    if high - low <= ppa::MIN_LENGTH_FEET || (low == 0.0 && high == length) {
-        return (start, end);
-    }
-    (
-        [
-            start[0] + unit[0] * low,
-            start[1] + unit[1] * low,
-            start[2] + unit[2] * low,
-        ],
-        [
-            start[0] + unit[0] * high,
-            start[1] + unit[1] * high,
-            start[2] + unit[2] * high,
-        ],
-    )
 }
 
 /// The fields [`attach_native_ducts`] reads from a duct's `RbsDuctCurve`

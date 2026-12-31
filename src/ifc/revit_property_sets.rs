@@ -306,17 +306,18 @@ fn grouped<'a>(parameters: impl Iterator<Item = &'a ElementParameter>) -> (Group
 /// set of the same name already written (`Other`, `Identity Data`,
 /// `Phasing`) takes the properties it does not hold.
 pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
-    attach_counting_local_only(file, model).map(|(report, _)| report)
+    attach_counting_local_only(file, model).map(|(report, _, _)| report)
 }
 
 /// [`attach`], and how many of the properties written are built-ins whose
 /// name was matched on the Snowdon models alone (RE-515's `local_only`),
 /// which CI does not fetch: the export's diagnostics count them
-/// (`revit_property_sets_local_only_values`).
+/// (`revit_property_sets_local_only_values`), together with the derived MEP
+/// system property counts ([`SystemPropertySetDiagnostics`]).
 pub(crate) fn attach_counting_local_only(
     file: &mut RevitFile,
     model: &mut IfcModel,
-) -> Result<(Report, usize)> {
+) -> Result<(Report, usize, SystemPropertySetDiagnostics)> {
     let mut local_only_values = 0;
     let mut by_id: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
@@ -334,7 +335,7 @@ pub(crate) fn attach_counting_local_only(
     let mut report = Report::default();
     let ids: BTreeSet<u64> = by_id.keys().copied().collect();
     let saved = crate::research::native_element_parameters::read(file, &ids)?;
-    let derived = system_properties(file, model);
+    let (derived, mut system_stats) = system_properties(file, model)?;
     // Where each element's sets already are, by (element, set name).
     let mut held: BTreeMap<(usize, String), usize> = BTreeMap::new();
     for (position, entity) in model.entities.iter().enumerate() {
@@ -360,10 +361,11 @@ pub(crate) fn attach_counting_local_only(
         );
     }
     let mut typed: BTreeSet<u32> = BTreeSet::new();
+    let empty = Vec::new();
     for (id, indices) in &by_id {
-        let Some(parameters) = saved.elements.get(id) else {
-            continue;
-        };
+        // An element with no saved native parameters still takes the MEP
+        // system properties derived from its connectors' systems.
+        let parameters = saved.elements.get(id).unwrap_or(&empty);
         // A built-in is written only on the IFC classes Revit's export showed
         // it on (RE-515): a category can hide it.
         let ifc_type = indices
@@ -391,13 +393,24 @@ pub(crate) fn attach_counting_local_only(
                 .clone()
                 .filter(|p| p.level == ParameterLevel::Instance),
         );
-        if let Some(properties) = derived.get(id) {
-            let set = instance.entry("Mechanical").or_default();
-            for property in properties {
-                if !set.iter().any(|p| p.name == property.name) {
-                    set.push(property.clone());
+        let mut derived_added = 0;
+        if let Some(sets) = derived.by_element.get(id) {
+            for (label, properties) in sets {
+                let set = instance.entry(*label).or_default();
+                for property in properties {
+                    if !set.iter().any(|p| p.name == property.name) {
+                        set.push(property.clone());
+                        derived_added += 1;
+                        *system_stats
+                            .properties_by_set
+                            .entry((*label).to_string())
+                            .or_default() += 1;
+                    }
                 }
             }
+        }
+        if derived_added > 0 && !saved.elements.contains_key(id) {
+            system_stats.derived_only_elements += 1;
         }
         report.left_out += left_out;
         if !instance.is_empty() && !indices.iter().any(|i| wall_lengths.contains_key(i)) {
@@ -454,7 +467,7 @@ pub(crate) fn attach_counting_local_only(
             });
         }
     }
-    Ok((report, local_only_values))
+    Ok((report, local_only_values, system_stats))
 }
 
 /// How long the location line of each curtain wall is, feet, by the wall's index: its base quantity
@@ -479,33 +492,97 @@ fn curtain_wall_lengths(model: &IfcModel) -> impl Iterator<Item = (usize, f64)> 
 /// Add `properties` to the set `label` of the element at `index`, after
 /// what that set already holds; a set of its own where it has none.
 /// Revit's English label for a system type's `m_basicSystemType`, the
-/// classification RE-538 measured.
+/// classification RE-538 measured on the systems of `rme_basic`,
+/// `rme_advanced` and Snowdon Towers. A class none of those files has (for
+/// example `Other Air`, `Vent` or `Dry Fire Protection`) has no measured
+/// label and returns `None`: the system classification is left out and
+/// counted in [`SystemPropertySetDiagnostics::classifications_unknown`].
 fn system_classification_label(classification: i64) -> Option<&'static str> {
     match classification {
         1 => Some("Supply Air"),
         2 => Some("Return Air"),
         3 => Some("Exhaust Air"),
-        4 => Some("Other Air"),
         7 => Some("Hydronic Supply"),
         8 => Some("Hydronic Return"),
         16 => Some("Sanitary"),
-        17 => Some("Vent"),
         19 => Some("Domestic Hot Water"),
         20 => Some("Domestic Cold Water"),
-        22 => Some("Other Pipe"),
         23 => Some("Wet Fire Protection"),
-        24 => Some("Dry Fire Protection"),
-        25 => Some("Pre-Action Fire Protection"),
-        26 => Some("Other Fire Protection"),
         _ => None,
     }
 }
 
+/// The property set a member of a system described by `domain` takes its
+/// Revit system properties in.
+///
+/// The set names follow Revit's English parameter group labels
+/// (`LabelUtils.GetLabelForGroup`, the convention of [`GROUP_LABELS`] and
+/// RE-210/RE-515): a duct system (`RbsHvacSystem`) is mechanical, a pipe
+/// system (`RbsPipingSystem`, which also serves cable carriers and conduits)
+/// is plumbing, and an electrical circuit (`RbsElectricalSystem`) is
+/// electrical circuiting. None of these is claimed to be an IFC standard
+/// property set; they are Revit's own property-set names as the rest of this
+/// module writes them. A circuit's only saved value is its number
+/// (`m_number`), written as `System Name` in `Electrical - Circuiting`; an
+/// electrical circuit never writes to `Mechanical`.
+fn system_property_set(domain: crate::native_connectors::MepSystemDomain) -> &'static str {
+    use crate::native_connectors::MepSystemDomain;
+    match domain {
+        MepSystemDomain::Hvac => "Mechanical",
+        MepSystemDomain::Piping => "Plumbing",
+        MepSystemDomain::ElectricalCircuit => "Electrical - Circuiting",
+    }
+}
+
+/// Diagnostics of the MEP system properties [`attach`] derives from the
+/// native systems (RE-538). Written to `ExportDiagnostics` as
+/// `revit_property_sets_systems` when Revit property sets are attached.
+///
+/// The `properties_by_set` and `derived_only_elements` counts are filled
+/// while merging; the system and type counts describe the systems the
+/// derivation read.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct SystemPropertySetDiagnostics {
+    /// Properties added by the system derivation, by property set name.
+    pub properties_by_set: BTreeMap<String, usize>,
+    /// Elements that took system properties without a saved native
+    /// parameter record (their derived properties are not dropped).
+    pub derived_only_elements: usize,
+    /// MEP systems read from the file.
+    pub systems: usize,
+    /// Systems mapped to each property set, by set name.
+    pub systems_by_set: BTreeMap<String, usize>,
+    /// Systems whose type classification was unrecognized; their
+    /// `System Classification` property is omitted, other properties stay.
+    pub classification_unknown_systems: usize,
+    /// Unrecognized classification numbers and how many systems held each.
+    pub classifications_unknown: BTreeMap<String, usize>,
+    /// Flow systems with a non-empty system type abbreviation written.
+    pub abbreviations_present: usize,
+    /// Flow systems whose type record was found (name or classification)
+    /// but whose `m_abbreviation` was absent or empty; this is the
+    /// parse-failure signal for the abbreviation field. `type_records_missing`
+    /// counts the flow systems whose type record was not found at all.
+    pub abbreviations_absent: usize,
+    /// Flow systems whose type record was not found (no type name,
+    /// classification or abbreviation).
+    pub type_records_missing: usize,
+    /// Set when the native read failed and no system properties were
+    /// attached; the export note carries the same error.
+    pub error: Option<String>,
+}
+
 /// The MEP system properties Revit shows on each member element, from the
 /// native system and system type records (`native_connectors::connector_ports`,
-/// RE-538): its classification, name, type and abbreviation. A member with
-/// several systems takes the first system's values for each name.
-fn system_properties(file: &mut RevitFile, model: &IfcModel) -> BTreeMap<u64, Vec<Property>> {
+/// RE-538): its classification, name, type and abbreviation, written in the
+/// property set of the system's domain ([`system_property_set`]). A member
+/// with several systems takes the first system's value for each name in
+/// each set.
+fn system_properties(
+    file: &mut RevitFile,
+    model: &IfcModel,
+) -> Result<(SystemProperties, SystemPropertySetDiagnostics)> {
     let mut carriers = BTreeSet::new();
     let mut symbols = BTreeMap::new();
     let mut segments = BTreeSet::new();
@@ -541,14 +618,39 @@ fn system_properties(file: &mut RevitFile, model: &IfcModel) -> BTreeMap<u64, Ve
         }
     }
     if symbols.is_empty() && segments.is_empty() {
-        return BTreeMap::new();
+        return Ok((
+            SystemProperties::default(),
+            SystemPropertySetDiagnostics::default(),
+        ));
     }
-    let Ok(read) = crate::native_connectors::connector_ports(file, &symbols, &carriers, &segments)
-    else {
-        return BTreeMap::new();
+    let read = crate::native_connectors::connector_ports(file, &symbols, &carriers, &segments)?;
+    let mut out = SystemProperties::default();
+    let mut stats = SystemPropertySetDiagnostics {
+        systems: read.systems.len(),
+        ..SystemPropertySetDiagnostics::default()
     };
-    let mut properties: BTreeMap<u64, Vec<Property>> = BTreeMap::new();
     for system in read.systems.values() {
+        let label = system_property_set(system.domain);
+        *stats.systems_by_set.entry(label.to_string()).or_default() += 1;
+        use crate::native_connectors::MepSystemDomain;
+        if system.domain != MepSystemDomain::ElectricalCircuit {
+            if system.abbreviation.is_some() {
+                stats.abbreviations_present += 1;
+            } else if system.type_name.is_some() || system.classification.is_some() {
+                stats.abbreviations_absent += 1;
+            } else {
+                stats.type_records_missing += 1;
+            }
+            if let Some(classification) = system.classification {
+                if classification != 0 && system_classification_label(classification).is_none() {
+                    stats.classification_unknown_systems += 1;
+                    *stats
+                        .classifications_unknown
+                        .entry(classification.to_string())
+                        .or_default() += 1;
+                }
+            }
+        }
         let entries = [
             (
                 "System Classification",
@@ -562,7 +664,12 @@ fn system_properties(file: &mut RevitFile, model: &IfcModel) -> BTreeMap<u64, Ve
             ("System Abbreviation", system.abbreviation.clone()),
         ];
         for &member in &system.members {
-            let set = properties.entry(member).or_default();
+            let set = out
+                .by_element
+                .entry(member)
+                .or_default()
+                .entry(label)
+                .or_default();
             for (name, value) in &entries {
                 let Some(value) = value.as_deref().filter(|value| !value.is_empty()) else {
                     continue;
@@ -576,7 +683,14 @@ fn system_properties(file: &mut RevitFile, model: &IfcModel) -> BTreeMap<u64, Ve
             }
         }
     }
-    properties
+    Ok((out, stats))
+}
+
+/// Derived system properties by member ElementId, and the set each belongs
+/// to.
+#[derive(Debug, Default)]
+struct SystemProperties {
+    by_element: BTreeMap<u64, BTreeMap<&'static str, Vec<Property>>>,
 }
 
 fn merge_element_set(

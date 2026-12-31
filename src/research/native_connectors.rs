@@ -169,6 +169,10 @@ const POWER_CIRCUIT: i64 = 6;
 /// An MEP system, from its own native record (RE-538).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MepSystem {
+    /// The native record family the system came from: a duct or pipe system,
+    /// or an electrical circuit. A circuit's members are electrical loads or
+    /// conduit, never mechanical or plumbing elements.
+    pub domain: MepSystemDomain,
     /// A duct or pipe system's `m_strName`, or a circuit's `m_number`.
     pub name: Option<String>,
     /// The name of its system type; a circuit has none.
@@ -188,10 +192,23 @@ pub struct MepSystem {
     pub ports: BTreeSet<(u64, u32)>,
 }
 
+/// Which native system record a [`MepSystem`] came from (RE-538).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MepSystemDomain {
+    /// `RbsHvacSystem`, a duct system.
+    #[default]
+    Hvac,
+    /// `RbsPipingSystem`, a pipe system.
+    Piping,
+    /// `RbsElectricalSystem`, an electrical circuit.
+    ElectricalCircuit,
+}
+
 /// What a system's record holds of [`MepSystem`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum SystemRecord {
     Flow {
+        domain: MepSystemDomain,
         name: Option<String>,
         type_id: Option<u64>,
     },
@@ -207,9 +224,13 @@ fn text(fields: &crate::graph_value::Fv, name: &str) -> Option<String> {
 }
 
 /// A duct or pipe system's record.
-fn flow_system(graph: &crate::native_parameters::ObjectGraph) -> Option<SystemRecord> {
+fn flow_system(
+    graph: &crate::native_parameters::ObjectGraph,
+    domain: MepSystemDomain,
+) -> Option<SystemRecord> {
     let fields = &graph.objects.first()?.fields;
     Some(SystemRecord::Flow {
+        domain,
         name: text(fields, "m_strName").filter(|name| !name.is_empty()),
         type_id: fields.get("m_typeId").and_then(element_id),
     })
@@ -587,7 +608,11 @@ pub fn connector_ports(
                 family_values.insert(id, family_connector_values(graph));
             }
             Some("RbsPipingSystem") => {
-                agree(&mut system_records, id, flow_system(graph));
+                agree(
+                    &mut system_records,
+                    id,
+                    flow_system(graph, MepSystemDomain::Piping),
+                );
             }
             Some("RbsElectricalSystem") => {
                 agree(&mut system_records, id, circuit(graph, id));
@@ -596,7 +621,11 @@ pub fn connector_ports(
                 agree(&mut system_types, id, Some(system_type(graph)));
             }
             Some("RbsHvacSystem") => {
-                agree(&mut system_records, id, flow_system(graph));
+                agree(
+                    &mut system_records,
+                    id,
+                    flow_system(graph, MepSystemDomain::Hvac),
+                );
                 let state = graph
                     .objects
                     .first()
@@ -690,11 +719,16 @@ pub fn connector_ports(
         .iter()
         .filter_map(|(&id, record)| {
             let system = match record.as_ref()? {
-                SystemRecord::Flow { name, type_id } => {
+                SystemRecord::Flow {
+                    domain,
+                    name,
+                    type_id,
+                } => {
                     let (type_name, classification, abbreviation) = type_id
                         .and_then(|type_id| system_types.get(&type_id).cloned().flatten())
                         .unwrap_or_default();
                     MepSystem {
+                        domain: *domain,
                         name: name.clone(),
                         type_name,
                         abbreviation,
@@ -708,6 +742,7 @@ pub fn connector_ports(
                     kind,
                     members,
                 } => MepSystem {
+                    domain: MepSystemDomain::ElectricalCircuit,
                     name: name.clone(),
                     predefined_type: (*kind == Some(POWER_CIRCUIT)).then_some("ELECTRICAL"),
                     members: members.clone(),

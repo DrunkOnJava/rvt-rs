@@ -1108,6 +1108,18 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 exported.approximate_bodies
             ));
         }
+        if exported.synthesized_bodies > 0 {
+            let kinds = exported
+                .synthesized_bodies_by_kind
+                .iter()
+                .map(|(kind, count)| format!("{kind} {count}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            lines.push(format!(
+                "  {} of the bodies are synthesized, not decoded saved geometry (BodySource families: {kinds}); approximate_bodies counts only partition_* ({})",
+                exported.synthesized_bodies, exported.approximate_bodies
+            ));
+        }
         // RE-313: say how many spaces are a box, as their area is the box's.
         if exported.bounding_box_spaces > 0 {
             lines.push(format!(

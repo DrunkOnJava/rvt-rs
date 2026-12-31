@@ -1129,11 +1129,12 @@ fn run_export_steps(
 
     if options.revit_property_sets {
         match super::revit_property_sets::attach_counting_local_only(rf, &mut model) {
-            Ok((report, local_only_values)) => {
+            Ok((report, local_only_values, systems)) => {
                 // The sets are entities of the model: the counts follow them,
                 // as after every other step that changes the model.
                 recount_exported(&mut diagnostics, &model);
                 diagnostics.revit_property_sets_local_only_values = Some(local_only_values);
+                diagnostics.revit_property_sets_systems = Some(systems);
                 notes.push(ExportNote::RevitPropertySets {
                     elements: report.elements,
                     types: report.types,
@@ -1144,9 +1145,13 @@ fn run_export_steps(
             }
             Err(error) => {
                 control.check()?;
-                notes.push(ExportNote::RevitPropertySetsSkipped {
-                    error: format!("{error:#}"),
-                });
+                let message = format!("{error:#}");
+                diagnostics.revit_property_sets_systems =
+                    Some(super::revit_property_sets::SystemPropertySetDiagnostics {
+                        error: Some(message.clone()),
+                        ..Default::default()
+                    });
+                notes.push(ExportNote::RevitPropertySetsSkipped { error: message });
             }
         }
     }
