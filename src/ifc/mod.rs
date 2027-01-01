@@ -566,6 +566,15 @@ pub struct ExportDiagnostics {
     /// every other export's diagnostics are the bytes they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revit_property_sets_local_only_values: Option<usize>,
+    /// With `rvt-ifc --revit-property-sets`, the MEP system properties
+    /// derived from native systems (RE-538): which property set each system
+    /// domain wrote to, elements that took system properties without a saved
+    /// native parameter record, system type abbreviation counts, and
+    /// classifications that had no measured Revit label. Present when the
+    /// option is given and the read ran; absent without the option, so every
+    /// other export's diagnostics are the bytes they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revit_property_sets_systems: Option<revit_property_sets::SystemPropertySetDiagnostics>,
 }
 
 /// The rooms an export with no phase named writes from an earlier phase,
@@ -970,6 +979,34 @@ pub struct ExportedModelDiagnostics {
     /// (#409).
     #[serde(default)]
     pub bounding_box_bodies: usize,
+    /// Exported bodies whose `BodySource` starts with `partition_`: bodies
+    /// synthesized from the element's partition record (record box, beam
+    /// axis, cut profile, wall centreline, pipe axis, ...) rather than
+    /// decoded from saved graphics. They are approximations of the element's
+    /// shape, and each body's `BodySource` property names the construction.
+    #[serde(default)]
+    pub approximate_bodies: usize,
+    /// Of the exported bodies, every one whose `BodySource` names a
+    /// synthesized construction rather than decoded saved graphics
+    /// (`saved_graphics_mesh`): `partition_*`, `native_*`, `family_type_*`,
+    /// `family_extrusions`, `family_revolution`, and any other source that
+    /// is neither saved graphics nor a withheld body (`none_*`). Added
+    /// alongside [`Self::approximate_bodies`], which keeps its original
+    /// `partition_*`-only meaning.
+    #[serde(default)]
+    pub synthesized_bodies: usize,
+    /// The synthesized bodies counted by [`Self::synthesized_bodies`], by
+    /// construction family: `partition`, `native`, `family_type`,
+    /// `family_extracted` (`family_extrusions` and `family_revolution`) or
+    /// `other`.
+    #[serde(default)]
+    pub synthesized_bodies_by_kind: std::collections::BTreeMap<String, usize>,
+    /// `RvtRebarParameters` sets (one per reinforcing bar with derived
+    /// properties) that omit `Layout Rule` because the saved layout rule was
+    /// absent or had a value outside the measured `RebarLayoutRule` mapping.
+    /// Such a bar also omits `Spacing`, since its placing rule is unknown.
+    #[serde(default)]
+    pub rebar_sets_without_layout_rule: usize,
     /// Of the exported `IfcSpace`s, those drawn as their record's bounding
     /// box (`SpaceOutlineSource` is `record_box`): a room whose outline was
     /// not read from its stored solid, or a family instance written as a space
@@ -5682,6 +5719,7 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         export_decisions: None,
         room_phase_fallback,
         revit_property_sets_local_only_values: None,
+        revit_property_sets_systems: None,
     };
     record_unread_streams(&mut diagnostics, rf.unread_streams());
     record_work_budget_stops(&mut diagnostics, rf.budget_stops());
@@ -5928,6 +5966,51 @@ pub fn leave_out_base_quantities(model: &mut IfcModel) -> usize {
     left_out
 }
 
+/// Which construction family a body's `BodySource` belongs to when it is
+/// synthesized rather than decoded saved graphics. `None` for
+/// `saved_graphics_mesh` and for withheld bodies (`none_*`, no body).
+fn synthesized_body_kind(source: &str) -> Option<&'static str> {
+    if source == saved_meshes::SAVED_MESH_BODY_SOURCE || source.starts_with("none_") {
+        return None;
+    }
+    if source.starts_with("partition_") {
+        Some("partition")
+    } else if source.starts_with("native_") {
+        Some("native")
+    } else if source.starts_with("family_type_") {
+        Some("family_type")
+    } else if source == family_extrusions::FAMILY_EXTRUSION_BODY_SOURCE
+        || source == family_revolutions::BODY_SOURCE
+    {
+        Some("family_extracted")
+    } else {
+        Some("other")
+    }
+}
+
+/// Counts `RvtRebarParameters` sets that omit `Layout Rule`. Exposed for
+/// integration tests of the diagnostic (not a stability API).
+#[doc(hidden)]
+pub fn count_rebar_sets_without_layout_rule(entities: &[entities::IfcEntity]) -> usize {
+    entities
+        .iter()
+        .filter(|entity| match entity {
+            entities::IfcEntity::BuildingElement {
+                property_set: Some(set),
+                ..
+            } => {
+                set.name == "RvtRebarParameters"
+                    && !set.properties.iter().any(|p| p.name == "Layout Rule")
+            }
+            entities::IfcEntity::ElementPropertySet { set, .. } => {
+                set.name == "RvtRebarParameters"
+                    && !set.properties.iter().any(|p| p.name == "Layout Rule")
+            }
+            _ => false,
+        })
+        .count()
+}
+
 fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut by_ifc_type = std::collections::BTreeMap::<String, usize>::new();
     let mut building_elements = 0usize;
@@ -5937,6 +6020,10 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut building_elements_carried_by_parts = 0usize;
     let mut body_sources = std::collections::BTreeMap::<String, usize>::new();
     let mut bounding_box_bodies = 0usize;
+    let mut approximate_bodies = 0usize;
+    let mut synthesized_bodies = 0usize;
+    let mut synthesized_bodies_by_kind = std::collections::BTreeMap::<String, usize>::new();
+    let rebar_sets_without_layout_rule = count_rebar_sets_without_layout_rule(&model.entities);
     let mut bounding_box_spaces = 0usize;
     let mut area_body_refusals = std::collections::BTreeMap::<String, usize>::new();
     let mut slab_shape_refusals = std::collections::BTreeMap::<String, usize>::new();
@@ -6073,6 +6160,15 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
             }
             if let Some(source) = source {
                 *body_sources.entry(source.clone()).or_insert(0) += 1;
+                if source.starts_with("partition_") {
+                    approximate_bodies += 1;
+                }
+                if let Some(kind) = synthesized_body_kind(source) {
+                    synthesized_bodies += 1;
+                    *synthesized_bodies_by_kind
+                        .entry(kind.to_string())
+                        .or_insert(0) += 1;
+                }
                 // A beam drawn as its record box along its line (RE-328) is
                 // still the record box's extents, only turned to the line.
                 if (source == export_content::RECORD_BBOX_BODY_SOURCE
@@ -6164,6 +6260,10 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
         layered_element_count: model.element_layers.len(),
         body_sources,
         bounding_box_bodies,
+        approximate_bodies,
+        synthesized_bodies,
+        synthesized_bodies_by_kind,
+        rebar_sets_without_layout_rule,
         bounding_box_spaces,
         area_body_refusals,
         slab_shape_refusals,

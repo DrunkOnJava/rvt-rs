@@ -98,6 +98,62 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
             ),
             (ELEMENT_NAME_FIELD.to_string(), InstanceField::String(named)),
         ]);
+        // Derived fields read from the Rebar/RebarInstance/RebarShape records:
+        // not saved Revit parameters, written as the project-defined
+        // `RvtRebarParameters` set by the IFC writer.
+        for (caption, feet) in &set.shape_parameters {
+            element.fields.push((
+                crate::native_rebar::rebar_shape_parameter_field(caption),
+                InstanceField::Float {
+                    value: *feet,
+                    size: 8,
+                },
+            ));
+        }
+        if let Some(rule) = set.layout_rule {
+            element.fields.push((
+                crate::native_rebar::REBAR_LAYOUT_RULE_FIELD.to_string(),
+                InstanceField::Integer {
+                    value: rule,
+                    signed: true,
+                    size: 8,
+                },
+            ));
+        }
+        if let Some(spacing) = set.spacing_feet {
+            element.fields.push((
+                crate::native_rebar::REBAR_SPACING_FIELD.to_string(),
+                InstanceField::Float {
+                    value: spacing,
+                    size: 8,
+                },
+            ));
+        }
+        if let Some(length) = set.bar_length_feet {
+            element.fields.push((
+                crate::native_rebar::REBAR_BAR_LENGTH_FIELD.to_string(),
+                InstanceField::Float {
+                    value: length,
+                    size: 8,
+                },
+            ));
+        }
+        if let Some(mark) = &set.schedule_mark {
+            element.fields.push((
+                crate::native_rebar::REBAR_SCHEDULE_MARK_FIELD.to_string(),
+                InstanceField::String(mark.clone()),
+            ));
+        }
+        if let Ok(number_of_bars) = i64::try_from(set.bars.len()) {
+            element.fields.push((
+                crate::native_rebar::REBAR_NUMBER_OF_BARS_FIELD.to_string(),
+                InstanceField::Integer {
+                    value: number_of_bars,
+                    signed: true,
+                    size: 8,
+                },
+            ));
+        }
         true
     });
     if !left_out.is_empty() {

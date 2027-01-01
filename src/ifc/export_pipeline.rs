@@ -368,6 +368,14 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
+    /// Revit's own parameter sets were written, but the derived MEP system
+    /// properties could not be read; only those derived properties are
+    /// skipped.
+    #[non_exhaustive]
+    RevitPropertySetsSystemsSkipped {
+        /// The reason.
+        error: String,
+    },
     /// Family instances related to the ones nested in them (#2368).
     #[non_exhaustive]
     NestedParts {
@@ -555,6 +563,7 @@ impl ExportNote {
             | Self::FamilyRevolutionsSkipped { error }
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
+            | Self::RevitPropertySetsSystemsSkipped { error }
             | Self::NestedPartsSkipped { error }
             | Self::NestedDevicesSkipped { error }
             | Self::ProjectNamesSkipped { error }
@@ -609,6 +618,10 @@ impl fmt::Display for ExportNote {
             Self::RevitPropertySetsSkipped { error } => {
                 write!(f, "Revit property sets not written: {error}")
             }
+            Self::RevitPropertySetsSystemsSkipped { error } => write!(
+                f,
+                "Revit property sets written without derived MEP system properties: {error}"
+            ),
             Self::NestedParts { wholes, parts } => write!(
                 f,
                 "{parts} nested family instances related to the {wholes} they are placed in"
@@ -1129,11 +1142,15 @@ fn run_export_steps(
 
     if options.revit_property_sets {
         match super::revit_property_sets::attach_counting_local_only(rf, &mut model) {
-            Ok((report, local_only_values)) => {
+            Ok((report, local_only_values, systems)) => {
                 // The sets are entities of the model: the counts follow them,
                 // as after every other step that changes the model.
                 recount_exported(&mut diagnostics, &model);
                 diagnostics.revit_property_sets_local_only_values = Some(local_only_values);
+                if let Some(error) = systems.error.clone() {
+                    notes.push(ExportNote::RevitPropertySetsSystemsSkipped { error });
+                }
+                diagnostics.revit_property_sets_systems = Some(systems);
                 notes.push(ExportNote::RevitPropertySets {
                     elements: report.elements,
                     types: report.types,
@@ -1144,9 +1161,13 @@ fn run_export_steps(
             }
             Err(error) => {
                 control.check()?;
-                notes.push(ExportNote::RevitPropertySetsSkipped {
-                    error: format!("{error:#}"),
-                });
+                let message = format!("{error:#}");
+                diagnostics.revit_property_sets_systems =
+                    Some(super::revit_property_sets::SystemPropertySetDiagnostics {
+                        error: Some(message.clone()),
+                        ..Default::default()
+                    });
+                notes.push(ExportNote::RevitPropertySetsSkipped { error: message });
             }
         }
     }

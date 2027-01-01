@@ -3194,7 +3194,173 @@ fn revit_parameter_property_sets(decoded: &DecodedElement) -> Vec<PropertySet> {
             properties: vec![label("Phase Created", phase)],
         });
     }
+    if let Some(rebar) = rebar_derived_property_set(decoded) {
+        sets.push(rebar);
+    }
+    if let Some(material) = structural_material_property_set(&decoded.fields) {
+        sets.push(material);
+    }
     sets
+}
+
+/// The project-defined `RvtElementParameters` set, written from values in
+/// the decoded element record. It is not an IFC standard set: `Structural
+/// Material` is the element's single saved `m_type_material` value.
+///
+/// The property is written only when the element carries exactly one
+/// non-empty material name and it is not the unnamed-material placeholder.
+/// A missing value, an empty string, the unnamed placeholder, or more than
+/// one material is omitted rather than guessed. The set is attached to the
+/// element (instance), not its type, and holds at most one property, so it
+/// cannot duplicate a property within the element or take over a standard
+/// Pset's meaning.
+#[doc(hidden)]
+pub fn structural_material_property_set(fields: &[(String, InstanceField)]) -> Option<PropertySet> {
+    use crate::partition_schema_mvp as mvp;
+    let mut materials = fields
+        .iter()
+        .filter_map(|(name, value)| match (name.as_str(), value) {
+            (mvp::TYPE_MATERIAL_FIELD, InstanceField::String(material)) => Some(material.as_str()),
+            _ => None,
+        });
+    let material = materials.next()?;
+    if materials.next().is_some()
+        || material.is_empty()
+        || material == crate::partition_type_materials::UNNAMED_MATERIAL
+    {
+        return None;
+    }
+    Some(PropertySet {
+        name: "RvtElementParameters".into(),
+        properties: vec![Property {
+            name: "Structural Material".into(),
+            value: PropertyValue::Label(material.to_string()),
+        }],
+    })
+}
+
+/// The project-defined `RvtRebarParameters` set, written from the derived
+/// fields [`crate::native_rebar`] reads out of the Rebar, RebarInstance,
+/// RebarShape and ParamElemExternal records. It is not an IFC standard set:
+/// Revit's own IFC export writes these parameters in its localized UI names
+/// and this project cannot recover those localized names. Captions are the
+/// measured language-neutral shape letters (`A`..`H`, `J`, `K`, `O`, `R`)
+/// stored on the file's `ParamElemExternal` definitions; the other names are
+/// English and match the Revit API names. Only values present in the native
+/// records are written. `Spacing` is the record's saved `m_maxSpacing` and is
+/// written only for the spacing-driven layouts (`Maximum Spacing`,
+/// `Number With Spacing`, `Minimum Clear Spacing`); for `Single` and
+/// `Fixed Number` it is omitted because that value is not the placing rule.
+fn rebar_derived_property_set(decoded: &DecodedElement) -> Option<PropertySet> {
+    rebar_property_set_from_fields(&decoded.fields)
+}
+
+/// Builds the project-defined `RvtRebarParameters` set from derived fields.
+///
+/// Exposed for integration tests of the field-to-property mapping (not a
+/// stability API). An unknown layout rule omits `Layout Rule` and `Spacing`
+/// rather than guessing; the omission is counted by the IFC diagnostics.
+#[doc(hidden)]
+pub fn rebar_property_set_from_fields(fields: &[(String, InstanceField)]) -> Option<PropertySet> {
+    use crate::native_rebar::REBAR_DERIVED_FIELD_PREFIX;
+    let mut properties = Vec::new();
+    let mut shapes: Vec<(&str, f64)> = Vec::new();
+    let layout_rule_value =
+        fields
+            .iter()
+            .find_map(|(field, value)| match (field.as_str(), value) {
+                (
+                    crate::native_rebar::REBAR_LAYOUT_RULE_FIELD,
+                    InstanceField::Integer { value, .. },
+                ) => Some(*value),
+                _ => None,
+            });
+    let layout_rule = layout_rule_value.and_then(rebar_layout_rule_name);
+    let spacing_applies = layout_rule_value.is_some_and(rebar_spacing_applies);
+    for (field, value) in fields {
+        let Some(suffix) = field.strip_prefix(REBAR_DERIVED_FIELD_PREFIX) else {
+            continue;
+        };
+        match (suffix, value) {
+            (suffix, InstanceField::Float { value, .. })
+                if suffix.starts_with("shape:") && value.is_finite() =>
+            {
+                let caption = &suffix["shape:".len()..];
+                if crate::native_rebar::is_rebar_shape_parameter_caption(caption) {
+                    shapes.push((caption, *value));
+                }
+            }
+            ("schedule_mark", InstanceField::String(text)) if !text.is_empty() => {
+                properties.push(Property {
+                    name: "Schedule Mark".into(),
+                    value: PropertyValue::Label(text.clone()),
+                });
+            }
+            ("layout_rule", InstanceField::Integer { value, .. }) => {
+                if layout_rule_value == Some(*value) {
+                    if let Some(name) = layout_rule {
+                        properties.push(Property {
+                            name: "Layout Rule".into(),
+                            value: PropertyValue::Label(name.into()),
+                        });
+                    }
+                }
+            }
+            ("spacing", InstanceField::Float { value, .. })
+                if spacing_applies && value.is_finite() && *value >= 0.0 =>
+            {
+                properties.push(Property {
+                    name: "Spacing".into(),
+                    value: PropertyValue::LengthFeet(*value),
+                });
+            }
+            ("bar_length", InstanceField::Float { value, .. })
+                if value.is_finite() && *value >= 0.0 =>
+            {
+                properties.push(Property {
+                    name: "Bar Length".into(),
+                    value: PropertyValue::LengthFeet(*value),
+                });
+            }
+            ("number_of_bars", InstanceField::Integer { value, .. }) if *value >= 0 => {
+                properties.push(Property {
+                    name: "Number of Bars".into(),
+                    value: PropertyValue::CountValue(*value),
+                });
+            }
+            _ => {}
+        }
+    }
+    for (caption, feet) in shapes {
+        properties.push(Property {
+            name: caption.into(),
+            value: PropertyValue::LengthFeet(feet),
+        });
+    }
+    (!properties.is_empty()).then(|| PropertySet {
+        name: "RvtRebarParameters".into(),
+        properties,
+    })
+}
+
+/// Revit's `RebarLayoutRule` values: Single, FixedNumber, MaximumSpacing,
+/// NumberWithSpacing, MinimumClearSpacing. An unobserved value writes no
+/// property rather than guessing a name.
+fn rebar_layout_rule_name(value: i64) -> Option<&'static str> {
+    Some(match value {
+        0 => "Single",
+        1 => "Fixed Number",
+        2 => "Maximum Spacing",
+        3 => "Number With Spacing",
+        4 => "Minimum Clear Spacing",
+        _ => return None,
+    })
+}
+
+/// Whether `m_maxSpacing` is the placing rule for this layout rule
+/// (`Maximum Spacing`, `Number With Spacing`, `Minimum Clear Spacing`).
+fn rebar_spacing_applies(value: i64) -> bool {
+    matches!(value, 2..=4)
 }
 
 /// The set Revit's export gives an element's shared parameter `Serial

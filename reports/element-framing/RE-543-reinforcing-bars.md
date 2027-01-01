@@ -73,3 +73,37 @@ The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/5
 - **Files from before Revit 2023.** They hold each set's shape and its values, `m_shapeId` and `m_params`, from which Revit works out the line.
 - **Not seen in any file at hand:** path and fabric reinforcement, couplers, rebar containers, and a set of several lengths.
 - **A bar in a Revit assembly.** Revit's exporter puts it in the assembly and makes no group. rvt-rs reads no assemblies (#1444) and writes the group.
+
+## 6. Saved parameters
+
+The native record also holds the bar's saved parameters, which are not in its
+element record's parameter sets. `Rebar`/`RebarInSystem` has `m_schedMark`;
+`RebarInstance` has `m_layoutRule`, `m_maxSpacing`, `m_barLength` and `m_params`,
+a map from `ParamElemExternal` ids (1372240..1372251 on `rst_basic`) to indices
+into `m_values.m_doubles`. A `RebarShape` resolves its `m_pParamDef` pointers to
+`ParamDefValue.m_caption`, giving the language-neutral dimension letters. The
+measured captions on the official samples are `A`..`H`, `J`, `K`, `O` and `R`;
+the shape letters not seen there are not claimed.
+
+`m_layoutRule` is Revit's `RebarLayoutRule`: 0 Single, 1 Fixed Number, 2 Maximum
+Spacing, 3 Number With Spacing, 4 Minimum Clear Spacing. All five measured
+values occur on `rst_basic` (346 sets) or `rst_advanced` (11 sets). rvt-rs writes
+the proven values into the project-defined `RvtRebarParameters` set on the
+derived bar: `A`..`R`, `Layout Rule`, `Spacing`, `Bar Length`, `Number of Bars`
+and `Schedule Mark`. `Spacing` is `m_maxSpacing` and is written only for the
+three spacing-driven layouts; a missing or unmeasured layout rule omits both
+properties and is counted by `exported.rebar_sets_without_layout_rule` rather
+than named by guess. These are English Revit parameter names, not IFC standard
+property names.
+
+Probe (reproducible from a local official sample):
+
+```text
+cargo run --profile ci -p rvt-probes --example probe_rebar_type_parameters -- \
+  exports/official-samples/Revit2023/rst_basic_sample_project.rvt \
+  --id 1372293 --id 1377785 --id 1372240 --id 1372245 --id 1372251
+```
+
+It shows `Rebar` 1372293 with 39 objects and its parameter map to
+`ParamElemExternal` ids, `RebarShape` 1377785 with its 17-entry
+`FamilyTypeTable`, and the `ParamElemExternal` records with their ids.

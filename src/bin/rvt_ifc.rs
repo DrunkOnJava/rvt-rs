@@ -1099,6 +1099,27 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 exported.bounding_box_bodies
             ));
         }
+        // Synthetic bodies built from the element's partition record rather
+        // than decoded from saved graphics: each body names its construction
+        // in its BodySource property (see exported.body_sources).
+        if exported.approximate_bodies > 0 {
+            lines.push(format!(
+                "  {} of the bodies are synthesized from the element's partition record (BodySource partition_*): approximate, not decoded saved geometry",
+                exported.approximate_bodies
+            ));
+        }
+        if exported.synthesized_bodies > 0 {
+            let kinds = exported
+                .synthesized_bodies_by_kind
+                .iter()
+                .map(|(kind, count)| format!("{kind} {count}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            lines.push(format!(
+                "  {} of the bodies are synthesized, not decoded saved geometry (BodySource families: {kinds}); approximate_bodies counts only partition_* ({})",
+                exported.synthesized_bodies, exported.approximate_bodies
+            ));
+        }
         // RE-313: say how many spaces are a box, as their area is the box's.
         if exported.bounding_box_spaces > 0 {
             lines.push(format!(

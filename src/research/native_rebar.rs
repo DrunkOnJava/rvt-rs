@@ -30,6 +30,39 @@ use std::collections::{BTreeMap, BTreeSet};
 const MOST_HELD: usize = 1 << 24;
 const A_BAR: usize = 6;
 
+/// Prefix of the derived rebar fields [`BarSet`] writes into a decoded
+/// product in [`crate::partition_schema_mvp`]. These are not Revit fields:
+/// the IFC writer turns them into the project-defined `RvtRebarParameters`
+/// property set. Values come only from the native records read here.
+pub const REBAR_DERIVED_FIELD_PREFIX: &str = "rvt_rebar:";
+/// The file's `m_schedMark`, where set.
+pub const REBAR_SCHEDULE_MARK_FIELD: &str = "rvt_rebar:schedule_mark";
+/// Raw `m_layoutRule` of the `RebarInstance`.
+pub const REBAR_LAYOUT_RULE_FIELD: &str = "rvt_rebar:layout_rule";
+/// `m_maxSpacing` in feet. Written to `RvtRebarParameters.Spacing` only
+/// for the spacing-driven layouts (`Maximum Spacing`, `Number With Spacing`,
+/// `Minimum Clear Spacing`), where this value is the placing rule.
+pub const REBAR_SPACING_FIELD: &str = "rvt_rebar:spacing";
+/// `m_barLength` in feet.
+pub const REBAR_BAR_LENGTH_FIELD: &str = "rvt_rebar:bar_length";
+/// How many bars the set actually contains.
+pub const REBAR_NUMBER_OF_BARS_FIELD: &str = "rvt_rebar:number_of_bars";
+/// A `RebarShape` driving dimension by its file caption, in feet.
+pub fn rebar_shape_parameter_field(caption: &str) -> String {
+    format!("{REBAR_DERIVED_FIELD_PREFIX}shape:{caption}")
+}
+
+/// The shape captions measured on RebarShape parameter definitions in the
+/// official samples: `A`..`H`, `J`, `K`, `O` and `R`. The shape parameter
+/// table also names other captions, but only these are exposed so the
+/// project-defined property set does not claim an unmeasured shape letter.
+pub fn is_rebar_shape_parameter_caption(caption: &str) -> bool {
+    matches!(
+        caption,
+        "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "J" | "K" | "O" | "R"
+    )
+}
+
 /// Every field that's read here of a record's objects. The others are read past
 /// ([`native_document::Options::graph_fields`]): a set's record is most of what it costs (#1829).
 const FIELDS: &[&str] = &[
@@ -38,6 +71,7 @@ const FIELDS: &[&str] = &[
     "m_barModelDiameter",
     "m_barPositionsRelativeToFirstBarArr",
     "m_barTypeId",
+    "m_caption",
     "m_center",
     "m_centerlineCurves",
     "m_dirVec",
@@ -50,13 +84,19 @@ const FIELDS: &[&str] = &[
     "m_individualBarsTrf",
     "m_key",
     "m_layers",
+    "m_layoutRule",
+    "m_maxSpacing",
     "m_name",
     "m_noSelfIntersectingCenterlineCurves",
     "m_numberOfBarPositions",
     "m_oCacheData",
     "m_origin",
+    "m_pParamDef",
+    "m_paramElemId",
+    "m_params",
     "m_radius",
     "m_selfIntersectingCenterlineCurves",
+    "m_schedMark",
     "m_shapeId",
     "m_shapeInstTrf",
     "m_symbolId",
@@ -100,6 +140,22 @@ pub struct BarSet {
     /// How many places the set has.
     pub places: u32,
     pub bars: Vec<Bar>,
+    /// The `RebarShape`'s driving dimensions by caption, in feet: the
+    /// measured captions `A`..`H`, `J`, `K`, `O` and `R` only. Only
+    /// parameters whose caption is stored in this file's `ParamElemExternal`
+    /// records are kept.
+    pub shape_parameters: BTreeMap<String, f64>,
+    /// The raw `RebarInstance.m_layoutRule` value, where saved. The export
+    /// maps `0` Single, `1` Fixed Number, `2` Maximum Spacing, `3` Number
+    /// With Spacing and `4` Minimum Clear Spacing; any other value is
+    /// omitted and counted in `exported.rebar_sets_without_layout_rule`.
+    pub layout_rule: Option<i64>,
+    /// `m_maxSpacing` in feet, where saved and non-negative.
+    pub spacing_feet: Option<f64>,
+    /// `m_barLength` in feet, where saved.
+    pub bar_length_feet: Option<f64>,
+    /// The record's `m_schedMark`, where non-empty.
+    pub schedule_mark: Option<String>,
     /// The area reinforcement it is part of.
     pub system: Option<BarSystem>,
 }
@@ -117,6 +173,10 @@ struct Instance {
     shape_id: Option<u64>,
     places: u32,
     bars: Vec<Bar>,
+    shape_parameters: BTreeMap<u64, f64>,
+    layout_rule: Option<i64>,
+    spacing_feet: Option<f64>,
+    bar_length_feet: Option<f64>,
 }
 
 struct BarType {
@@ -280,7 +340,53 @@ fn free_form(graph: &ObjectGraph, at: usize, left: &mut usize) -> Option<Instanc
         shape_id: identifier_u64(fields.get("m_shapeId")?).filter(|id| *id != 0),
         places: u32::try_from(included.len()).ok()?,
         bars,
+        shape_parameters: BTreeMap::new(),
+        layout_rule: None,
+        spacing_feet: None,
+        bar_length_feet: None,
     })
+}
+
+/// The `RebarInstance.m_params` map: each `ParamElemExternal` id to its saved
+/// double value in feet, as stored by `m_map`/`m_values.m_doubles`.
+fn shape_parameters(fields: &Fv) -> BTreeMap<u64, f64> {
+    let Some(params) = fields.get("m_params") else {
+        return BTreeMap::new();
+    };
+    let pairs = params
+        .get("m_map")
+        .and_then(|map| map.get("m_map"))
+        .or_else(|| params.get("m_map"))
+        .and_then(Fv::as_array);
+    let doubles = params
+        .get("m_values")
+        .and_then(|values| values.get("m_doubles"))
+        .or_else(|| params.get("m_values"))
+        .and_then(Fv::as_array);
+    let (Some(pairs), Some(doubles)) = (pairs, doubles) else {
+        return BTreeMap::new();
+    };
+    let mut out = BTreeMap::new();
+    for pair in pairs {
+        let id = pair.get("first").and_then(identifier_u64);
+        let index = pair
+            .get("second")
+            .and_then(|value| value.get("m_index"))
+            .and_then(Fv::as_u64);
+        let (Some(id), Some(index)) = (id, index) else {
+            continue;
+        };
+        let Some(value) = usize::try_from(index)
+            .ok()
+            .and_then(|index| doubles.get(index))
+            .and_then(Fv::as_f64)
+            .filter(|value| value.is_finite())
+        else {
+            continue;
+        };
+        out.insert(id, value);
+    }
+    out
 }
 
 /// The `RebarInstance` at `at`; `in_system` for one of a `RebarSystem`, which may save no
@@ -363,6 +469,13 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool, left: &mut usize) -
         shape_id: id("m_shapeId"),
         places: u32::try_from(count).ok()?,
         bars,
+        shape_parameters: shape_parameters(fields),
+        layout_rule: fields.get("m_layoutRule").and_then(Fv::as_i64),
+        spacing_feet: fields
+            .get("m_maxSpacing")
+            .and_then(Fv::as_f64)
+            .filter(|value| value.is_finite() && *value >= 0.0),
+        bar_length_feet: Some(length_feet),
     })
 }
 
@@ -427,6 +540,8 @@ pub fn bar_sets(
     let mut system_types: BTreeMap<u64, String> = BTreeMap::new();
     let mut types: BTreeMap<u64, BarType> = BTreeMap::new();
     let mut shapes: BTreeMap<u64, String> = BTreeMap::new();
+    let mut marks: BTreeMap<u64, String> = BTreeMap::new();
+    let mut captions: BTreeMap<u64, String> = BTreeMap::new();
     let mut left = MOST_HELD;
     let options = native_document::Options {
         selected_ids: elements.clone(),
@@ -435,6 +550,7 @@ pub fn bar_sets(
             "AreaReinforcementType",
             "RebarBarType",
             "RebarShape",
+            "ParamElemExternal",
         ]
         .map(str::to_string)
         .into(),
@@ -448,6 +564,21 @@ pub fn bar_sets(
         let (id, Some(graph)) = (record.identity.element_id, record.graph.as_ref()) else {
             return Ok(());
         };
+        if matches!(
+            record.class_name.as_deref(),
+            Some("Rebar" | "RebarInSystem")
+        ) {
+            let mark = graph
+                .objects
+                .first()
+                .and_then(|root| root.fields.get("m_schedMark"))
+                .and_then(Fv::as_str)
+                .filter(|mark| !mark.is_empty())
+                .map(str::to_string);
+            if let Some(mark) = mark {
+                marks.insert(id, mark);
+            }
+        }
         match record.class_name.as_deref() {
             Some("Rebar") => {
                 let mut held = graph.objects.iter().enumerate().filter(|(_, object)| {
@@ -486,6 +617,23 @@ pub fn bar_sets(
             Some("RebarShape") => {
                 shapes.extend(symbol_name(graph).map(|name| (id, name)));
             }
+            Some("ParamElemExternal") => {
+                let read = graph.objects.first().and_then(|root| {
+                    let parameter = identifier_u64(root.fields.get("m_id")?)?;
+                    let pointer = root.fields.get("m_pParamDef")?;
+                    let offset = usize::try_from(pointer.get("offset")?.as_u64()?).ok()?;
+                    let definition = graph.edges.iter().find(|edge| {
+                        edge.source_object_index == 0 && edge.pointer_offset == offset
+                    })?;
+                    let object = graph.objects.get(definition.target_object_index)?;
+                    if identifier_u64(object.fields.get("m_paramElemId")?)? != parameter {
+                        return None;
+                    }
+                    let caption = object.fields.get("m_caption")?.as_str()?;
+                    (!caption.is_empty()).then(|| (parameter, caption.to_string()))
+                });
+                captions.extend(read);
+            }
             _ => {}
         }
         Ok(())
@@ -514,6 +662,14 @@ pub fn bar_sets(
             },
             None => None,
         };
+        let mut shape_parameters = BTreeMap::new();
+        for (parameter, feet) in read.shape_parameters {
+            if let Some(caption) = captions.get(&parameter) {
+                if is_rebar_shape_parameter_caption(caption) {
+                    shape_parameters.insert(caption.clone(), feet);
+                }
+            }
+        }
         sets.insert(
             id,
             BarSet {
@@ -527,6 +683,11 @@ pub fn bar_sets(
                 shape,
                 places: read.places,
                 bars: read.bars,
+                shape_parameters,
+                layout_rule: read.layout_rule,
+                spacing_feet: read.spacing_feet,
+                bar_length_feet: read.bar_length_feet,
+                schedule_mark: marks.get(&id).cloned(),
                 system,
             },
         );
