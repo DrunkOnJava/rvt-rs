@@ -404,6 +404,30 @@ pub(crate) fn attach_counting_local_only(
                 .clone()
                 .filter(|p| p.level == ParameterLevel::Instance),
         );
+        // Project-defined additions: `Mark` and `Phase Demolished` are
+        // decoded on more element classes than Revit's measured reference
+        // export shows them on. Emit the saved values we actually have in
+        // the project-defined `RvtElementParameters` set (not the standard
+        // group set), never on a class already covered by the measured
+        // whitelist, and never guessing a missing value.
+        let project_params: Vec<Property> = parameters
+            .iter()
+            .filter(|p| p.level == ParameterLevel::Instance)
+            .filter(|p| {
+                built_in(p)
+                    .is_some_and(|built_in| matches!(built_in.name, "Mark" | "Phase Demolished"))
+            })
+            .filter(|p| !shown(p))
+            .filter_map(revit_property)
+            .collect();
+        if !project_params.is_empty() {
+            let set = instance.entry("RvtElementParameters").or_default();
+            for property in project_params {
+                if !set.iter().any(|p| p.name == property.name) {
+                    set.push(property);
+                }
+            }
+        }
         let mut derived_added = 0;
         if let Some(sets) = derived.by_element.get(id) {
             for (label, properties) in sets {
