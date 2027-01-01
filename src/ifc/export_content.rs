@@ -3197,7 +3197,46 @@ fn revit_parameter_property_sets(decoded: &DecodedElement) -> Vec<PropertySet> {
     if let Some(rebar) = rebar_derived_property_set(decoded) {
         sets.push(rebar);
     }
+    if let Some(material) = structural_material_property_set(&decoded.fields) {
+        sets.push(material);
+    }
     sets
+}
+
+/// The project-defined `RvtElementParameters` set, written from values in
+/// the decoded element record. It is not an IFC standard set: `Structural
+/// Material` is the element's single saved `m_type_material` value.
+///
+/// The property is written only when the element carries exactly one
+/// non-empty material name and it is not the unnamed-material placeholder.
+/// A missing value, an empty string, the unnamed placeholder, or more than
+/// one material is omitted rather than guessed. The set is attached to the
+/// element (instance), not its type, and holds at most one property, so it
+/// cannot duplicate a property within the element or take over a standard
+/// Pset's meaning.
+#[doc(hidden)]
+pub fn structural_material_property_set(fields: &[(String, InstanceField)]) -> Option<PropertySet> {
+    use crate::partition_schema_mvp as mvp;
+    let mut materials = fields
+        .iter()
+        .filter_map(|(name, value)| match (name.as_str(), value) {
+            (mvp::TYPE_MATERIAL_FIELD, InstanceField::String(material)) => Some(material.as_str()),
+            _ => None,
+        });
+    let material = materials.next()?;
+    if materials.next().is_some()
+        || material.is_empty()
+        || material == crate::partition_type_materials::UNNAMED_MATERIAL
+    {
+        return None;
+    }
+    Some(PropertySet {
+        name: "RvtElementParameters".into(),
+        properties: vec![Property {
+            name: "Structural Material".into(),
+            value: PropertyValue::Label(material.to_string()),
+        }],
+    })
 }
 
 /// The project-defined `RvtRebarParameters` set, written from the derived

@@ -21,7 +21,9 @@ use crate::element_parameters::{Written, nordic_dir, revit_values};
 use crate::is_external::{entities, list, split_args};
 use rvt::RevitFile;
 use rvt::ifc::entities::IfcEntity;
+use rvt::ifc::export_content::structural_material_property_set;
 use rvt::ifc::{ExportOptions, RvtDocExporter, run_export, write_step};
+use rvt::walker::InstanceField;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -781,4 +783,45 @@ fn derived_system_properties_write_each_non_electrical_domain_and_suppress_elect
         "merge-dependent diagnostics stay zero in the pure derivation helper"
     );
     assert_eq!(stats.derived_only_elements, 0);
+}
+
+fn type_material_fields(values: &[&str]) -> Vec<(String, InstanceField)> {
+    values
+        .iter()
+        .map(|value| {
+            (
+                "m_type_material".to_string(),
+                InstanceField::String((*value).to_string()),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn structural_material_is_written_only_for_one_named_material() {
+    let set = structural_material_property_set(&type_material_fields(&[
+        "Concrete - Cast-in-Place Concrete",
+    ]))
+    .expect("single material");
+    assert_eq!(set.name, "RvtElementParameters");
+    assert_eq!(set.properties.len(), 1);
+    assert_eq!(set.properties[0].name, "Structural Material");
+    assert!(matches!(
+        set.properties[0].value,
+        rvt::ifc::entities::PropertyValue::Label(ref value)
+            if value == "Concrete - Cast-in-Place Concrete"
+    ));
+
+    for omitted in [
+        Vec::new(),
+        type_material_fields(&[""]),
+        type_material_fields(&["<Unnamed>"]),
+        type_material_fields(&["Concrete", "Metal - Steel - 345 MPa"]),
+        type_material_fields(&["Concrete", "Concrete"]),
+    ] {
+        assert!(
+            structural_material_property_set(&omitted).is_none(),
+            "unexpected set for {omitted:?}"
+        );
+    }
 }
